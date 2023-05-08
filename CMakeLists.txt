@@ -134,9 +134,26 @@ target_link_libraries(${PROJECT_NAME}_node
 #   scripts/my_python_script
 #   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 # )
-catkin_install_python(PROGRAMS scripts/example_node.py
+
+###
+# Python nodes
+# See https://github.com/locusrobotics/catkin_virtualenv#bundling-virtualenv
+###
+install(FILES requirements.txt
+    DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
+)
+find_package(catkin REQUIRED catkin_virtualenv)
+catkin_generate_virtualenv(
+        PYTHON_INTERPRETER python3.8
+)
+catkin_install_python(
+    PROGRAMS
+        scripts/example_node.py
     DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
+###
+# End python ndoes
+###
 
 ## Mark executables and/or libraries for installation
 install(
