@@ -5,6 +5,7 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
+#include <std_msgs/String.h>
 
 namespace fub_reachability_based_planner {
 
@@ -34,12 +35,14 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         dummy_ = std::make_shared<ReachabilityBasedPlanner>();
 
         //    subscriber_ = nh.subscribe("my_sub_topic", 10, &ReachabilityBasedPlannerNodelet::callback, this);
-        //    publisher_ = nh.advertise<my_msgs::MyMsg>("my_pub_topic", 10);
+        publisher_ = nh.advertise<std_msgs::String>("hello_cpp", 1);
 
         config_server_ = boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> >(pnh);
         dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>::CallbackType f;
         f = boost::bind(&ReachabilityBasedPlannerNodelet::callbackReconfigure, this, _1, _2);
         config_server_->setCallback(f);
+
+        publishGreetings();
     }
 
    private:
@@ -58,6 +61,17 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
                  config.bool_param ? "True" : "False", config.size);
 
         dummy_->setConfig(config);
+    }
+
+    void publishGreetings() {
+        ros::Rate publish_rate(10);
+
+        while (ros::ok()) {
+            std_msgs::String greetingMessage;
+            greetingMessage.data = "Hello, ROS! I am a C++ nodelet.";
+            publisher_.publish(greetingMessage);
+            publish_rate.sleep();
+        }
     }
 
     /// subscriber

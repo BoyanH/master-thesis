@@ -12,6 +12,12 @@
     -->
     ]]>
 
+    <node
+        pkg="fub_reachability_based_planner"
+        name="example_python_node"
+        type="example_node.py">
+    </node>
+
     <!-- start standalone node -->
     <node unless="$(arg use_nodelets)"
           pkg="fub_reachability_based_planner"

@@ -1,6 +1,9 @@
 #include <nodelet/loader.h>
 #include <ros/ros.h>
 
+// TODO: Consider renaming this main.cpp and using it to start all the needed nodelets.
+//       See e.g. fub_pointcloud_tracker
+
 /** Starting point for the node. It instantiates the nodelet within the node
  ** (alternatively the nodelet could be run in a standalone nodelet manager).
  **
