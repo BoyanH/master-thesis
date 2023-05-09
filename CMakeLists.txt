@@ -135,6 +135,7 @@ install(FILES requirements.txt
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
 catkin_generate_virtualenv(
+        INPUT_REQUIREMENTS requirements.in
         # CommonRoad currently only supports python<3.10
         # Ubuntu 20 comes with python3.8, so it's convenient to use it
         PYTHON_INTERPRETER python3.8
