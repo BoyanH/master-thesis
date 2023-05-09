@@ -10,6 +10,7 @@ find_package(catkin REQUIRED COMPONENTS
     dynamic_reconfigure
     nodelet
     roscpp
+    catkin_virtualenv
 )
 
 ################################
@@ -128,22 +129,14 @@ target_link_libraries(${PROJECT_NAME}_node
 # all install targets should use catkin DESTINATION variables
 # See http://ros.org/doc/api/catkin/html/adv_user_guide/variables.html
 
-## Mark executable scripts (Python etc.) for installation
-## in contrast to setup.py, you can choose the destination
-# install(PROGRAMS
-#   scripts/my_python_script
-#   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
-# )
-
-###
 # Python nodes
 # See https://github.com/locusrobotics/catkin_virtualenv#bundling-virtualenv
-###
 install(FILES requirements.txt
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
-find_package(catkin REQUIRED catkin_virtualenv)
 catkin_generate_virtualenv(
+        # CommonRoad currently only supports python<3.10
+        # Ubuntu 20 comes with python3.8, so it's convenient to use it
         PYTHON_INTERPRETER python3.8
 )
 catkin_install_python(
@@ -151,9 +144,6 @@ catkin_install_python(
         scripts/example_node.py
     DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
-###
-# End python ndoes
-###
 
 ## Mark executables and/or libraries for installation
 install(
