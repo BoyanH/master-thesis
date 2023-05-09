@@ -1,8 +1,7 @@
-<!-- Launch file to start a simulated mig -->
+<!-- Launch file to start a CommonRoad scenario -->
 <launch>
     <arg name="use_nodelets"    default="false" />
     <arg name="nodelet_manager" default="sim_nodelet_manager" />
-    <arg name="use_pathplanner" default="true" />
     <arg name="start_x"          default="-6.5" />
     <arg name="start_y"          default="-17" />
     <arg name="start_z"          default="0" />
@@ -22,13 +21,6 @@
         <param name="num_worker_threads" value="64" />
     </node>
 
-    <!-- config -->
-    <arg name="navigation_config"               default="$(find fub_mig)/params/navigation_live.yaml" />
-    <arg name="keyboard_mapping_config"         default="$(find fub_mig)/params/keyboardMappingLive.yaml" />
-
-    <arg name="map"                             default="$(find fub_arnd_maps)/maps/thielallee_with_all_junctions.amb" />
-    <arg name="waypoint_file"                   default="$(find fub_navigation)/waypoints/waypoints_thielallee.yaml" />
-
 
     <!-- start clock server if simulated time is faster or slower -->
     <param if="$(eval time_factor != 1.0)" name="use_sim_time" value="true" />
@@ -37,15 +29,6 @@
         <arg name="nodelet_manager"  value="$(arg nodelet_manager)" />
         <arg name="use_nodelets"     value="$(arg use_nodelets)" />
     </include>
-
-
-    <!-- start map server -->
-    <group>
-        <remap from="applanix/gps_fix" to="/sensors/applanix/gps_fix" />
-        <include file="$(find autonomos_map_server)/launch/MapServer.launch">
-            <arg name="map"         value="$(arg map)" />
-        </include>
-    </group>
 
     <!-- simulator -->
     <include file="$(find fub_simulator_cpp)/launch/Simulator.launch">
@@ -78,7 +61,6 @@
         <remap from="planned_path"                          to="/planning/planned_path" />
         <remap from="odom"                                  to="/odom" />
 
-        <remap from="trafficlight_states"                   to="/trafficlight_states" />
         <remap from="wait_msg"                              to="/wait_msg" />
 
         <include file="$(find fub_simulator_cpp)/launch/SimulatorIO.launch">
@@ -102,26 +84,6 @@
             <arg name="nodelet_manager"  value="/$(arg nodelet_manager)" />
         </include>
 
-        <!-- obstacle prediction -->
-        <include file="$(find fub_obstacle_prediction)/launch/ObstaclePrediction.launch">
-            <arg name="use_nodelets"       value="$(arg use_nodelets)" />
-            <arg name="nodelet_manager"    value="/$(arg nodelet_manager)" />
-            <arg name="obstacles_topic"    value="obstacles" />
-            <arg name="predicted_obstacles_topic"    value="predicted_obstacles" />
-        </include>
-
-        <include file="$(find fub_mig)/launch/planning/Navigation.launch">
-          <arg name="use_nodelets"       value="$(arg use_nodelets)" />
-          <arg name="nodelet_manager"    value="/$(arg nodelet_manager)" />
-          <arg name="navigation_config"               value="$(arg navigation_config)" />
-          <arg name="keyboard_mapping_config"         value="$(arg keyboard_mapping_config)" />
-          <!-- waypoints to pass -->
-          <arg name="waypoint_file"                   value="$(arg waypoint_file)" />
-          <arg name="obstacles_topic"                 value="/obstacles" />
-          <arg name="odom_topic"                      value="/odom" />
-          <arg name="trafficlight_states"             value="/trafficlight_states" />
-        </include>
-
         <include file="$(find fub_mig_carstate_generator)/launch/MIGCarStateGenerator.launch">
             <arg name="use_nodelets"    value="$(arg use_nodelets)" />
             <arg name="nodelet_manager" value="$(arg nodelet_manager)" />
@@ -134,28 +96,12 @@
 
     </group>
 
-    <include file="$(find fub_simulator_cpp)/launch/SimulatorTrafficLights.launch">
-        <arg name="use_nodelets"    value="$(arg use_nodelets)" />
-        <arg name="nodelet_manager" value="/$(arg nodelet_manager)" />
-    </include>
-
-    <include file="$(find fub_annotation_visualization)/launch/AnnotationVisualization.launch">
-        <arg name="mesh_dir"        value="$(find fub_annotation_visualization)/meshes" />
-    </include>
-
-    <!-- Uncomment if you want to have 19 additional vehicles -->
-<!--	<include file="$(find fub_mig)/launch/simulation/20SimulatedMigs.launch">
-        <arg name="use_nodelets"    value="$(arg use_nodelets)" />
-        <arg name="nodelet_manager" value="/$(arg nodelet_manager)" />
-    </include>
-    <include file="$(find fub_obstacle_prediction)/launch/ObstaclePrediction.launch">
-        <arg name="obstacles_topic" value="/obstacles" />
-    </include>-->
-
-<!-- keyboard dispatcher-->
-	<include file="$(find autonomos_keyboard_dispatcher)/launch/KeyboardDispatcher.launch">
-	<arg name="config"          value="$(find fub_mig)/params/keyboardMappingSimulated.yaml" />
-	<arg name="use_stdin"       value="false" />
-</include>
-
+    <!--
+        keyboard dispatcher
+        We currently don't need this. The mappings below only trigger traffic light states.
+    -->
+    <!-- <include file="$(find autonomos_keyboard_dispatcher)/launch/KeyboardDispatcher.launch"> -->
+    <!--     <arg name="config"          value="$(find fub_mig)/params/keyboardMappingSimulated.yaml" /> -->
+    <!--     <arg name="use_stdin"       value="false" /> -->
+    <!-- </include> -->
 </launch>
