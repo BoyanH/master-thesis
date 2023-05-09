@@ -104,4 +104,11 @@
     <!--     <arg name="config"          value="$(find fub_mig)/params/keyboardMappingSimulated.yaml" /> -->
     <!--     <arg name="use_stdin"       value="false" /> -->
     <!-- </include> -->
+
+    <node
+        pkg="rviz"
+        name="rviz"
+        type="rviz"
+        args="-d $(find fub_reachability_based_planner)/rviz/CommonRoad.rviz"
+    />
 </launch>
