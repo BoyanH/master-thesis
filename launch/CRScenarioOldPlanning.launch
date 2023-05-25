@@ -1,7 +1,11 @@
-<!-- Launch file to start a CommonRoad scenario -->
+<!--
+    Launch file to start a CommonRoad scenario
+    with the existing navigation and planning stack
+-->
 <launch>
     <arg name="use_nodelets"    default="false" />
     <arg name="nodelet_manager" default="sim_nodelet_manager" />
+    <arg name="use_pathplanner" default="true" />
     <arg name="start_x"          default="-6.5" />
     <arg name="start_y"          default="-17" />
     <arg name="start_z"          default="0" />
@@ -21,6 +25,9 @@
         <param name="num_worker_threads" value="64" />
     </node>
 
+    <!-- config -->
+    <arg name="navigation_config"               default="$(find fub_mig)/params/navigation_live.yaml" />
+    <arg name="keyboard_mapping_config"         default="$(find fub_mig)/params/keyboardMappingLive.yaml" />
 
     <!-- start clock server if simulated time is faster or slower -->
     <param if="$(eval time_factor != 1.0)" name="use_sim_time" value="true" />
@@ -61,6 +68,7 @@
         <remap from="planned_path"                          to="/planning/planned_path" />
         <remap from="odom"                                  to="/odom" />
 
+        <remap from="trafficlight_states"                   to="/trafficlight_states" />
         <remap from="wait_msg"                              to="/wait_msg" />
 
         <include file="$(find fub_simulator_cpp)/launch/SimulatorIO.launch">
@@ -84,6 +92,25 @@
             <arg name="nodelet_manager"  value="/$(arg nodelet_manager)" />
         </include>
 
+        <!-- obstacle prediction -->
+        <include file="$(find fub_obstacle_prediction)/launch/ObstaclePrediction.launch">
+            <arg name="use_nodelets"       value="$(arg use_nodelets)" />
+            <arg name="nodelet_manager"    value="/$(arg nodelet_manager)" />
+            <arg name="obstacles_topic"    value="obstacles" />
+            <arg name="predicted_obstacles_topic"    value="predicted_obstacles" />
+        </include>
+
+        <include file="$(find fub_mig)/launch/planning/Navigation.launch">
+          <arg name="use_nodelets"       value="$(arg use_nodelets)" />
+          <arg name="nodelet_manager"    value="/$(arg nodelet_manager)" />
+          <arg name="navigation_config"               value="$(arg navigation_config)" />
+          <arg name="keyboard_mapping_config"         value="$(arg keyboard_mapping_config)" />
+          <!-- waypoints to pass -->
+          <arg name="obstacles_topic"                 value="/obstacles" />
+          <arg name="odom_topic"                      value="/odom" />
+          <arg name="trafficlight_states"             value="/trafficlight_states" />
+        </include>
+
         <include file="$(find fub_mig_carstate_generator)/launch/MIGCarStateGenerator.launch">
             <arg name="use_nodelets"    value="$(arg use_nodelets)" />
             <arg name="nodelet_manager" value="$(arg nodelet_manager)" />
@@ -96,14 +123,29 @@
 
     </group>
 
-    <!--
-        keyboard dispatcher
-        We currently don't need this. The mappings below only trigger traffic light states.
-    -->
-    <!-- <include file="$(find autonomos_keyboard_dispatcher)/launch/KeyboardDispatcher.launch"> -->
-    <!--     <arg name="config"          value="$(find fub_mig)/params/keyboardMappingSimulated.yaml" /> -->
-    <!--     <arg name="use_stdin"       value="false" /> -->
-    <!-- </include> -->
+    <include file="$(find fub_simulator_cpp)/launch/SimulatorTrafficLights.launch">
+        <arg name="use_nodelets"    value="$(arg use_nodelets)" />
+        <arg name="nodelet_manager" value="/$(arg nodelet_manager)" />
+    </include>
+
+    <include file="$(find fub_annotation_visualization)/launch/AnnotationVisualization.launch">
+        <arg name="mesh_dir"        value="$(find fub_annotation_visualization)/meshes" />
+    </include>
+
+    <!-- Scenario visualization -->
+    <node
+        pkg="fub_reachability_based_planner"
+        name="scenario_visualization"
+        type="scenario_visualization.py"
+        output="screen"
+    >
+    </node>
+
+    <!-- keyboard dispatcher-->
+    <include file="$(find autonomos_keyboard_dispatcher)/launch/KeyboardDispatcher.launch">
+    	<arg name="config"          value="$(find fub_mig)/params/keyboardMappingSimulated.yaml" />
+    	<arg name="use_stdin"       value="false" />
+    </include>
 
     <node
         pkg="rviz"

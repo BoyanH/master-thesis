@@ -58,7 +58,7 @@ class Lane(_atlas.Lane):
         ]
 
         # TODO: proper mapping
-        self.type = 7
+        self.type = 2
 
 
 class LeftBoundary(_atlas.Boundary):

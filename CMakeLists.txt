@@ -20,6 +20,9 @@ find_package(catkin REQUIRED COMPONENTS
 find_package(fub_cmake REQUIRED)
 include(FUB)
 
+# TODO: document
+catkin_python_setup()
+
 #######################################
 ## dynamic_reconfigure configuration ##
 #######################################
@@ -142,7 +145,7 @@ catkin_generate_virtualenv(
 )
 catkin_install_python(
     PROGRAMS
-        scripts/example_node.py
+        scripts/scenario_visualization.py
     DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
