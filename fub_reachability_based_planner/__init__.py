@@ -1,5 +1,5 @@
-from . import map
+from . import scenario
 
 __all__ = [
-    'map',
+    'scenario',
 ]

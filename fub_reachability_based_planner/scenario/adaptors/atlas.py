@@ -1,3 +1,13 @@
+"""
+Adapts our own CommonRoad interface (.commonroad) to the one of Atlas.
+More specifically, each class contained herein has the same interface
+as an atlas class, but is given a CommonRoad type in its constructor.
+
+Adaptee: .commonroad
+Adptor: .
+Target: autonomos_atlas_msgs
+"""
+
 import math
 import numpy as np
 import autonomos_atlas_msgs.msg as _atlas
@@ -77,10 +87,10 @@ class FullAtlasData(_atlas.FullAtlasData):
     def __init__(
             self,
             scenario: commonroad.Scenario,
-            planning_problem_set: commonroad.PlanningProblemSet
     ):
         super().__init__()
         self.map.map = Map(scenario)
+        # TODO: annotations
 
 
 class Map(_atlas.Map):

@@ -1,0 +1,54 @@
+"""
+Adapts our own CommonRoad interface (.commonroad) to the one of
+related fub_ simulator message classes.
+More specifically, each class contained herein has the same interface
+as a fub_ message class, but is given a CommonRoad type in its constructor.
+
+Adaptee: .commonroad
+Adptor: .
+Target: fub_simulator
+"""
+
+
+from typing import Optional, List
+from tf.transformations import quaternion_from_euler
+from nav_msgs.msg import Odometry
+import geometry_msgs.msg as _geometry
+from . import commonroad
+
+
+class InitialPose(Odometry):
+    def __init__(self, initial_state: commonroad.InitialState):
+        super().__init__()
+
+        self.header.frame_id = 'map'
+
+        self.pose.pose.position = Point(*initial_state.position)
+        self.pose.pose.orientation = Quaternion(initial_state.orientation)
+
+        self.twist.twist.linear.x = initial_state.velocity
+        # TODO: discuss with Stephan, but should be correct
+        self.twist.twist.angular.x = initial_state.acceleration
+        self.twist.twist.angular.z = initial_state.yaw_rate
+
+
+class Goal(_geometry.PoseStamped):
+    def __init__(self, goal: commonroad.GoalState):
+        super().__init__()
+
+        self.header.frame_id = 'map'
+
+        self.pose.position = Point(*goal.position.center)
+        self.pose.orientation = Quaternion(goal.orientation.mean)
+
+
+class Point(_geometry.Point):
+    def __init__(self, x: float, y: float, z: Optional[float] = 0.0):
+        # CommonRoad can but not always does provide a z-coordinate
+        super().__init__(x, y, z)
+
+
+class Quaternion(_geometry.Quaternion):
+    def __init__(self, yaw: float):
+        quaternion = quaternion_from_euler(0, 0, yaw)
+        super().__init__(*quaternion)

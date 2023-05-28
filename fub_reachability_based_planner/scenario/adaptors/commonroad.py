@@ -1,0 +1,249 @@
+"""
+Adapts the CommonRoad interface to a one we are more comfortable working with.
+The classes defined herein both define the target interface and perform the adaptation.
+As an added benefit, if the CommonRoad interface changes, changes should be applied only here.
+
+Adaptee: CommonRoad
+Adptor: .
+Target: .
+"""
+
+import numpy as np
+import commonroad.common.file_reader as _file_reader
+import commonroad.scenario.scenario as _scenario
+import commonroad.planning.planning_problem as _planning_problem
+import commonroad.scenario.state as _state
+import commonroad.scenario.lanelet as _lanelet
+import commonroad.geometry.shape as _shape
+from typing import Iterator, List, Union, get_args
+
+
+class CommonRoadFileReader(_file_reader.CommonRoadFileReader):
+    def open(self, *args, **kwargs):
+        scenario, planning_problem_set = super().open(*args, **kwargs)
+        return Scenario(scenario), PlanningProblemSet(planning_problem_set)
+
+    def open_lanelet_network(self, *args, **kwargs):
+        lanelet_network = super().open_lanelet_network()
+        return LaneletNetwork(lanelet_network)
+
+
+class PlanningProblemSet:
+    def __init__(self, planning_problem_set: _planning_problem.PlanningProblemSet):
+        self._problems = {
+            str(id_): PlanningProblem(problem)
+            for (id_, problem) in planning_problem_set.planning_problem_dict.items()
+        }
+
+    @property
+    def problems(self) -> List[str]:
+        return list(self._problems.keys())
+
+    def __getitem__(self, item: str):
+        return self._problems[item]
+
+
+class PlanningProblem:
+    def __init__(self, planning_problem: _planning_problem.PlanningProblem):
+        self._initial_state = InitialState(planning_problem.initial_state)
+
+        # TODO: if the goal reagion contains a lanelet reference, we are going to have to
+        #       get the real lanelet, right?
+        self._goal = GoalRegion(planning_problem.goal)
+
+    @property
+    def initial_state(self) -> 'InitialState':
+        return self._initial_state
+
+    @property
+    def goal(self) -> 'GoalRegion':
+        return self._goal
+
+
+class InitialState:
+    def __init__(self, state: _state.InitialState):
+        self._state = state
+
+    @property
+    def position(self) -> np.ndarray:
+        return self._state.position
+
+    @property
+    def orientation(self) -> float:
+        return self._state.orientation
+
+    @property
+    def velocity(self) -> float:
+        return self._state.velocity
+
+    @property
+    def acceleration(self) -> float:
+        return self._state.acceleration
+
+    @property
+    def yaw_rate(self) -> float:
+        return self._state.yaw_rate
+
+class GoalRegion:
+    def __init__(self, goal: _planning_problem.GoalRegion):
+        self._state_list = [GoalState(state) for state in goal.state_list]
+
+    @property
+    def state_list(self) -> List['GoalState']:
+        return self._state_list
+
+
+class GoalState:
+    """
+    See the XML specification
+    https://gitlab.lrz.de/tum-cps/commonroad-scenarios/-/blob/master/documentation/XML_commonRoad_2020a.pdf
+    Even though the interface formally provides us with just a _state.TraceState,
+    which could be really anything, the specification clearly states the properties
+    used below should be available.
+    """
+    def __init__(self, state: _state.TraceState):
+        self._state = state
+
+    @property
+    def position(self) -> 'GoalShape':
+        """
+        The XML-specification states position contains [1..N] shapes
+        OR [1..N] lanelets, but we seem to only get one.
+        :return:
+        """
+        return GoalShape(self._state.position)
+
+    @property
+    def orientation(self) -> 'FloatInterval':
+        return FloatInterval(self._state.orientation.start, self._state.orientation.end)
+
+    @property
+    def velocity(self) -> 'FloatInterval':
+        return FloatInterval(self._state.velocity.start, self._state.velocity.end)
+
+
+class GoalShape:
+    GOAL_SHAPE_TYPE = Union[_shape.Rectangle, _shape.Circle, _shape.Polygon]
+
+    def __init__(self, shape: _shape.Shape):
+        # TODO: The specification states the position might contain lanelets as well, but
+        #       we don't support these yet.
+        assert isinstance(shape, get_args(self.GOAL_SHAPE_TYPE)), 'Expected goal position to be a shape'
+        self._shape = shape
+
+    @property
+    def center(self):
+        return self._shape.center
+
+
+class Scenario:
+    def __init__(self, scenario: _scenario.Scenario):
+        self._lanelet_network = LaneletNetwork(scenario.lanelet_network)
+
+    @property
+    def lanelet_network(self):
+        return self._lanelet_network
+
+
+class LaneletNetwork:
+    def __init__(self, network: _lanelet.LaneletNetwork):
+        self._nw = network
+        self._lanelets = self._create_lanelets(network)
+
+    @property
+    def lanelets(self) -> Iterator['Lanelet']:
+        yield from self._lanelets.values()
+
+    @classmethod
+    def _create_lanelets(cls, network: _lanelet.LaneletNetwork):
+        lanelets = {}
+
+        # Create em
+        for lanelet in network.lanelets:
+            lanelets[lanelet.lanelet_id] = Lanelet(lanelet)
+
+        # Link em up
+        for lanelet in network.lanelets:
+            cr_lanelet = lanelets[lanelet.lanelet_id]
+
+            if lanelet.adj_left:
+                cr_lanelet.adj_left = lanelets[lanelet.adj_left]
+            if lanelet.adj_right:
+                cr_lanelet.adj_right = lanelets[lanelet.adj_right]
+
+            for successor in lanelet.successor:
+                cr_lanelet.successors.append(lanelets[successor])
+
+        return lanelets
+
+
+class Lanelet:
+    def __init__(self, lanelet: _lanelet.Lanelet):
+        self._lanelet = lanelet
+
+        self.adj_left = None
+        self.adj_right = None
+        self.successors = []
+
+    @property
+    def id(self):
+        return self._lanelet.lanelet_id
+
+    @property
+    def adj_left_same_direction(self):
+        return self._lanelet.adj_left_same_direction
+
+    @property
+    def adj_right_same_direction(self):
+        return self._lanelet.adj_right_same_direction
+
+    @property
+    def left_vertices(self):
+        return self._lanelet.left_vertices
+
+    @property
+    def right_vertices(self):
+        return self._lanelet.right_vertices
+
+    @property
+    def center_vertices(self):
+        return self._lanelet.center_vertices
+
+    # TODO: these properties can perhaps be cached
+
+    @property
+    def start_line(self):
+        return self.right_vertices[0] - self.left_vertices[0]
+
+    @property
+    def finish_line(self):
+        return self.right_vertices[-1] - self.left_vertices[-1]
+
+    @property
+    def is_rightmost_in_section(self, eps=1e-2):
+        if not self.adj_right:
+            return True
+
+        # TODO: might need a better comparison here
+        # TODO: also, a 1:1 comparison might also work...
+        # np.mean(np.linalg.norm(crlane.left_boundary - crlane.right_boundary, axis=1))
+        shares_boundary_with_right = np.mean(self.adj_right.left_vertices - self.right_vertices) < eps
+        return not shares_boundary_with_right
+
+
+class FloatInterval:
+    def __init__(self, start: float, end: float):
+        self._start = start
+        self._end = end
+
+    @property
+    def start(self):
+        return self._start
+
+    @property
+    def end(self):
+        return self._end
+
+    @property
+    def mean(self):
+        return np.mean([self.start, self.end])
