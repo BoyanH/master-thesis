@@ -52,6 +52,8 @@ class Gradient(Position):
 class _Geometry(_atlas.Geometry):
     def __init__(self, lane: commonroad.Lanelet, vertices: np.ndarray):
         super().__init__()
+        # TODO: These are Akima splines.
+        #       Make sure we handle them correctly.
         self.back_gradient = Gradient(lane.start_line)
         self.front_gradient = Gradient(lane.finish_line)
         self.support_points = [Position(*v) for v in vertices]
