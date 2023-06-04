@@ -1,11 +1,6 @@
 from dataclasses import dataclass
 from typing import List
-
-# TODO: make relative
-if __name__ == '__main__':
-    from adaptors import atlas, commonroad, fub
-else:
-    from .adaptors import atlas, commonroad, fub
+from .adaptors import atlas, commonroad, fub
 
 
 def load_simulation_scenario(scenario_path: str) -> 'Scenario':
@@ -50,15 +45,3 @@ class PlanningProblem:
     @property
     def fub_goals(self) -> List[fub.Goal]:
         return self._fub_goals
-
-
-if __name__ == '__main__':
-    scenario_path = '/home/hristov/uni/commonroad/commonroad-scenarios/scenarios/recorded/NGSIM/Lankershim/USA_Lanker-1_1_T-1.xml'
-    scenario = load_simulation_scenario(scenario_path)
-
-    first_problem_id = scenario.planning_problem_set.problems[0]
-    problem = scenario.planning_problem_set[first_problem_id]
-
-    # print(problem.fub_initial_pose)
-    print(problem.fub_goals)
-
