@@ -1,15 +1,19 @@
 """
 Contains functionality for creating Atlas map annotations (XML)
 from CommonRoad scenarios.
+
+See prototyping/annotation-investigation.ipynb
+and prototyping/annotation-info-from-cr.ipynb
 """
 
 import lxml.etree as et
+import pymap3d as pm
 from lxml.builder import ElementMaker
 from collections import defaultdict
 from enum import Enum
 from abc import ABC, abstractmethod
 
-from typing import List, TYPE_CHECKING
+from typing import List, Tuple, TYPE_CHECKING
 if TYPE_CHECKING:
     from . import commonroad
     from . import atlas
@@ -21,13 +25,26 @@ E = ElementMaker()
 def for_scenario_and_map(scenario: 'commonroad.Scenario', atlas_map: 'atlas.Map') -> str:
     builder = AnnotationsBuilder()
 
+    lanes_in_sections_per_traffic_light = defaultdict(list)
+
     for lane in scenario.lanelet_network.lanelets:
         section = atlas_map.get_section_for_lane(lane.id)
         atlas_lane = section[lane.id]
 
-        for sign in lane.traffic_signs:
-            if sign.is_max_speed:
-                builder.add_lane_speed_annotation(atlas_lane, section, sign.max_speed)
+        # Add speed annotations
+        # for sign in lane.traffic_signs:
+        #     if sign.is_max_speed:
+        #         builder.add_lane_speed_annotation(atlas_lane, section, sign.max_speed)
+
+        # TODO: stop lines
+
+        # Retrieve the references to all the lanes each traffic light controls
+        for traffic_light in lane.traffic_lights:
+            lanes_in_sections_per_traffic_light[traffic_light.id].append((atlas_lane, section))
+
+    # Add traffic light annotations and references to the lanes they control
+    for traffic_light in scenario.lanelet_network.traffic_lights:
+        builder.add_traffic_light_annotation(traffic_light, lanes_in_sections_per_traffic_light[traffic_light.id])
 
     return builder.build()
 
@@ -39,12 +56,16 @@ class XMLType(Enum):
 
 
 class AnnotationType(XMLType):
+    TRAFFIC_LIGHT = 1
+    # Contains lane information for annotations otherwise not
+    # E.g. traffic lights
     ANNOTATED_TO = 2
     SPEED = 6
 
 
 class LocationType(XMLType):
     ASSOCIATED_LANE_LOCATION = 4
+    WGS_LOCATION = 7
     LANE_RANGE_LOCATION = 8
 
 
@@ -67,6 +88,21 @@ class AnnotationsBuilder:
             annotation.build()
             for annotation in annotations
         ])
+
+    def add_traffic_light_annotation(
+            self,
+            traffic_light: 'commonroad.TrafficLight',
+            lanes_in_sections: List[Tuple['atlas.Lane', 'atlas.RoadSection']],
+    ):
+        traffic_light_annotation = TrafficLightAnnotationBuilder(traffic_light)
+        annotated_to_annotations = [
+            AnnotatedToAnnotationBuilder(lane, section, traffic_light_annotation.id)
+            for lane, section in lanes_in_sections
+        ]
+        self._add_annotations_from_builder(
+            traffic_light_annotation,
+            *annotated_to_annotations,
+        )
 
     def add_lane_speed_annotation(self, lane: 'atlas.Lane', section: 'atlas.RoadSection', speed: float):
         speed_annotation = SpeedAnnotationBuilder(lane, section, speed)
@@ -111,9 +147,7 @@ class AnnotationBuilder(ABC):
     _type_counter = TypeCounter()
     _ANNOTATION_IDENTIFIER = 'annotation_identifier'
 
-    def __init__(self, lane: 'atlas.Lane', section: 'atlas.RoadSection'):
-        self.lane = lane
-        self.section = section
+    def __init__(self):
         self.id = str(self._type_counter[CountedType.ANNOTATION])
 
     @property
@@ -130,24 +164,31 @@ class AnnotationBuilder(ABC):
             ),
             E.entityType(self.type.id),
             E.annotationEntity(
-                E.entityBase(
-                    E.entityType(self.type.id),
-                ),
+                # This otherwise would need to go here,
+                # but the traffic light annotations are mistaken
+                # and have their entityType in the "poleBase" :/
+                # E.entityBase(
+                #     E.entityType(self.type.id),
+                # ),
                 *self.build_annotation_entity(),
             ),
             *self.build_annotation_location(),
         )
 
+    @abstractmethod
     def build_annotation_entity(self) -> List['et._Element']:
-        return []
+        pass
 
+    @abstractmethod
     def build_annotation_location(self) -> List['et._Element']:
-        return []
+        pass
 
 
 class SpeedAnnotationBuilder(AnnotationBuilder):
     def __init__(self, lane: 'atlas.Lane', section: 'atlas.RoadSection', speed: float):
-        super().__init__(lane, section)
+        super().__init__()
+        self.lane = lane
+        self.section = section
         self.max_speed = speed
 
     @property
@@ -156,6 +197,9 @@ class SpeedAnnotationBuilder(AnnotationBuilder):
 
     def build_annotation_entity(self) -> List['et._Element']:
         return [
+            E.entityBase(
+                E.entityType(self.type.id),
+            ),
             E.annotatedSpeedLimit(
                 E.value(format_float(self.max_speed))
             )
@@ -167,7 +211,9 @@ class SpeedAnnotationBuilder(AnnotationBuilder):
 
 class AnnotatedToAnnotationBuilder(AnnotationBuilder):
     def __init__(self, lane: 'atlas.Lane', section: 'atlas.RoadSection', annotation_id: str):
-        super().__init__(lane, section)
+        super().__init__()
+        self.lane = lane
+        self.section = section
         self._annotation_id = annotation_id
 
     @property
@@ -176,6 +222,9 @@ class AnnotatedToAnnotationBuilder(AnnotationBuilder):
 
     def build_annotation_entity(self) -> List['et._Element']:
         return [
+            E.entityBase(
+                E.entityType(self.type.id),
+            ),
             E.annotatedToAnnotationId(
                 E.identifier(self._annotation_id)
             )
@@ -183,6 +232,40 @@ class AnnotatedToAnnotationBuilder(AnnotationBuilder):
 
     def build_annotation_location(self) -> List['et._Element']:
         return AssociatedLaneLocationBuilder(self.lane, self.section).build()
+
+
+class TrafficLightAnnotationBuilder(AnnotationBuilder):
+    def __init__(self, traffic_light: 'commonroad.TrafficLight'):
+        super().__init__()
+        self._traffic_light = traffic_light
+
+    @property
+    def type(self) -> AnnotationType:
+        return AnnotationType.TRAFFIC_LIGHT
+
+    def build_annotation_entity(self) -> List['et._Element']:
+        return [
+            E.poleBase(
+                E.entityBase(
+                    E.entityType('1'),
+                ),
+                E.poleHeight(
+                    E.doubleType('1'),
+                ),
+            )
+        ]
+
+    def build_annotation_location(self) -> List['et._Element']:
+        # TODO: This works, but the traffic light positions are a bit suboptimal.
+        #       It would be better to place them directly above the lanes they control.
+        #       They are now waaaay away from the intersection they protect,
+        #       that is perhaps a hack of CommonRoad to be able to visualize these.
+        return WGSLocationBuilder(
+            self._traffic_light.east,
+            self._traffic_light.north,
+            self._traffic_light.up,
+            0.0,  # TODO: heading angle
+        ).build()
 
 
 class LocationBuilder(ABC):
@@ -269,6 +352,67 @@ class LaneRangeLocationBuilder(LaneLocationBuilder):
                 E.lowerBound(format_float(0)),
                 E.upperBound(format_float(self.lane.length))
             )
+        ]
+
+
+class WGSLocationBuilder(LocationBuilder):
+    def __init__(
+            self,
+            east: float,
+            north: float,
+            up: float,
+            heading_angle: float,
+    ):
+        self.latitude, self.longitude, self.altitude = pm.enu2geodetic(
+            east, north, up,
+            0, 0, 0,  # reference point
+            deg=True,
+        )
+        self.heading_angle = heading_angle
+
+    @property
+    def type(self) -> LocationType:
+        return LocationType.WGS_LOCATION
+
+    def build_location(self) -> List['et._Element']:
+        return [
+            E.absolutePointLocationBase(
+                E.absoluteLocationBase(
+                    E.locationBase(
+                        E.locationType(self.type.id),
+                    ),
+                ),
+                E.absolutePointLocationWgsPosition(
+                    E.latitude(
+                        E.latitudeInDegree(
+                            E.value(
+                                format_float(self.latitude),
+                            ),
+                        ),
+                    ),
+                    E.longitude(
+                        E.longitudeInDegree(
+                            E.value(
+                                format_float(self.longitude),
+                            ),
+                        ),
+                    ),
+                    E.altitude(
+                        E.altitudeInMeter(
+                            E.value(
+                                format_float(self.altitude),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            E.AbsoluteOrientedPointLocationHeading(
+                E.HeadingAngle(
+                    E.value(
+                        format_float(self.heading_angle),
+                    ),
+                ),
+            ),
         ]
 
 

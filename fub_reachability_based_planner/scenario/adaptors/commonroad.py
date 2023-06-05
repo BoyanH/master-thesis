@@ -16,7 +16,7 @@ import commonroad.scenario.state as _state
 import commonroad.scenario.lanelet as _lanelet
 import commonroad.scenario.traffic_sign as _traffic_sign
 import commonroad.geometry.shape as _shape
-from typing import Iterator, List, Union, get_args
+from typing import Iterator, List, Union, Dict, get_args
 
 
 class CommonRoadFileReader(_file_reader.CommonRoadFileReader):
@@ -143,26 +143,52 @@ class Scenario:
         self._lanelet_network = LaneletNetwork(scenario.lanelet_network)
 
     @property
-    def lanelet_network(self):
+    def lanelet_network(self) -> 'LaneletNetwork':
         return self._lanelet_network
 
 
 class LaneletNetwork:
     def __init__(self, network: _lanelet.LaneletNetwork):
         self._nw = network
-        self._lanelets = self._create_lanelets(network)
+        self._traffic_signs = {
+            sign.traffic_sign_id: TrafficSign(sign)
+            for sign in network.traffic_signs
+        }
+        self._traffic_lights = {
+            light.traffic_light_id: TrafficLight(light)
+            for light in network.traffic_lights
+        }
+        self._lanelets = self._create_lanelets(network, self._traffic_signs, self._traffic_lights)
 
     @property
     def lanelets(self) -> Iterator['Lanelet']:
         yield from self._lanelets.values()
 
+    @property
+    def traffic_lights(self) -> Iterator['TrafficLight']:
+        yield from self._traffic_lights.values()
+
+    @property
+    def traffic_signs(self) -> Iterator['TrafficSign']:
+        yield from self._traffic_signs.values()
+
     @classmethod
-    def _create_lanelets(cls, network: _lanelet.LaneletNetwork):
+    def _create_lanelets(
+            cls,
+            network: _lanelet.LaneletNetwork,
+            traffic_signs: Dict[int, 'TrafficSign'],
+            traffic_lights: Dict[int, 'TrafficLight'],
+    ):
         lanelets = {}
 
         # Create em
         for lanelet in network.lanelets:
-            lanelets[lanelet.lanelet_id] = Lanelet(lanelet)
+            lanelets[lanelet.lanelet_id] = Lanelet(
+                lanelet,
+                traffic_signs=[traffic_signs[sign_id] for sign_id in lanelet.traffic_signs],
+                traffic_lights=[traffic_lights[light_id] for light_id in lanelet.traffic_lights],
+
+            )
 
         # Link em up
         for lanelet in network.lanelets:
@@ -176,25 +202,23 @@ class LaneletNetwork:
             for successor in lanelet.successor:
                 cr_lanelet.successors.append(lanelets[successor])
 
-        # Add traffic signs
-        for lanelet in network.lanelets:
-            cr_lanelet = lanelets[lanelet.lanelet_id]
-
-            for sign_id in lanelet.traffic_signs:
-                sign = network.find_traffic_sign_by_id(sign_id)
-                cr_lanelet.add_traffic_sign(sign)
-
         return lanelets
 
 
 class Lanelet:
-    def __init__(self, lanelet: _lanelet.Lanelet):
+    def __init__(
+            self,
+            lanelet: _lanelet.Lanelet,
+            traffic_signs: List['TrafficSign'],
+            traffic_lights: List['TrafficLight'],
+    ):
         self._lanelet = lanelet
 
         self.adj_left = None
         self.adj_right = None
         self.successors = []
-        self.traffic_signs: List[TrafficSign] = []
+        self.traffic_signs = traffic_signs
+        self.traffic_lights = traffic_lights
 
     @property
     def id(self):
@@ -241,9 +265,6 @@ class Lanelet:
         shares_boundary_with_right = np.mean(self.adj_right.left_vertices - self.right_vertices) < eps
         return not shares_boundary_with_right
 
-    def add_traffic_sign(self, sign: '_traffic_sign.TrafficSign'):
-        self.traffic_signs.append(TrafficSign(sign))
-
     @property
     def length(self) -> float:
         return self._lanelet.distance[-1]
@@ -272,6 +293,34 @@ class TrafficSign:
                 return float(element.additional_values[0])
 
         return None
+
+
+class TrafficLight:
+    def __init__(self, light: '_traffic_sign.TrafficLight'):
+        self._light = light
+
+    @property
+    def id(self):
+        return self._light.traffic_light_id
+
+    @property
+    def position(self) -> 'np.ndarray':
+        return self._light.position
+
+    @property
+    def east(self):
+        return self._light.position[0]
+
+    @property
+    def north(self):
+        return self._light.position[1]
+
+    @property
+    def up(self):
+        if len(self.position) == 3:
+            return self.position[2]
+
+        return 0.0
 
 
 class FloatInterval:
