@@ -14,6 +14,7 @@ import commonroad.scenario.scenario as _scenario
 import commonroad.planning.planning_problem as _planning_problem
 import commonroad.scenario.state as _state
 import commonroad.scenario.lanelet as _lanelet
+import commonroad.scenario.traffic_sign as _traffic_sign
 import commonroad.geometry.shape as _shape
 from typing import Iterator, List, Union, get_args
 
@@ -83,6 +84,7 @@ class InitialState:
     @property
     def yaw_rate(self) -> float:
         return self._state.yaw_rate
+
 
 class GoalRegion:
     def __init__(self, goal: _planning_problem.GoalRegion):
@@ -174,6 +176,14 @@ class LaneletNetwork:
             for successor in lanelet.successor:
                 cr_lanelet.successors.append(lanelets[successor])
 
+        # Add traffic signs
+        for lanelet in network.lanelets:
+            cr_lanelet = lanelets[lanelet.lanelet_id]
+
+            for sign_id in lanelet.traffic_signs:
+                sign = network.find_traffic_sign_by_id(sign_id)
+                cr_lanelet.add_traffic_sign(sign)
+
         return lanelets
 
 
@@ -184,6 +194,7 @@ class Lanelet:
         self.adj_left = None
         self.adj_right = None
         self.successors = []
+        self.traffic_signs: List[TrafficSign] = []
 
     @property
     def id(self):
@@ -229,6 +240,38 @@ class Lanelet:
         # np.mean(np.linalg.norm(crlane.left_boundary - crlane.right_boundary, axis=1))
         shares_boundary_with_right = np.mean(self.adj_right.left_vertices - self.right_vertices) < eps
         return not shares_boundary_with_right
+
+    def add_traffic_sign(self, sign: '_traffic_sign.TrafficSign'):
+        self.traffic_signs.append(TrafficSign(sign))
+
+    @property
+    def length(self) -> float:
+        return self._lanelet.distance[-1]
+
+
+class TrafficSign:
+    def __init__(self, sign: '_traffic_sign.TrafficSign'):
+        self._sign = sign
+        self._max_speed = self._extract_max_speed(sign)
+
+    @property
+    def max_speed(self) -> float:
+        return self._max_speed
+
+    @property
+    def is_max_speed(self) -> bool:
+        return self._max_speed is not None
+
+    @classmethod
+    def _extract_max_speed(cls, sign: '_traffic_sign.TrafficSign'):
+        for element in sign.traffic_sign_elements:
+            # CommonRoad interface isn't optimal, having a different enum for all countries with no common base.
+            # We can, however, exploit that enums are just classes with instances and static attributes in Python.
+            # Furthermore, MAX_SPEED exists in all of these CR enums, which makes for a really nice hack
+            if element.traffic_sign_element_id is element.traffic_sign_element_id.MAX_SPEED:
+                return float(element.additional_values[0])
+
+        return None
 
 
 class FloatInterval:

@@ -12,7 +12,8 @@ import math
 import numpy as np
 import autonomos_atlas_msgs.msg as _atlas
 from . import commonroad
-from typing import List
+from . import _annotations
+from typing import List, Iterator
 
 
 class UniqueIdentifier(_atlas.UniqueIdentifier):
@@ -60,7 +61,7 @@ class _Geometry(_atlas.Geometry):
 
 
 class Lane(_atlas.Lane):
-    def __init__(self, lane: commonroad.Lanelet):
+    def __init__(self, lane: commonroad.Lanelet, index: int):
         super().__init__()
         self.identifier = UniqueIdentifier(lane.id)
         self.drive = _Geometry(lane, lane.center_vertices)
@@ -71,6 +72,10 @@ class Lane(_atlas.Lane):
 
         # TODO: proper mapping
         self.type = 2
+
+        # Needed for annotations
+        self.index = index
+        self.length = lane.length
 
 
 class LeftBoundary(_atlas.Boundary):
@@ -91,19 +96,34 @@ class FullAtlasData(_atlas.FullAtlasData):
             scenario: commonroad.Scenario,
     ):
         super().__init__()
-        self.map.map = Map(scenario)
-        # TODO: annotations
+        atlas_map = Map(scenario)
+        self.map.map = atlas_map
+        self.annotations.annotation_format = 1
+        self.annotations.annotation_data = _annotations.for_scenario_and_map(scenario, atlas_map)
 
 
 class Map(_atlas.Map):
     def __init__(self, scenario: commonroad.Scenario):
         super().__init__()
 
-        for section in self._yield_road_sections(scenario.lanelet_network):
-            self.road_sections.append(RoadSection(section))
+        # Create road_sections and a mapping from lane id to section
+        # The latter is needed for the creation of annotations.
+        self._lane2section = {}
+        for section_lanes in self._yield_road_section_lanes(scenario.lanelet_network):
+            section = RoadSection(section_lanes)
+            self.road_sections.append(section)
+
+            for lane in section_lanes:
+                self._lane2section[lane.id] = section
+
+    def get_section_for_lane(self, lane_id: int) -> 'RoadSection':
+        return self._lane2section[lane_id]
 
     @classmethod
-    def _yield_road_sections(cls, network: commonroad.LaneletNetwork):
+    def _yield_road_section_lanes(
+            cls,
+            network: commonroad.LaneletNetwork
+    ) -> Iterator[List[commonroad.Lanelet]]:
         for lane in network.lanelets:
             if lane.is_rightmost_in_section:
                 # Create a section
@@ -124,9 +144,21 @@ class RoadSection(_atlas.RoadSection):
         super().__init__()
         assert lanes, 'At least one lane is needed for a road section'
 
-        self.identifier = UniqueIdentifier(lanes[0].id)
+        self.id = lanes[0].id
+        self.identifier = UniqueIdentifier(self.id)
         self.boundaries.append(RightBoundary(lanes[0]))
 
-        for lane in lanes:
+        self._lane_by_id = {}
+        for i, lane in enumerate(lanes):
+            atlas_lane = Lane(lane, i)
+            self.lanes.append(atlas_lane)
+            self._lane_by_id[lane.id] = atlas_lane
+
             self.boundaries.append(LeftBoundary(lane))
-            self.lanes.append(Lane(lane))
+
+    def __getitem__(self, lane_id: int) -> 'Lane':
+        """
+        Retrieves the Atlas lane corresponding
+        to a given CommonRoad lanelet id
+        """
+        return self._lane_by_id[lane_id]
