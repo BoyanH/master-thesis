@@ -6,6 +6,7 @@ See prototyping/annotation-investigation.ipynb
 and prototyping/annotation-info-from-cr.ipynb
 """
 
+import numpy as np
 import lxml.etree as et
 import pymap3d as pm
 from lxml.builder import ElementMaker
@@ -25,26 +26,28 @@ E = ElementMaker()
 def for_scenario_and_map(scenario: 'commonroad.Scenario', atlas_map: 'atlas.Map') -> str:
     builder = AnnotationsBuilder()
 
-    lanes_in_sections_per_traffic_light = defaultdict(list)
+    lanelet2section = {}
+    lanelet2lane = {}
 
     for lane in scenario.lanelet_network.lanelets:
         section = atlas_map.get_section_for_lane(lane.id)
         atlas_lane = section[lane.id]
 
+        lanelet2section[lane.id] = section
+        lanelet2lane[lane.id] = atlas_lane
+
         # Add speed annotations
-        # for sign in lane.traffic_signs:
-        #     if sign.is_max_speed:
-        #         builder.add_lane_speed_annotation(atlas_lane, section, sign.max_speed)
-
-        # TODO: stop lines
-
-        # Retrieve the references to all the lanes each traffic light controls
-        for traffic_light in lane.traffic_lights:
-            lanes_in_sections_per_traffic_light[traffic_light.id].append((atlas_lane, section))
+        for sign in lane.traffic_signs:
+            if sign.is_max_speed:
+                builder.add_lane_speed_annotation(atlas_lane, section, sign.max_speed)
 
     # Add traffic light annotations and references to the lanes they control
     for traffic_light in scenario.lanelet_network.traffic_lights:
-        builder.add_traffic_light_annotation(traffic_light, lanes_in_sections_per_traffic_light[traffic_light.id])
+        lanes_in_sections = [
+            (lanelet2lane[lanelet.id], lanelet2section[lanelet.id])
+            for lanelet in traffic_light.controlled_lanelets
+        ]
+        builder.add_traffic_light_annotation(traffic_light, lanes_in_sections)
 
     return builder.build()
 
@@ -256,16 +259,18 @@ class TrafficLightAnnotationBuilder(AnnotationBuilder):
         ]
 
     def build_annotation_location(self) -> List['et._Element']:
-        # TODO: This works, but the traffic light positions are a bit suboptimal.
-        #       It would be better to place them directly above the lanes they control.
-        #       They are now waaaay away from the intersection they protect,
-        #       that is perhaps a hack of CommonRoad to be able to visualize these.
-        return WGSLocationBuilder(
-            self._traffic_light.east,
-            self._traffic_light.north,
-            self._traffic_light.up,
-            0.0,  # TODO: heading angle
-        ).build()
+        latitude, longitude, altitude = pm.enu2geodetic(
+            *self._traffic_light.position,
+            0, 0, 0,  # reference point
+            deg=True,
+        )
+        # TODO: To be honest, I found this mapping experimentally and am not
+        #       really sure whether it's correct.
+        #       From AbsoluteOrientedAnnotation.h, we know the angle is
+        #       expected in the non-mathematically-standard clockwise-direction, hence the "-" part.
+        #       Furthermore, it seems to be expected to be positive, hence the +180 part.
+        heading_angle = 180 - np.rad2deg(self._traffic_light.heading_angle)
+        return WGSLocationBuilder(latitude, longitude, altitude, heading_angle).build()
 
 
 class LocationBuilder(ABC):
@@ -358,16 +363,14 @@ class LaneRangeLocationBuilder(LaneLocationBuilder):
 class WGSLocationBuilder(LocationBuilder):
     def __init__(
             self,
-            east: float,
-            north: float,
-            up: float,
+            latitude: float,
+            longitude: float,
+            altitude: float,
             heading_angle: float,
     ):
-        self.latitude, self.longitude, self.altitude = pm.enu2geodetic(
-            east, north, up,
-            0, 0, 0,  # reference point
-            deg=True,
-        )
+        self.latitude = latitude
+        self.longitude = longitude
+        self.altitude = altitude
         self.heading_angle = heading_angle
 
     @property

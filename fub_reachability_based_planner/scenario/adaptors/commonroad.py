@@ -15,7 +15,9 @@ import commonroad.planning.planning_problem as _planning_problem
 import commonroad.scenario.state as _state
 import commonroad.scenario.lanelet as _lanelet
 import commonroad.scenario.traffic_sign as _traffic_sign
+from commonroad.scenario.traffic_sign import TrafficLightDirection as _tld
 import commonroad.geometry.shape as _shape
+from collections import defaultdict
 from typing import Iterator, List, Union, Dict, get_args
 
 
@@ -154,11 +156,8 @@ class LaneletNetwork:
             sign.traffic_sign_id: TrafficSign(sign)
             for sign in network.traffic_signs
         }
-        self._traffic_lights = {
-            light.traffic_light_id: TrafficLight(light)
-            for light in network.traffic_lights
-        }
-        self._lanelets = self._create_lanelets(network, self._traffic_signs, self._traffic_lights)
+        self._lanelets = self._create_lanelets(network, self._traffic_signs)
+        self._traffic_lights = list(self._yield_traffic_lights(network, self._lanelets))
 
     @property
     def lanelets(self) -> Iterator['Lanelet']:
@@ -166,7 +165,7 @@ class LaneletNetwork:
 
     @property
     def traffic_lights(self) -> Iterator['TrafficLight']:
-        yield from self._traffic_lights.values()
+        yield from self._traffic_lights
 
     @property
     def traffic_signs(self) -> Iterator['TrafficSign']:
@@ -177,7 +176,6 @@ class LaneletNetwork:
             cls,
             network: _lanelet.LaneletNetwork,
             traffic_signs: Dict[int, 'TrafficSign'],
-            traffic_lights: Dict[int, 'TrafficLight'],
     ):
         lanelets = {}
 
@@ -186,8 +184,6 @@ class LaneletNetwork:
             lanelets[lanelet.lanelet_id] = Lanelet(
                 lanelet,
                 traffic_signs=[traffic_signs[sign_id] for sign_id in lanelet.traffic_signs],
-                traffic_lights=[traffic_lights[light_id] for light_id in lanelet.traffic_lights],
-
             )
 
         # Link em up
@@ -204,13 +200,52 @@ class LaneletNetwork:
 
         return lanelets
 
+    @classmethod
+    def _yield_traffic_lights(cls, network: _lanelet.LaneletNetwork, lanelets: Dict[int, 'Lanelet']):
+        lanelets2traffic_lights = defaultdict(list)
+        traffic_lights2incoming = defaultdict(set)
+
+        # Compute the mapping between lanelets and traffic lights connected to them
+        for lanelet in network.lanelets:
+            for traffic_light_id in lanelet.traffic_lights:
+                lanelets2traffic_lights[lanelet.lanelet_id].append(traffic_light_id)
+
+        # Compute the mapping between traffic lights and intersections,
+        # Or why a traffic light should have e reference to an "intersection"
+        for intersection in network.intersections:
+            for incoming in intersection.incomings:
+                for lanelet_id in incoming.incoming_lanelets:
+                    for traffic_light_id in lanelets2traffic_lights[lanelet_id]:
+                        traffic_lights2incoming[traffic_light_id].add(incoming)
+
+        # Investigate each extracted intersection and the traffic lights found
+        # on it, so that we can determine which lanes are controlled by each light.
+        for traffic_light_id, incoming_set in traffic_lights2incoming.items():
+            traffic_light = network.find_traffic_light_by_id(traffic_light_id)
+            controlled_lanes = []
+
+            for incoming in incoming_set:
+                # And that's why directions are better encoded as sets
+                if traffic_light.direction in [_tld.LEFT, _tld.LEFT_STRAIGHT, _tld.ALL]:
+                    controlled_lanes.extend(incoming.successors_left)
+                if traffic_light.direction in [_tld.STRAIGHT, _tld.LEFT_STRAIGHT, _tld.STRAIGHT_RIGHT, _tld.ALL]:
+                    controlled_lanes.extend(incoming.successors_straight)
+                if traffic_light.direction in [_tld.RIGHT, _tld.STRAIGHT_RIGHT, _tld.ALL]:
+                    controlled_lanes.extend(incoming.successors_right)
+
+            yield TrafficLight(traffic_light, controlled_lanelets=[
+                lanelets[lanelet_id] for lanelet_id in controlled_lanes
+            ])
+
+        return []
+
+
 
 class Lanelet:
     def __init__(
             self,
             lanelet: _lanelet.Lanelet,
             traffic_signs: List['TrafficSign'],
-            traffic_lights: List['TrafficLight'],
     ):
         self._lanelet = lanelet
 
@@ -218,7 +253,6 @@ class Lanelet:
         self.adj_right = None
         self.successors = []
         self.traffic_signs = traffic_signs
-        self.traffic_lights = traffic_lights
 
     @property
     def id(self):
@@ -296,8 +330,10 @@ class TrafficSign:
 
 
 class TrafficLight:
-    def __init__(self, light: '_traffic_sign.TrafficLight'):
+    def __init__(self, light: '_traffic_sign.TrafficLight', controlled_lanelets: List['Lanelet']):
         self._light = light
+        self.controlled_lanelets = controlled_lanelets
+        self._position, self._heading_angle = self._determine_position_and_heading(controlled_lanelets)
 
     @property
     def id(self):
@@ -305,22 +341,26 @@ class TrafficLight:
 
     @property
     def position(self) -> 'np.ndarray':
-        return self._light.position
+        return self._position
 
     @property
-    def east(self):
-        return self._light.position[0]
+    def heading_angle(self) -> float:
+        return self._heading_angle
 
-    @property
-    def north(self):
-        return self._light.position[1]
+    @classmethod
+    def _determine_position_and_heading(cls, controlled_lanelets: List['Lanelet']):
+        mean_lanelet_xy_position = np.mean([
+            lanelet.center_vertices[0][:2]
+            for lanelet in controlled_lanelets
+        ], axis=0)
+        position = [*mean_lanelet_xy_position, 3.0]
 
-    @property
-    def up(self):
-        if len(self.position) == 3:
-            return self.position[2]
+        heading = np.mean([
+            np.arctan2(lanelet.start_line[1], lanelet.start_line[0])
+            for lanelet in controlled_lanelets
+        ])
 
-        return 0.0
+        return position, heading
 
 
 class FloatInterval:
