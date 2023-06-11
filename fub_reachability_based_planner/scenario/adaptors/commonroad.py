@@ -8,6 +8,7 @@ Adptor: .
 Target: .
 """
 
+import itertools
 import numpy as np
 import commonroad.common.file_reader as _file_reader
 import commonroad.scenario.scenario as _scenario
@@ -16,6 +17,7 @@ import commonroad.scenario.state as _state
 import commonroad.scenario.lanelet as _lanelet
 import commonroad.scenario.traffic_sign as _traffic_sign
 from commonroad.scenario.traffic_sign import TrafficLightDirection as _tld
+import commonroad.scenario.obstacle as _obstacle
 import commonroad.geometry.shape as _shape
 from collections import defaultdict
 from typing import Iterator, List, Union, Dict, get_args
@@ -142,11 +144,30 @@ class GoalShape:
 
 class Scenario:
     def __init__(self, scenario: _scenario.Scenario):
+        self.dt = scenario.dt
         self._lanelet_network = LaneletNetwork(scenario.lanelet_network)
+        self._scenario = scenario
+        self._obstacles = {
+            obstacle.id: obstacle
+            for obstacle in self._yield_obstacles(scenario)
+        }
 
     @property
     def lanelet_network(self) -> 'LaneletNetwork':
         return self._lanelet_network
+
+    def obstacles_at_time_step(self, time_step: int) -> Iterator['ObstacleInTime']:
+        for obstacle_id, obstacle_state in self._scenario.obstacle_states_at_time_step(time_step).items():
+            obstacle = self._obstacles[obstacle_id]
+            yield ObstacleInTime(obstacle, obstacle_state)
+
+    @classmethod
+    def _yield_obstacles(cls, scenario: _scenario.Scenario) -> Iterator['_ObstacleDescriptor']:
+        for obstacle in itertools.chain(
+            scenario.static_obstacles,
+            scenario.dynamic_obstacles,
+        ):
+            yield _ObstacleDescriptor(obstacle)
 
 
 class LaneletNetwork:
@@ -361,6 +382,121 @@ class TrafficLight:
         ])
 
         return position, heading
+
+
+class _ObstacleDescriptor:
+    def __init__(self, obstacle: _obstacle.Obstacle):
+        self._obstacle = obstacle
+        self._shape = ObstacleShape(obstacle.obstacle_shape, obstacle.obstacle_type)
+
+    @property
+    def id(self) -> int:
+        return self._obstacle.obstacle_id
+
+    @property
+    def type(self) -> _obstacle.ObstacleType:
+        return self._obstacle.obstacle_type
+
+    @property
+    def shape(self) -> 'ObstacleShape':
+        return self._shape
+
+
+class ObstacleInTime:
+    def __init__(self, descriptor: '_ObstacleDescriptor', state: _state.State):
+        self._descriptor = descriptor
+        self._state = state
+
+    @property
+    def id(self):
+        return self._descriptor.id
+
+    @property
+    def type(self) -> '_obstacle.ObstacleType':
+        return self._descriptor.type
+
+    @property
+    def width(self) -> float:
+        return self._descriptor.shape.width
+
+    @property
+    def length(self) -> float:
+        return self._descriptor.shape.length
+
+    @property
+    def height(self) -> float:
+        return self._descriptor.shape.height
+
+    @property
+    def position(self) -> np.ndarray:
+        return self._get_state_attr_or_raise_not_supported('position')
+
+    @property
+    def orientation(self) -> float:
+        return self._get_state_attr_or_raise_not_supported('orientation')
+
+    @property
+    def velocity(self):
+        return self._get_state_attr_or_zero('velocity')
+
+    @property
+    def acceleration(self):
+        return self._get_state_attr_or_zero('acceleration')
+
+    @property
+    def yaw_rate(self):
+        return self._get_state_attr_or_zero('yaw_rate')
+
+    def _get_state_attr_or_raise_not_supported(self, attr: str):
+        try:
+            return self._state.__getattribute__(attr)
+        except AttributeError:
+            raise NotImplementedError(
+                f'Obstacle state type "{self._state.__class__}" is not supported yet.'
+            )
+
+    def _get_state_attr_or_zero(self, attr: str):
+        try:
+            return self._state.__getattribute__(attr)
+        except AttributeError:
+            return 0
+
+
+class ObstacleShape:
+    def __init__(self, shape: _shape.Shape, obstacle_type: _obstacle.ObstacleType):
+        if isinstance(shape, _shape.Circle):
+            diameter = shape.radius
+            self._width, self._length = diameter, diameter
+        elif isinstance(shape, _shape.Polygon):
+            xmin, ymin, xmax, ymax = shape.shapely_object.bounds
+            self._width = xmax - xmin
+            self._length = ymax - ymin
+        elif isinstance(shape, _shape.Rectangle):
+            self._width = shape.width
+            self._length = shape.length
+        else:
+            raise NotImplementedError(
+                f'Obstacle shape "{shape.__class__}" is not supported yet.'
+            )
+
+        # TODO: a hacky idea to make obstacles more distinguishable,
+        #       continue implementation if needed
+        if obstacle_type is _obstacle.ObstacleType.PEDESTRIAN:
+            self._height = 1.8
+        else:
+            self._height = 1
+
+    @property
+    def width(self) -> float:
+        return self._width
+
+    @property
+    def length(self) -> float:
+        return self._length
+
+    @property
+    def height(self) -> float:
+        return self._height
 
 
 class FloatInterval:
