@@ -7,7 +7,7 @@ Panels:
         - /Global Options1
         - /Status1
         - /MapVisualization1
-        - /MapVisualization1/Map1
+        - /ObstacleVisualization1
       Splitter Ratio: 0.5
     Tree Height: 857
   - Class: rviz/Selection
@@ -234,6 +234,84 @@ Visualization Manager:
         Wireframe: true
       Map file topic: /map/atlas_full
       Name: MapVisualization
+      Region of interests: true
+      Traffic Lights: true
+      Value: true
+    - Alphas:
+        "Class: Bicycle": 1
+        "Class: Bike": 1
+        "Class: Car": 1
+        "Class: Elevated": 1
+        "Class: Motorbike": 1
+        "Class: Pedestrian": 1
+        "Class: Truck": 1
+        "Class: Unclassified": 1
+        "Class: Unknown Big": 1
+        "Class: Unknown Small": 1
+        Default: 1
+        Value: 1
+      Bounding Box Covariance:
+        Alpha: 0.5
+        Color: 255; 255; 121
+        Scale: 1
+        Value: false
+      Class: autonomos_rviz_obstacle/ObstacleVisualization
+      Colors:
+        "Class: Bicycle": 0; 255; 245
+        "Class: Bike": 0; 255; 245
+        "Class: Car": 229; 108; 0
+        "Class: Elevated": 100; 98; 105
+        "Class: Motorbike": 0; 255; 245
+        "Class: Pedestrian": 43; 146; 135
+        "Class: Truck": 229; 108; 0
+        "Class: Unclassified": 235; 81; 69
+        "Class: Unknown Big": 235; 235; 13
+        "Class: Unknown Small": 235; 235; 13
+        Color Mapping: Class
+        Default: 191; 191; 191
+        Value: true
+      Contour Line:
+        Alpha: 1
+        Color: 255; 255; 255
+        Value: true
+        Width: 0.10000000149011612
+      Enable Debug Text Display: true
+      Enabled: true
+      Name: ObstacleVisualization
+      Queue Size: 10
+      Reference Point:
+        Alpha: 1
+        Color: 235; 81; 69
+        Size: 0.20000000298023224
+        Value: true
+      Reset Default Colors: false
+      Reset Selections: false
+      Text:
+        Debug Alpha: 1
+        Debug Color: 112; 255; 250
+        Debug Display: false
+        Debug Size: 0.30000001192092896
+        Height: 1
+        ID Alpha: 1
+        ID Color: 112; 255; 250
+        ID Display: true
+        ID Size: 0.30000001192092896
+        Value: true
+      Topic: /obstacles
+      Unreliable: false
+      Value: true
+      Velocity Vector:
+        Alpha: 1
+        Color: 76; 204; 98
+        Value: true
+      Vertical Offset: 0
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /annotations
+      Name: MarkerArray
+      Namespaces:
+        "": true
+      Queue Size: 100
       Value: true
   Enabled: true
   Global Options:
@@ -262,8 +340,8 @@ Visualization Manager:
   Value: true
   Views:
     Current:
-      Class: rviz/Orbit
-      Distance: 145.85728454589844
+      Class: rviz/XYOrbit
+      Distance: 122.54423522949219
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -271,17 +349,17 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: 0
-        Y: 0
+        X: -14.276134490966797
+        Y: -30.665504455566406
         Z: 0
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.8103981018066406
+      Pitch: 0.8103981614112854
       Target Frame: <Fixed Frame>
-      Yaw: 4.276684284210205
+      Yaw: -2.0065009593963623
     Saved: ~
 Window Geometry:
   Displays:
