@@ -1,0 +1,22 @@
+# This file describes the mapping between the keys and the services
+#
+# an entry should look like this (entries with default values don't have to be given):
+#- key: 'a'                // key which should be pressed (should be given in lowercase)
+#  shift: false            // does shift key needs to be pressed? (default false)
+#  control: false          // does control key needs to be pressed? (default false)
+#  alt: false              // does alt key needs to be pressed? (default false)
+#  meta: false             // does meta/(win) key needs to be pressed? (default false)
+#  service: "/serviceName" // service which should be called (no default, must be given)
+#  type: "std_srvs/Empty"  // type of service (default std_srvs/Empty)
+#  args: []                // list of parameters given to the service (default [])
+
+# TODO: will change if/when we simulated the traffic lights as in the CommonRoad specification
+# traffic lights
+- key: 't'
+  service: "//fub_simulator_cpp_trafficlights/toggle_traffic_lights"
+# start scenario
+- key: 's'
+  service: "//start_scenario"
+# reset scenario
+- key: 'r'
+  service: "//reset_scenario"

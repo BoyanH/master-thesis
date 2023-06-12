@@ -147,7 +147,7 @@
 
     <!-- keyboard dispatcher-->
     <include file="$(find autonomos_keyboard_dispatcher)/launch/KeyboardDispatcher.launch">
-    	<arg name="config"          value="$(find fub_mig)/params/keyboardMappingSimulated.yaml" />
+    	<arg name="config"          value="$(find fub_reachability_based_planner)/params/keyboardMapping.yaml" />
     	<arg name="use_stdin"       value="false" />
     </include>
 
