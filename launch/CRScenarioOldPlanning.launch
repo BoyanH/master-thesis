@@ -157,4 +157,27 @@
         type="rviz"
         args="-d $(find fub_reachability_based_planner)/rviz/CommonRoad.rviz"
     />
+
+    <!--
+        Set the log level to FATAL for some nodes, as these
+        produce so much logs that it makes it impossible to see anything useful.
+    -->
+    <node
+        pkg="rosservice"
+        type="rosservice"
+        name="mute_fub_navigation"
+        args="call --wait /planning/fub_navigation/set_logger_level 'ros' 'fatal'"
+    />
+    <node
+        pkg="rosservice"
+        type="rosservice"
+        name="mute_fub_controller_mig"
+        args="call --wait /control/fub_controller_mig/set_logger_level 'ros' 'fatal'"
+    />
+    <node
+        pkg="rosservice"
+        type="rosservice"
+        name="mute_fub_mig_carstate_generator"
+        args="call --wait /fub_mig_carstate_generator/set_logger_level 'ros' 'fatal'"
+    />
 </launch>
