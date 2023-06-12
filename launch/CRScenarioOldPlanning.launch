@@ -71,16 +71,20 @@
         <remap from="trafficlight_states"                   to="/trafficlight_states" />
         <remap from="wait_msg"                              to="/wait_msg" />
 
-        <include file="$(find fub_simulator_cpp)/launch/SimulatorIO.launch">
-            <arg name="agent_id"         value="" /> <!-- needs to be empty, because the id needs to match the subnamespace -->
-            <arg name="start_x"          value="$(arg start_x)" />
-            <arg name="start_y"          value="$(arg start_y)" />
-            <arg name="start_z"          value="$(arg start_z)" />
-            <arg name="start_yaw"        value="$(arg start_yaw)" />
-            <arg name="start_vel"        value="$(arg start_vel)" />
-            <arg name="use_nodelets"     value="$(arg use_nodelets)" />
-            <arg name="nodelet_manager"  value="/$(arg nodelet_manager)" />
-        </include>
+        <group>
+            <!-- We'll be retrieving the obstacles from the scenario -->
+            <remap from="obstacles"                             to="/simulator/obstacles" />
+            <include file="$(find fub_simulator_cpp)/launch/SimulatorIO.launch">
+                <arg name="agent_id"         value="" /> <!-- needs to be empty, because the id needs to match the subnamespace -->
+                <arg name="start_x"          value="$(arg start_x)" />
+                <arg name="start_y"          value="$(arg start_y)" />
+                <arg name="start_z"          value="$(arg start_z)" />
+                <arg name="start_yaw"        value="$(arg start_yaw)" />
+                <arg name="start_vel"        value="$(arg start_vel)" />
+                <arg name="use_nodelets"     value="$(arg use_nodelets)" />
+                <arg name="nodelet_manager"  value="/$(arg nodelet_manager)" />
+            </include>
+        </group>
 
         <include file="$(find fub_simulator_mig)/launch/MigFakeCanDecoder.launch">
             <arg name="use_nodelets"     value="$(arg use_nodelets)" />
