@@ -4,6 +4,7 @@ from typing import Iterator
 from nav_msgs.msg import Odometry
 from . import commonroad
 from . import fub
+import fub_reachability_based_planner.utils as u
 
 
 class Obstacles(_autonomos.Obstacles):
@@ -72,16 +73,42 @@ class ObstacleContour(_autonomos.Contour):
 
         self.header.frame_id = 'map'
 
-        center = fub.Point(*obstacle.position)
+        # Compute contour points
+        # Quite an elegant way to go about it,
+        # copied from SimulatorIO.cpp
+
+        # Determine four corners of contour
+        center = u.as_3d_vector(obstacle.position)
+        orientation = obstacle.orientation + np.pi / 2
         w, l = obstacle.width, obstacle.length
 
-        front_left = fub.Point(center.x - w/2, center.y + l/2, center.z)
-        front_right = fub.Point(center.x + w/2, center.y + l/2, center.z)
-        rear_left = fub.Point(center.x - w/2, center.y - l/2, center.z)
-        rear_right = fub.Point(center.x + w/2, center.y - l/2, center.z)
+        v_front_left = u.rotate_around_z_by_angle(
+            vector=[-w/2, l/2, 0.],
+            theta=orientation,
+        )
+        v_front_right = u.rotate_around_z_by_angle(
+            vector=[w/2, l/2, 0],
+            theta=orientation,
+        )
 
-        # TODO: Might use interpolation as in the SimulatorIO.cpp.
-        #       However, this seems to work just fine.
-        self.contour_points = [
-            front_left, front_right, rear_left, rear_right
+        front_left = center + v_front_left
+        front_right = center + v_front_right
+        rear_right = center - v_front_left
+        rear_left = center - v_front_right
+
+        corners = [
+            front_left, front_right, rear_right, rear_left
         ]
+
+        # Sample points every .2 meters around corners
+        # for the full contour
+        for corner_idx, corner in enumerate(corners):
+            next_corner = corners[(corner_idx+1) % len(corners)]
+            direction = next_corner - corner
+            total_distance = np.linalg.norm(direction)
+            unit_direction = direction / total_distance
+
+            for sample in np.arange(0, total_distance, 0.2):
+                self.contour_points.append(
+                    fub.Point.from_vector(corner + sample*unit_direction)
+                )

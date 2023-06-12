@@ -47,6 +47,10 @@ class Point(_geometry.Point):
         # CommonRoad can but not always does provide a z-coordinate
         super().__init__(x, y, z)
 
+    @classmethod
+    def from_vector(cls, vector):
+        return cls(*vector)
+
 
 class Quaternion(_geometry.Quaternion):
     def __init__(self, yaw: float):
