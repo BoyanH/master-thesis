@@ -1,20 +1,23 @@
 from dataclasses import dataclass
 from typing import List
-from .adaptors import atlas, commonroad, fub
+from .adaptors import atlas, commonroad, fub, autonomos_obstacle
 
 
 def load_simulation_scenario(scenario_path: str) -> 'Scenario':
     scenario, planning_problem_set = commonroad.CommonRoadFileReader(scenario_path).open()
-    return Scenario(
-        atlas_map=atlas.FullAtlasData(scenario),
-        planning_problem_set=PlanningProblemSet(planning_problem_set)
-    )
+    return Scenario(scenario, planning_problem_set)
 
 
 @dataclass
 class Scenario:
-    atlas_map: atlas.FullAtlasData
-    planning_problem_set: 'PlanningProblemSet'
+    def __init__(self, scenario: commonroad.Scenario, planning_problem_set: commonroad.PlanningProblemSet):
+        self._scenario = scenario
+        self.dt = scenario.dt
+        self.atlas_map = atlas.FullAtlasData(scenario)
+        self.planning_problem_set = PlanningProblemSet(planning_problem_set)
+
+    def obstacles_at(self, time_step: int):
+        return autonomos_obstacle.Obstacles(self._scenario.obstacles_at_time_step(time_step))
 
 
 @dataclass
@@ -33,6 +36,8 @@ class PlanningProblemSet:
 class PlanningProblem:
     def __init__(self, problem: commonroad.PlanningProblem):
         self._fub_initial_pose = fub.InitialPose(problem.initial_state)
+        self._fub_stationary_initial_pose = fub.StationaryInitialPose(problem.initial_state)
+        self._fub_initial_pose_as_goal = fub.InitialStateGoal(problem.initial_state)
         self._fub_goals = [
             fub.Goal(goal_state)
             for goal_state in problem.goal.state_list
@@ -41,6 +46,14 @@ class PlanningProblem:
     @property
     def fub_initial_pose(self) -> fub.InitialPose:
         return self._fub_initial_pose
+
+    @property
+    def fub_stationary_initial_pose(self) -> fub.StationaryInitialPose:
+        return self._fub_stationary_initial_pose
+
+    @property
+    def fub_initial_pose_as_goal(self) -> fub.InitialStateGoal:
+        return self._fub_initial_pose_as_goal
 
     @property
     def fub_goals(self) -> List[fub.Goal]:

@@ -10,14 +10,14 @@ Target: fub_simulator
 """
 
 
-from typing import Optional, List
+from typing import Optional
 from tf.transformations import quaternion_from_euler
 from nav_msgs.msg import Odometry
 import geometry_msgs.msg as _geometry
 from . import commonroad
 
 
-class InitialPose(Odometry):
+class StationaryInitialPose(Odometry):
     def __init__(self, initial_state: commonroad.InitialState):
         super().__init__()
 
@@ -25,6 +25,11 @@ class InitialPose(Odometry):
 
         self.pose.pose.position = Point(*initial_state.position)
         self.pose.pose.orientation = Quaternion(initial_state.orientation)
+
+
+class InitialPose(StationaryInitialPose):
+    def __init__(self, initial_state: commonroad.InitialState):
+        super().__init__(initial_state)
 
         self.twist.twist.linear.x = initial_state.velocity
         # TODO: discuss with Stephan, but should be correct
@@ -40,6 +45,16 @@ class Goal(_geometry.PoseStamped):
 
         self.pose.position = Point(*goal.position.center)
         self.pose.orientation = Quaternion(goal.orientation.mean)
+
+
+class InitialStateGoal(_geometry.PoseStamped):
+    def __init__(self, initial_state: commonroad.InitialState):
+        super().__init__()
+
+        self.header.frame_id = 'map'
+
+        self.pose.position = Point(*initial_state.position)
+        self.pose.orientation = Quaternion(initial_state.orientation)
 
 
 class Point(_geometry.Point):
