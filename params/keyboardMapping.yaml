@@ -12,7 +12,7 @@
 
 # start scenario
 - key: 's'
-  service: "//start_scenario"
+  service: "/start_scenario"
 # reset scenario
 - key: 'r'
-  service: "//reset_scenario"
+  service: "/reset_scenario"
