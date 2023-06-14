@@ -4,7 +4,7 @@ from typing import Iterator
 from nav_msgs.msg import Odometry
 from . import commonroad
 from . import fub
-import fub_reachability_based_planner.utils as u
+import fub_reachability_based_planner.utils as utils
 
 
 class Obstacles(_autonomos.Obstacles):
@@ -15,6 +15,25 @@ class Obstacles(_autonomos.Obstacles):
 
 
 class Obstacle(_autonomos.Obstacle):
+    OBSTACLE_MAPPING = {
+        commonroad.ObstacleType.UNKNOWN: _autonomos.Obstacle.UNCLASSIFIED,
+        commonroad.ObstacleType.CAR: _autonomos.Obstacle.CAR,
+        commonroad.ObstacleType.TRUCK: _autonomos.Obstacle.TRUCK,
+        commonroad.ObstacleType.BUS: _autonomos.Obstacle.TRUCK,  # no bus
+        commonroad.ObstacleType.BICYCLE: _autonomos.Obstacle.BIKE,
+        commonroad.ObstacleType.PEDESTRIAN: _autonomos.Obstacle.PEDESTRIAN,
+        commonroad.ObstacleType.PRIORITY_VEHICLE: _autonomos.Obstacle.ELEVATED,  # I guess
+        commonroad.ObstacleType.PARKED_VEHICLE: _autonomos.Obstacle.CAR,  # no parked
+        commonroad.ObstacleType.CONSTRUCTION_ZONE: _autonomos.Obstacle.UNKNOWN_BIG,  # no construction zones
+        commonroad.ObstacleType.TRAIN: _autonomos.Obstacle.UNKNOWN_BIG,  # no trains
+        commonroad.ObstacleType.ROAD_BOUNDARY: _autonomos.Obstacle.UNCLASSIFIED,  # not used in autonomos
+        commonroad.ObstacleType.MOTORCYCLE: _autonomos.Obstacle.MOTORBIKE,
+        commonroad.ObstacleType.TAXI: _autonomos.Obstacle.CAR,  # not taxis
+        commonroad.ObstacleType.BUILDING: _autonomos.Obstacle.UNKNOWN_BIG,  # no buildings
+        commonroad.ObstacleType.PILLAR: _autonomos.Obstacle.UNCLASSIFIED,  # not used in autonomos
+        commonroad.ObstacleType.MEDIAN_STRIP: _autonomos.Obstacle.UNCLASSIFIED,  # not used in autonomos
+    }
+
     def __init__(self, obstacle: 'commonroad.ObstacleInTime'):
         super().__init__()
 
@@ -23,12 +42,17 @@ class Obstacle(_autonomos.Obstacle):
         self.id = obstacle.id
 
         self.classification_certainty = 1
-        # TODO: proper conversion
-        self.classification = 5  # car
-        self.motion_type = 3  # moving
+        self.classification = self.OBSTACLE_MAPPING.get(obstacle.type)
+
+        if obstacle.is_static:
+            self.motion_type = _autonomos.Obstacle.MT_STATIONARY
+        elif obstacle.velocity == 0:
+            self.motion_type = _autonomos.Obstacle.MT_STOPPED
+        else:
+            self.motion_type = _autonomos.Obstacle.MT_MOVING
 
         self.odom = ObstacleOdom(obstacle)
-        self.bounding_box = ObstacleBoundingBox(self.odom, obstacle)
+        self.bounding_box = ObstacleBoundingBox(obstacle)
         self.contour = ObstacleContour(obstacle)
 
         # TODO: first & last observed
@@ -43,15 +67,13 @@ class ObstacleOdom(Odometry):
         self.pose.pose.position = fub.Point(*obstacle.position)
         self.pose.pose.orientation = fub.Quaternion(obstacle.orientation)
 
-        # TODO: re-add
-        #       It's easier to debug when all obstacles are static
-        # self.twist.twist.linear.x = obstacle.velocity
-        # self.twist.twist.angular.x = obstacle.acceleration
-        # self.twist.twist.angular.z = obstacle.yaw_rate
+        self.twist.twist.linear.x = obstacle.velocity
+        self.twist.twist.angular.x = obstacle.acceleration
+        self.twist.twist.angular.z = obstacle.yaw_rate
 
 
 class ObstacleBoundingBox(_autonomos.BoundingBox):
-    def __init__(self, odom: Odometry, obstacle: 'commonroad.ObstacleInTime'):
+    def __init__(self, obstacle: 'commonroad.ObstacleInTime'):
         super().__init__()
 
         self.header.frame_id = 'map'
@@ -78,15 +100,15 @@ class ObstacleContour(_autonomos.Contour):
         # copied from SimulatorIO.cpp
 
         # Determine four corners of contour
-        center = u.as_3d_vector(obstacle.position)
+        center = utils.as_3d_vector(obstacle.position)
         orientation = obstacle.orientation + np.pi / 2
         w, l = obstacle.width, obstacle.length
 
-        v_front_left = u.rotate_around_z_by_angle(
+        v_front_left = utils.rotate_around_z_by_angle(
             vector=[-w/2, l/2, 0.],
             theta=orientation,
         )
-        v_front_right = u.rotate_around_z_by_angle(
+        v_front_right = utils.rotate_around_z_by_angle(
             vector=[w/2, l/2, 0],
             theta=orientation,
         )

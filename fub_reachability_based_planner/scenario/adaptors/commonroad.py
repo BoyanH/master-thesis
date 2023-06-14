@@ -10,7 +10,6 @@ Target: .
 
 # TODO: document changes/additions to interface
 
-import itertools
 import numpy as np
 import commonroad.common.file_reader as _file_reader
 import commonroad.scenario.scenario as _scenario
@@ -167,11 +166,11 @@ class Scenario:
 
     @classmethod
     def _yield_obstacles(cls, scenario: _scenario.Scenario) -> Iterator['_ObstacleDescriptor']:
-        for obstacle in itertools.chain(
-            scenario.static_obstacles,
-            scenario.dynamic_obstacles,
-        ):
-            yield _ObstacleDescriptor(obstacle)
+        for obstacle in scenario.static_obstacles:
+            yield _ObstacleDescriptor(obstacle, is_static=True)
+        for obstacle in scenario.dynamic_obstacles:
+            yield _ObstacleDescriptor(obstacle, is_static=False)
+
 
 
 class LaneletNetwork:
@@ -466,21 +465,26 @@ class TrafficLightDirection(Enum):
 
 
 class _ObstacleDescriptor:
-    def __init__(self, obstacle: _obstacle.Obstacle):
+    def __init__(self, obstacle: _obstacle.Obstacle, is_static: bool):
         self._obstacle = obstacle
         self._shape = ObstacleShape(obstacle.obstacle_shape, obstacle.obstacle_type)
+        self._is_static = is_static
 
     @property
     def id(self) -> int:
         return self._obstacle.obstacle_id
 
     @property
-    def type(self) -> _obstacle.ObstacleType:
-        return self._obstacle.obstacle_type
+    def type(self) -> 'ObstacleType':
+        return ObstacleType(self._obstacle.obstacle_type)
 
     @property
     def shape(self) -> 'ObstacleShape':
         return self._shape
+
+    @property
+    def is_static(self) -> bool:
+        return self._is_static
 
 
 class ObstacleInTime:
@@ -528,6 +532,10 @@ class ObstacleInTime:
     def yaw_rate(self):
         return self._get_state_attr_or_zero('yaw_rate')
 
+    @property
+    def is_static(self) -> bool:
+        return self._descriptor.is_static
+
     def _get_state_attr_or_raise_not_supported(self, attr: str):
         try:
             return self._state.__getattribute__(attr)
@@ -541,6 +549,25 @@ class ObstacleInTime:
             return self._state.__getattribute__(attr)
         except AttributeError:
             return 0
+
+
+class ObstacleType(Enum):
+    UNKNOWN = _obstacle.ObstacleType.UNKNOWN
+    CAR = _obstacle.ObstacleType.CAR
+    TRUCK = _obstacle.ObstacleType.TRUCK
+    BUS = _obstacle.ObstacleType.BUS
+    BICYCLE = _obstacle.ObstacleType.BICYCLE
+    PEDESTRIAN = _obstacle.ObstacleType.PEDESTRIAN
+    PRIORITY_VEHICLE = _obstacle.ObstacleType.PRIORITY_VEHICLE
+    PARKED_VEHICLE = _obstacle.ObstacleType.PARKED_VEHICLE
+    CONSTRUCTION_ZONE = _obstacle.ObstacleType.CONSTRUCTION_ZONE
+    TRAIN = _obstacle.ObstacleType.TRAIN
+    ROAD_BOUNDARY = _obstacle.ObstacleType.ROAD_BOUNDARY
+    MOTORCYCLE = _obstacle.ObstacleType.MOTORCYCLE
+    TAXI = _obstacle.ObstacleType.TAXI
+    BUILDING = _obstacle.ObstacleType.BUILDING
+    PILLAR = _obstacle.ObstacleType.PILLAR
+    MEDIAN_STRIP = _obstacle.ObstacleType.MEDIAN_STRIP
 
 
 class ObstacleShape:
