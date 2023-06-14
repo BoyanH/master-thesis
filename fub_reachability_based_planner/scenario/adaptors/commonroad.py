@@ -345,6 +345,26 @@ class Lanelet:
     def length(self) -> float:
         return self._lanelet.distance[-1]
 
+    @property
+    def left_marking(self) -> 'LineMarking':
+        return LineMarking(self._lanelet.line_marking_left_vertices)
+
+    @property
+    def right_marking(self) -> 'LineMarking':
+        return LineMarking(self._lanelet.line_marking_right_vertices)
+
+
+class LineMarking(Enum):
+    """
+    Enum describing different types of line markings, i.e. dashed or solid lines
+    """
+    DASHED = _lanelet.LineMarking.DASHED
+    SOLID = _lanelet.LineMarking.SOLID
+    BROAD_DASHED = _lanelet.LineMarking.BROAD_DASHED
+    BROAD_SOLID = _lanelet.LineMarking.BROAD_SOLID
+    UNKNOWN = _lanelet.LineMarking.UNKNOWN
+    NO_MARKING = _lanelet.LineMarking.NO_MARKING
+
 
 class TrafficSign:
     def __init__(self, sign: '_traffic_sign.TrafficSign'):

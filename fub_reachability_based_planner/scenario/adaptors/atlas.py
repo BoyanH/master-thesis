@@ -71,6 +71,9 @@ class Lane(_atlas.Lane):
         ]
 
         # TODO: proper mapping
+        # Use `lanelet_type`, `user_one_way` and `user_bidirectional`
+        # These are not defined in our demo scenario,
+        # so we're leaving this for future development,
         self.type = 2
 
         # Needed for annotations
@@ -78,16 +81,38 @@ class Lane(_atlas.Lane):
         self.length = lane.length
 
 
-class LeftBoundary(_atlas.Boundary):
+class _Boundary(_atlas.Boundary):
+    # See autonomos_atlas_lib/lanemarking/LaneMarkingEnum.h
+    # We can't import it in Python, but the would probably never change,
+    # especially based on the comment not to change them ^^.
+    # We are doing this whole conversion primarily for the simulator,
+    # which only visualizes plain dashed and solid lines. Hence, the mapping below.
+    _DASHED = 5
+    _SOLID = 17
+    _UNKNOWN = 20
+    _NONE = 12
+    MARKING_MAPPING = {
+        commonroad.LineMarking.DASHED: _DASHED,
+        commonroad.LineMarking.SOLID: _SOLID,
+        commonroad.LineMarking.BROAD_DASHED: _DASHED,
+        commonroad.LineMarking.BROAD_SOLID: _SOLID,
+        commonroad.LineMarking.UNKNOWN: _UNKNOWN,
+        commonroad.LineMarking.NO_MARKING: _NONE,
+    }
+
+
+class LeftBoundary(_Boundary):
     def __init__(self, lane: commonroad.Lanelet):
         super().__init__()
         self.geometry = _Geometry(lane, lane.left_vertices)
+        self.marking.type = self.MARKING_MAPPING.get(lane.left_marking)
 
 
-class RightBoundary(_atlas.Boundary):
+class RightBoundary(_Boundary):
     def __init__(self, lane: commonroad.Lanelet):
         super().__init__()
         self.geometry = _Geometry(lane, lane.right_vertices)
+        self.marking.type = self.MARKING_MAPPING.get(lane.right_marking)
 
 
 class FullAtlasData(_atlas.FullAtlasData):
