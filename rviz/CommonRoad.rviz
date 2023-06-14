@@ -7,6 +7,7 @@ Panels:
         - /Global Options1
         - /Status1
         - /MapVisualization1
+        - /MapVisualization1/Map1
         - /ObstacleVisualization1
         - /PredictedObstacleVisualization1
       Splitter Ratio: 0.5
@@ -232,7 +233,7 @@ Visualization Manager:
           Value: true
         Draw behind: true
         Value: true
-        Wireframe: true
+        Wireframe: false
       Map file topic: /map/atlas_full
       Name: MapVisualization
       Region of interests: true
