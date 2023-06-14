@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from typing import List
-from .adaptors import atlas, commonroad, fub, autonomos_obstacle
+from .adaptors import atlas, commonroad, fub, autonomos_obstacle, autonomos_traffic_light
 
 
 def load_simulation_scenario(scenario_path: str) -> 'Scenario':
@@ -18,6 +18,14 @@ class Scenario:
 
     def obstacles_at(self, time_step: int):
         return autonomos_obstacle.Obstacles(self._scenario.obstacles_at_time_step(time_step))
+
+    def traffic_light_states_at(self, time_step: int):
+        lights = list(self._scenario.lanelet_network.traffic_lights)
+        states = [
+            light.state_at_time(time_step)
+            for light in lights
+        ]
+        return autonomos_traffic_light.TrafficLightStates(lights, states)
 
 
 @dataclass

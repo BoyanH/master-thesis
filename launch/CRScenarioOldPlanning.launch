@@ -127,11 +127,6 @@
 
     </group>
 
-    <include file="$(find fub_simulator_cpp)/launch/SimulatorTrafficLights.launch">
-        <arg name="use_nodelets"    value="$(arg use_nodelets)" />
-        <arg name="nodelet_manager" value="/$(arg nodelet_manager)" />
-    </include>
-
     <include file="$(find fub_annotation_visualization)/launch/AnnotationVisualization.launch">
         <arg name="mesh_dir"        value="$(find fub_annotation_visualization)/meshes" />
     </include>

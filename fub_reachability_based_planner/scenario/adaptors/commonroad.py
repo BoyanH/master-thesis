@@ -8,6 +8,8 @@ Adptor: .
 Target: .
 """
 
+# TODO: document changes/additions to interface
+
 import itertools
 import numpy as np
 import commonroad.common.file_reader as _file_reader
@@ -17,9 +19,11 @@ import commonroad.scenario.state as _state
 import commonroad.scenario.lanelet as _lanelet
 import commonroad.scenario.traffic_sign as _traffic_sign
 from commonroad.scenario.traffic_sign import TrafficLightDirection as _tld
+from commonroad.scenario.traffic_sign import TrafficLightState as _tls
 import commonroad.scenario.obstacle as _obstacle
 import commonroad.geometry.shape as _shape
 from collections import defaultdict
+from enum import Enum
 from typing import Iterator, List, Union, Dict, get_args
 
 
@@ -244,22 +248,39 @@ class LaneletNetwork:
         for traffic_light_id, incoming_set in traffic_lights2incoming.items():
             traffic_light = network.find_traffic_light_by_id(traffic_light_id)
             controlled_lanes = []
+            direction = TrafficLightDirection(traffic_light.direction)
 
             for incoming in incoming_set:
                 # And that's why directions are better encoded as sets
-                if traffic_light.direction in [_tld.LEFT, _tld.LEFT_STRAIGHT, _tld.ALL]:
+                if direction in [
+                    TrafficLightDirection.LEFT,
+                    TrafficLightDirection.LEFT_STRAIGHT,
+                    TrafficLightDirection.ALL
+                ]:
                     controlled_lanes.extend(incoming.successors_left)
-                if traffic_light.direction in [_tld.STRAIGHT, _tld.LEFT_STRAIGHT, _tld.STRAIGHT_RIGHT, _tld.ALL]:
+                if direction in [
+                    TrafficLightDirection.STRAIGHT,
+                    TrafficLightDirection.LEFT_STRAIGHT,
+                    TrafficLightDirection.STRAIGHT_RIGHT,
+                    TrafficLightDirection.ALL,
+                ]:
                     controlled_lanes.extend(incoming.successors_straight)
-                if traffic_light.direction in [_tld.RIGHT, _tld.STRAIGHT_RIGHT, _tld.ALL]:
+                if direction in [
+                    TrafficLightDirection.RIGHT,
+                    TrafficLightDirection.STRAIGHT_RIGHT,
+                    TrafficLightDirection.ALL,
+                ]:
                     controlled_lanes.extend(incoming.successors_right)
 
-            yield TrafficLight(traffic_light, controlled_lanelets=[
-                lanelets[lanelet_id] for lanelet_id in controlled_lanes
-            ])
+            yield TrafficLight(
+                traffic_light,
+                controlled_lanelets=[
+                    lanelets[lanelet_id] for lanelet_id in controlled_lanes
+                ],
+                direction=direction,
+            )
 
         return []
-
 
 
 class Lanelet:
@@ -351,10 +372,16 @@ class TrafficSign:
 
 
 class TrafficLight:
-    def __init__(self, light: '_traffic_sign.TrafficLight', controlled_lanelets: List['Lanelet']):
+    def __init__(
+            self,
+            light: '_traffic_sign.TrafficLight',
+            controlled_lanelets: List['Lanelet'],
+            direction: 'TrafficLightDirection',
+    ):
         self._light = light
         self.controlled_lanelets = controlled_lanelets
         self._position, self._heading_angle = self._determine_position_and_heading(controlled_lanelets)
+        self._direction = direction
 
     @property
     def id(self):
@@ -368,8 +395,23 @@ class TrafficLight:
     def heading_angle(self) -> float:
         return self._heading_angle
 
+    @property
+    def direction(self):
+        return self._direction
+
+    @property
+    def active(self) -> bool:
+        return self._light.active
+
+    def state_at_time(self, time_step: int) -> 'TrafficLightState':
+        state = self._light.get_state_at_time_step(time_step)
+        return TrafficLightState(state)
+
     @classmethod
     def _determine_position_and_heading(cls, controlled_lanelets: List['Lanelet']):
+        """
+        TODO: document why this method is here
+        """
         mean_lanelet_xy_position = np.mean([
             lanelet.center_vertices[0][:2]
             for lanelet in controlled_lanelets
@@ -382,6 +424,25 @@ class TrafficLight:
         ])
 
         return position, heading
+
+
+class TrafficLightState(Enum):
+    RED = _tls.RED
+    # NOTE: RED_YELLOW is not available in all scenarios
+    RED_YELLOW = _tls.RED_YELLOW
+    YELLOW = _tls.YELLOW
+    GREEN = _tls.GREEN
+    INACTIVE = _tls.INACTIVE
+
+
+class TrafficLightDirection(Enum):
+    RIGHT = _tld.RIGHT
+    STRAIGHT = _tld.STRAIGHT
+    LEFT = _tld.LEFT
+    LEFT_STRAIGHT = _tld.LEFT_STRAIGHT
+    STRAIGHT_RIGHT = _tld.STRAIGHT_RIGHT
+    LEFT_RIGHT = _tld.LEFT_RIGHT
+    ALL = _tld.ALL
 
 
 class _ObstacleDescriptor:

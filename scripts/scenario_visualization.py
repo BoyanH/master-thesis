@@ -5,6 +5,7 @@ from dynamic_reconfigure.server import Server
 from fub_reachability_based_planner.cfg import ScenarioConfig
 from autonomos_atlas_msgs.msg import FullAtlasData
 from autonomos_obstacle_msgs.msg import Obstacles, Obstacle
+from autonomos_traffic_light_msgs.msg import TrafficLightStates
 from fub_simulator_cpp.srv import InitialPose
 from fub_trajectory_msgs.msg import Trajectory
 from std_srvs.srv import Empty, EmptyRequest, EmptyResponse
@@ -39,6 +40,8 @@ class ScenarioVisualizer(rospy.SubscribeListener):
             subscriber_listener=self
         )
         self.obstacle_publisher = rospy.Publisher('/obstacles', Obstacles, queue_size=10)
+        self.traffic_light_state_publisher = rospy.Publisher('/trafficlight_states', TrafficLightStates, queue_size=10)
+
         # Needed for scenario resetting, see reset_scenario()
         self.path_publisher = rospy.Publisher('/planning/planned_path', Trajectory, queue_size=1)
 
@@ -103,6 +106,10 @@ class ScenarioVisualizer(rospy.SubscribeListener):
         obstacles_at_step = self.scenario.obstacles_at(self.simulation_step)
         if obstacles_at_step.obstacles:
             self.obstacle_publisher.publish(obstacles_at_step)
+
+        traffic_lights_states_at_step = self.scenario.traffic_light_states_at(self.simulation_step)
+        if traffic_lights_states_at_step:
+            self.traffic_light_state_publisher.publish(traffic_lights_states_at_step)
 
         if self.scenario_started:
             self.simulation_step += 1

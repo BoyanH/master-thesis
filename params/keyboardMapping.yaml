@@ -10,10 +10,6 @@
 #  type: "std_srvs/Empty"  // type of service (default std_srvs/Empty)
 #  args: []                // list of parameters given to the service (default [])
 
-# TODO: will change if/when we simulated the traffic lights as in the CommonRoad specification
-# traffic lights
-- key: 't'
-  service: "//fub_simulator_cpp_trafficlights/toggle_traffic_lights"
 # start scenario
 - key: 's'
   service: "//start_scenario"
