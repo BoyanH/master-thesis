@@ -12,7 +12,7 @@ import math
 import numpy as np
 import autonomos_atlas_msgs.msg as _atlas
 from . import commonroad
-from . import _annotations
+from . import _atlas_annotations
 from typing import List, Iterator
 
 
@@ -124,7 +124,7 @@ class FullAtlasData(_atlas.FullAtlasData):
         atlas_map = Map(scenario)
         self.map.map = atlas_map
         self.annotations.annotation_format = 1
-        self.annotations.annotation_data = _annotations.for_scenario_and_map(scenario, atlas_map)
+        self.annotations.annotation_data = _atlas_annotations.for_scenario_and_map(scenario, atlas_map)
 
 
 class Map(_atlas.Map):
