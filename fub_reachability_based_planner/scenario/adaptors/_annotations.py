@@ -9,12 +9,12 @@ and prototyping/annotation-info-from-cr.ipynb
 import numpy as np
 import lxml.etree as et
 import pymap3d as pm
+import fub_reachability_based_planner.utils as utils
 from lxml.builder import ElementMaker
-from collections import defaultdict
 from enum import Enum
 from abc import ABC, abstractmethod
 
-from typing import List, Tuple, TYPE_CHECKING
+from typing import List, Tuple, Optional, Iterator, TYPE_CHECKING
 if TYPE_CHECKING:
     from . import commonroad
     from . import atlas
@@ -72,19 +72,33 @@ class LocationType(XMLType):
     LANE_RANGE_LOCATION = 8
 
 
-class CountedType(XMLType):
-    """
-    Represent XML types, whose IDs are simply counted up.
-    """
-    ANNOTATION = 0
-    ROAD_SECTION = 1
-    LANE = 2
-
-
 class AnnotationsBuilder:
     def __init__(self):
         self.annotations = []
-        pass
+        self._reserved_annotation_ids = set()
+
+    def _assign_annotation_ids(self):
+        unique_used_ids = set()
+        for annotation in self.annotations:
+            annotation_id = annotation.static_id
+            if not annotation_id:
+                continue
+            elif annotation_id not in unique_used_ids:
+                unique_used_ids.add(annotation_id)
+            else:
+                raise ValueError(
+                    f'Duplicate annotation ID "{annotation_id}". '
+                    f'Some annotation builder must be using a non-unique ID in its id() property.'
+                )
+
+        id_assigner = utils.SkippingCounter(unique_used_ids)
+        for annotation in self.annotations:
+            annotation.id.set(annotation.static_id or id_assigner.next())
+
+    def _yield_built_annotations(self) -> Iterator['et._Element']:
+        self._assign_annotation_ids()
+        for annotation in self.annotations:
+            yield annotation.build()
 
     def _add_annotations_from_builder(self, *annotations: 'AnnotationBuilder'):
         self.annotations.extend([
@@ -102,22 +116,23 @@ class AnnotationsBuilder:
             AnnotatedToAnnotationBuilder(lane, section, traffic_light_annotation.id)
             for lane, section in lanes_in_sections
         ]
-        self._add_annotations_from_builder(
-            traffic_light_annotation,
-            *annotated_to_annotations,
-        )
+
+        self.annotations.append(traffic_light_annotation)
+        self.annotations.extend(annotated_to_annotations)
 
     def add_lane_speed_annotation(self, lane: 'atlas.Lane', section: 'atlas.RoadSection', speed: float):
         speed_annotation = SpeedAnnotationBuilder(lane, section, speed)
         annotated_to_annotation = AnnotatedToAnnotationBuilder(lane, section, speed_annotation.id)
-        self._add_annotations_from_builder(speed_annotation, annotated_to_annotation)
+
+        self.annotations.append(speed_annotation)
+        self.annotations.append(annotated_to_annotation)
 
     def build(self) -> str:
         xml = E.boost_serialization(
             E.object(
                 E.count(str(len(self.annotations))),
                 E.item_version('0'),
-                *self.annotations,
+                *self._yield_built_annotations(),
                 # TODO: document these not being needed; They are boost annotations, but boost seems happy without
                 # class_id='0',
                 # tracking_level='0',
@@ -136,33 +151,29 @@ class AnnotationsBuilder:
         ).decode('utf8')
 
 
-class TypeCounter:
-    def __init__(self):
-        self._counter_dict = defaultdict(lambda: 0)
-
-    def __getitem__(self, item: 'CountedType'):
-        count = self._counter_dict[item]
-        self._counter_dict[item] += 1
-        return count
-
-
 class AnnotationBuilder(ABC):
-    _type_counter = TypeCounter()
-    _ANNOTATION_IDENTIFIER = 'annotation_identifier'
-
     def __init__(self):
-        self.id = str(self._type_counter[CountedType.ANNOTATION])
+        self.id = _AnnotationId()
 
     @property
     @abstractmethod
     def type(self) -> AnnotationType:
         pass
 
-    def build(self):
+    @property
+    def static_id(self) -> Optional[int]:
+        """
+        Static annotation id.
+        Implement this method when the ID of an annotation
+        can be determined.
+        """
+        return None
+
+    def build(self) -> 'et._Element':
         return E.item(
             E.annotationId(
                 E.identifier(
-                    self.id,
+                    self.id.get(),
                 )
             ),
             E.entityType(self.type.id),
@@ -204,7 +215,7 @@ class SpeedAnnotationBuilder(AnnotationBuilder):
                 E.entityType(self.type.id),
             ),
             E.annotatedSpeedLimit(
-                E.value(format_float(self.max_speed))
+                E.value(_format_float(self.max_speed))
             )
         ]
 
@@ -213,7 +224,12 @@ class SpeedAnnotationBuilder(AnnotationBuilder):
 
 
 class AnnotatedToAnnotationBuilder(AnnotationBuilder):
-    def __init__(self, lane: 'atlas.Lane', section: 'atlas.RoadSection', annotation_id: str):
+    def __init__(
+            self,
+            lane: 'atlas.Lane',
+            section: 'atlas.RoadSection',
+            annotation_id: '_AnnotationId'
+    ):
         super().__init__()
         self.lane = lane
         self.section = section
@@ -229,7 +245,7 @@ class AnnotatedToAnnotationBuilder(AnnotationBuilder):
                 E.entityType(self.type.id),
             ),
             E.annotatedToAnnotationId(
-                E.identifier(self._annotation_id)
+                E.identifier(self._annotation_id.get())
             )
         ]
 
@@ -241,6 +257,10 @@ class TrafficLightAnnotationBuilder(AnnotationBuilder):
     def __init__(self, traffic_light: 'commonroad.TrafficLight'):
         super().__init__()
         self._traffic_light = traffic_light
+
+    @property
+    def static_id(self) -> Optional[int]:
+        return self._traffic_light.id
 
     @property
     def type(self) -> AnnotationType:
@@ -264,11 +284,9 @@ class TrafficLightAnnotationBuilder(AnnotationBuilder):
             0, 0, 0,  # reference point
             deg=True,
         )
-        # TODO: To be honest, I found this mapping experimentally and am not
-        #       really sure whether it's correct.
-        #       From AbsoluteOrientedAnnotation.h, we know the angle is
-        #       expected in the non-mathematically-standard clockwise-direction, hence the "-" part.
-        #       Furthermore, it seems to be expected to be positive, hence the +180 part.
+        # From AbsoluteOrientedAnnotation.h, we know the angle is
+        # expected in the non-mathematically-standard clockwise-direction, hence the "-" part.
+        # The +180 rotation was honestly found empirically.
         heading_angle = 180 - np.rad2deg(self._traffic_light.heading_angle)
         return WGSLocationBuilder(latitude, longitude, altitude, heading_angle).build()
 
@@ -293,14 +311,25 @@ class LocationBuilder(ABC):
 
 
 class LaneLocationBuilder(LocationBuilder, ABC):
-    _counter = TypeCounter()
-    _section2id = defaultdict(lambda: AssociatedLaneLocationBuilder._counter[CountedType.ROAD_SECTION])
+    _section2id = {}
 
     def __init__(self, lane: 'atlas.Lane', road_section: 'atlas.RoadSection'):
         self.lane = lane
         self.section = road_section
-        self.section_id = str(self._section2id[self.section.id])
+        self.section_id = self._get_section_annotation_id(self.section.id)
         self.lane_index = str(self.lane.index)
+
+    @classmethod
+    def _get_section_annotation_id(cls, cr_section_id) -> str:
+        """
+        The IDs of sections in the atlas annotations seem to be sequential.
+        This method maps CommonRoad IDs to sequential IDs in the order
+        the IDs were seen.
+        """
+        if cr_section_id not in cls._section2id:
+            cls._section2id[cr_section_id] = str(len(cls._section2id))
+
+        return cls._section2id[cr_section_id]
 
     def build_lane_location(self) -> 'et._Element':
         return E.laneId(
@@ -354,8 +383,8 @@ class LaneRangeLocationBuilder(LaneLocationBuilder):
                 super().build_lane_location()
             ),
             E.range(
-                E.lowerBound(format_float(0)),
-                E.upperBound(format_float(self.lane.length))
+                E.lowerBound(_format_float(0)),
+                E.upperBound(_format_float(self.lane.length))
             )
         ]
 
@@ -389,21 +418,21 @@ class WGSLocationBuilder(LocationBuilder):
                     E.latitude(
                         E.latitudeInDegree(
                             E.value(
-                                format_float(self.latitude),
+                                _format_float(self.latitude),
                             ),
                         ),
                     ),
                     E.longitude(
                         E.longitudeInDegree(
                             E.value(
-                                format_float(self.longitude),
+                                _format_float(self.longitude),
                             ),
                         ),
                     ),
                     E.altitude(
                         E.altitudeInMeter(
                             E.value(
-                                format_float(self.altitude),
+                                _format_float(self.altitude),
                             ),
                         ),
                     ),
@@ -412,13 +441,38 @@ class WGSLocationBuilder(LocationBuilder):
             E.AbsoluteOrientedPointLocationHeading(
                 E.HeadingAngle(
                     E.value(
-                        format_float(self.heading_angle),
+                        _format_float(self.heading_angle),
                     ),
                 ),
             ),
         ]
 
 
-def format_float(number: float):
+def _format_float(number: float) -> str:
+    """
+    Formats floats as expected in Atlas annotations.
+    """
     return f'{number:.17E}'.lower()
 
+
+class _AnnotationId:
+    """
+    Represents an annotation id.
+    This value is handled by the AnnotationBuilder and
+    is only accessible within the build methods of annotations.
+    The functionality allows annotation builders to define their IDs with the
+    `static_id` property, but have one assigned if this isn't feasible.
+    """
+    def __init__(self):
+        self._value = None
+
+    def set(self, value: any):
+        self._value = str(value)
+
+    def get(self) -> str:
+        assert self._value is not None, (
+            '_AnnotationId accessed before it has been assigned. '
+            'Are you using this value outside of the build methods?'
+        )
+
+        return self._value

@@ -1,5 +1,5 @@
 import numpy as np
-from typing import Union, List
+from typing import Union, List, Set
 
 """
 Contains miscellaneous utility functions.
@@ -26,3 +26,19 @@ def as_3d_vector(vector: Union[np.ndarray, List[float]]):
         return vector
     else:
         raise ValueError('Expected a 2/3d vector')
+
+
+class SkippingCounter:
+    # TODO: document
+    def __init__(self, skip: Set[int]):
+        self._next = 0
+        self._skip = skip
+
+    def next(self):
+        while self._next in self._skip:
+            self._next += 1
+
+        next_value = self._next
+        self._next += 1
+        return next_value
+
