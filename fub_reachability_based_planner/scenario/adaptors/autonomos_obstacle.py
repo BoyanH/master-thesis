@@ -1,3 +1,20 @@
+"""
+Adapts our own CommonRoad interface (.commonroad) to the one of
+corresponding autonomos_obstacle_msgs ROS messages.
+
+Notes
+-----
+More specifically, most classes contained herein have the same interface
+as an autonomos_obstacle_msgs class,
+but are given a CommonRoad type in their constructor.
+Exceptions are classes such as `ObstacleOdom`, which are
+solely helper adaptors for certain message attributes.
+
+Adaptee: .commonroad
+Adptor: self
+Target: autonomos_obstacle_msgs
+"""
+
 import numpy as np
 import autonomos_obstacle_msgs.msg as _autonomos
 from typing import Iterator
@@ -15,6 +32,7 @@ class Obstacles(_autonomos.Obstacles):
 
 
 class Obstacle(_autonomos.Obstacle):
+    # Mapping of obstacle types from commonroad to autonomos
     OBSTACLE_MAPPING = {
         commonroad.ObstacleType.UNKNOWN: _autonomos.Obstacle.UNCLASSIFIED,
         commonroad.ObstacleType.CAR: _autonomos.Obstacle.CAR,
@@ -28,7 +46,7 @@ class Obstacle(_autonomos.Obstacle):
         commonroad.ObstacleType.TRAIN: _autonomos.Obstacle.UNKNOWN_BIG,  # no trains
         commonroad.ObstacleType.ROAD_BOUNDARY: _autonomos.Obstacle.UNCLASSIFIED,  # not used in autonomos
         commonroad.ObstacleType.MOTORCYCLE: _autonomos.Obstacle.MOTORBIKE,
-        commonroad.ObstacleType.TAXI: _autonomos.Obstacle.CAR,  # not taxis
+        commonroad.ObstacleType.TAXI: _autonomos.Obstacle.CAR,  # no taxis
         commonroad.ObstacleType.BUILDING: _autonomos.Obstacle.UNKNOWN_BIG,  # no buildings
         commonroad.ObstacleType.PILLAR: _autonomos.Obstacle.UNCLASSIFIED,  # not used in autonomos
         commonroad.ObstacleType.MEDIAN_STRIP: _autonomos.Obstacle.UNCLASSIFIED,  # not used in autonomos
@@ -82,7 +100,9 @@ class ObstacleBoundingBox(_autonomos.BoundingBox):
         #       Ask Stephan about the need for the transformations.
         self.center_pose.position = fub.Point(*obstacle.position)
         self.center_pose.position.z += obstacle.height / 2
-        self.center_pose.orientation = fub.Quaternion(obstacle.orientation + np.pi / 2)
+        self.center_pose.orientation = fub.Quaternion(
+            obstacle.orientation + np.pi/2
+        )
 
         self.size.x = obstacle.width
         self.size.y = obstacle.length
@@ -101,7 +121,7 @@ class ObstacleContour(_autonomos.Contour):
 
         # Determine four corners of contour
         center = utils.as_3d_vector(obstacle.position)
-        orientation = obstacle.orientation + np.pi / 2
+        orientation = obstacle.orientation + np.pi/2
         w, l = obstacle.width, obstacle.length
 
         v_front_left = utils.rotate_around_z_by_angle(

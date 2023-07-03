@@ -1,3 +1,20 @@
+"""
+Adapts our own CommonRoad interface (.commonroad) to the one of
+corresponding autonomos_traffic_light_msgs ROS messages.
+
+Notes
+-----
+More specifically, most classes contained herein have the same interface
+as an autonomos_traffic_light_msgs class,
+but are given a CommonRoad type in their constructor.
+Exceptions are classes such as `TrafficLightSignal`, which
+solely make the creation of certain message attributes easier.
+
+Adaptee: .commonroad
+Adptor: self
+Target: autonomos_obstacle_msgs
+"""
+
 import autonomos_traffic_light_msgs.msg as _autonomos
 from typing import List
 from . import commonroad
@@ -20,8 +37,10 @@ class TrafficLightStates(_autonomos.TrafficLightStates):
 class TrafficLightState(_autonomos.TrafficLightState):
     # As of fub_traffic_light_detection/TrafficLightDetection.cpp,
     # it seems that bidirectional (?) traffic lights are not supported,
-    # e.g. forward and right. This means the mapping of direction to shape is 1:1.
-    # Within, these are mapped to SHAPE_UNKNOWN, so this is what we are doing here.
+    # e.g. forward and right.
+    # This means the mapping of direction to shape is 1:1.
+    # Within, these are mapped to SHAPE_UNKNOWN,
+    # so this is what we are doing here.
     SHAPE_MAPPING = {
         commonroad.TrafficLightDirection.RIGHT: _autonomos.TrafficLightSignal.SHAPE_ARROW_R,
         commonroad.TrafficLightDirection.STRAIGHT: _autonomos.TrafficLightSignal.SHAPE_ARROW_F,
@@ -59,7 +78,8 @@ class TrafficLightState(_autonomos.TrafficLightState):
             return
 
         # Some traffic light states are mapped to multiple autonomos signals.
-        # Hence, we can't use a simple mapping here and have to rely on a somewhat uglier 'if' chain.
+        # Hence, we can't use a simple mapping here
+        # and have to rely on a somewhat uglier 'if' chain.
         common_signal_args = dict(shape=shape, blinking=False)
         if state == state.RED:
             yield TrafficLightSignal(

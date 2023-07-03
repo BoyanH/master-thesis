@@ -1,14 +1,18 @@
 """
 Adapts the CommonRoad interface to a one we are more comfortable working with.
-The classes defined herein both define the target interface and perform the adaptation.
-As an added benefit, if the CommonRoad interface changes, changes should be applied only here.
+
+Notes
+-----
+The classes defined herein both define the target
+interface and perform the adaptation. As an added benefit,
+if the CommonRoad interface changes, changes should be applied only here.
 
 Adaptee: CommonRoad
-Adptor: .
-Target: .
-"""
+Adptor: self
+Target: self
 
 # TODO: document changes/additions to interface
+"""
 
 import numpy as np
 import commonroad.common.file_reader as _file_reader
@@ -54,9 +58,6 @@ class PlanningProblemSet:
 class PlanningProblem:
     def __init__(self, planning_problem: _planning_problem.PlanningProblem):
         self._initial_state = InitialState(planning_problem.initial_state)
-
-        # TODO: if the goal reagion contains a lanelet reference, we are going to have to
-        #       get the real lanelet, right?
         self._goal = GoalRegion(planning_problem.goal)
 
     @property
@@ -135,8 +136,8 @@ class GoalShape:
     GOAL_SHAPE_TYPE = Union[_shape.Rectangle, _shape.Circle, _shape.Polygon]
 
     def __init__(self, shape: _shape.Shape):
-        # TODO: The specification states the position might contain lanelets as well, but
-        #       we don't support these yet.
+        # TODO: The specification states the position might contain
+        #  lanelets as well, but we don't support these yet.
         assert isinstance(shape, get_args(self.GOAL_SHAPE_TYPE)), 'Expected goal position to be a shape'
         self._shape = shape
 
@@ -170,7 +171,6 @@ class Scenario:
             yield _ObstacleDescriptor(obstacle, is_static=True)
         for obstacle in scenario.dynamic_obstacles:
             yield _ObstacleDescriptor(obstacle, is_static=False)
-
 
 
 class LaneletNetwork:

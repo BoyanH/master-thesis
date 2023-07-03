@@ -5,8 +5,8 @@ More specifically, each class contained herein has the same interface
 as a fub_ message class, but is given a CommonRoad type in its constructor.
 
 Adaptee: .commonroad
-Adptor: .
-Target: fub_simulator
+Adptor: self
+Target: simulator classes of FU Berlin, mostly position and goal related.
 """
 
 

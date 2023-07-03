@@ -2,9 +2,14 @@
 Contains functionality for creating Atlas map annotations (XML)
 from CommonRoad scenarios.
 
-See prototyping/annotation-investigation.ipynb
-and prototyping/annotation-info-from-cr.ipynb
+Notes
+-----
+TODO
 """
+
+# For some technical overview of the implementation,
+# see prototyping/annotation-investigation.ipynb
+# and prototyping/annotation-info-from-cr.ipynb
 
 import numpy as np
 import lxml.etree as et
