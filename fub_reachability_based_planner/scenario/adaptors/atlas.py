@@ -3,13 +3,13 @@ Adapts our own CommonRoad interface (.commonroad) to the one of Atlas.
 
 Notes
 -----
+* Adaptee: .commonroad
+* Adptor: self
+* Target: autonomos_atlas_msgs
+
 More specifically, most classes contained herein have the same interface
 as a corresponding Atlas class, but are given a CommonRoad
 type in their constructor.
-
-Adaptee: .commonroad
-Adptor: self
-Target: autonomos_atlas_msgs
 """
 
 import math

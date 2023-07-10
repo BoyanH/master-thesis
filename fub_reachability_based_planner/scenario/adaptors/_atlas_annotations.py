@@ -1,6 +1,8 @@
 """
 Contains functionality for creating Atlas map annotations (XML)
 from CommonRoad scenarios.
+Use the function `for_scenario_and_map`, which returns the
+annotations in XML format.
 
 Notes
 -----
@@ -23,7 +25,6 @@ from typing import List, Tuple, Optional, Iterator, TYPE_CHECKING
 if TYPE_CHECKING:
     from . import commonroad
     from . import atlas
-
 
 E = ElementMaker()
 
@@ -138,7 +139,11 @@ class AnnotationsBuilder:
                 E.count(str(len(self.annotations))),
                 E.item_version('0'),
                 *self._yield_built_annotations(),
-                # TODO: document these not being needed; They are boost annotations, but boost seems happy without
+
+                # The following XML attributes are usually contained in the
+                # annotations, but are not required. These are created by the Boost
+                # serialization library, but are not required by it for deserialization.
+
                 # class_id='0',
                 # tracking_level='0',
                 # version='0',

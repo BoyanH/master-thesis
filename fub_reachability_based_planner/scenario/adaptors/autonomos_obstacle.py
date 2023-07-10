@@ -4,15 +4,15 @@ corresponding autonomos_obstacle_msgs ROS messages.
 
 Notes
 -----
+* Adaptee: .commonroad
+* Adptor: self
+* Target: autonomos_obstacle_msgs
+
 More specifically, most classes contained herein have the same interface
 as an autonomos_obstacle_msgs class,
 but are given a CommonRoad type in their constructor.
 Exceptions are classes such as `ObstacleOdom`, which are
 solely helper adaptors for certain message attributes.
-
-Adaptee: .commonroad
-Adptor: self
-Target: autonomos_obstacle_msgs
 """
 
 import numpy as np

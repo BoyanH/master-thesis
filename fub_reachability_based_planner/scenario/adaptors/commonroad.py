@@ -1,17 +1,71 @@
 """
-Adapts the CommonRoad interface to a one we are more comfortable working with.
+Adapts the CommonRoad interface to a one we are more comfortable working with,
+thereby also making the scenario implementation agnostic
+to changes in the interface of CommonRoad.
 
 Notes
 -----
+* Adaptee: CommonRoad
+* Adptor: self
+* Target: self
+
 The classes defined herein both define the target
-interface and perform the adaptation. As an added benefit,
-if the CommonRoad interface changes, changes should be applied only here.
+interface and perform the adaptation. Most of the classes are
+boilerplate classes, simply ensuring the CommonRoad interface
+isn't used directly. The interface of the classes listed below has
+been changed. See their documentation for further details.
+Classes don't expose the entire corresponding CommonRoad interface,
+but only what's needed for our use-case. Extend as needed.
 
-Adaptee: CommonRoad
-Adptor: self
-Target: self
+* PlanningProblemSet
+    * Provides a more pythonic interface with `problems`, `__getitem__` methods.
+* GoalRegion
+    * Ensures state_list is a list of GoalState.
+      The exact type of state is otherwise undefined in the CommonRoad interface.
+* GoalState
+    * Assumes the position is a GoalShape, no support for lanelets yet.
+    * Unifies interface for various shapes.
+* Scenario
+    * obstacle_states_at_time_step returns an ObstacleInTime object.
+      This new type combines an obstacle description (containing e.g. shape)
+      and state at time step (containing e.g. position) into a single representation.
+* LaneletNetwork
+    * Its lanelets, traffic_lights and traffic_signs are changed
+    * **This is perhaps one of the most notable changes to the interface!**
+* Lanelet
+    * Fixes adj_left and adj_right returning IDs and not instances
+    * Adds some useful attributes, such as is_rightmost_in_section
+* TrafficSign
+    * Adds is_max_speed and max_speed attributes
+* TrafficLight
+    * Adds controlled_lanelets property
+    * Changes position property, computed based on controlled_lanelets
 
-# TODO: document changes/additions to interface
+The changes to the interface can be summarized in four main types.
+
+The first includes technical changes resulting in a
+more decoupled architecture, but no semantic difference in the interface.
+A good example for such a change are the lanelets' attributes adj_left and adj_right,
+which in our interface return an instance of the corresponding lanelet
+and not its id, allowing for lanelets to be processed
+independently of the lanelet network containing them.
+
+The second type of change is of conceptual and or functional type. Perhaps the best
+example for such a change are traffic light positions, which in CommonRoad are designed
+for better 2-dimensional plots, but result in extremely unrealistic traffic light positions.
+
+The third type of changes are purely syntactical ones, allowing for a more pythonic
+and or object-oriented usage. A good example are goal state orientations, which
+in CommonRoad can be either floats or ranges of angles. In our interface, only
+ranges are used, as these can also represent constant values. This allows for
+a polymorphic usage and thus cleaner code, but otherwise no change in functionality.
+
+The fourth type contains additions to the interface, which aim to bridge the
+conceptual gap between the simulator of FU Berlin and CommonRoad. A good example is the
+lanelet's length attribute required in the simulator. CommonRoad only provides a distance
+attribute, which is the cumulative distance from the first to each of the lanelets vertices.
+This addition avoids unneeded context switches in the implementation of the adaptation, such as
+computing the lane length from its vertices in the process of creating a speed limit annotation.
 """
 
 import numpy as np
@@ -27,10 +81,14 @@ import commonroad.scenario.obstacle as _obstacle
 import commonroad.geometry.shape as _shape
 from collections import defaultdict
 from enum import Enum
-from typing import Iterator, List, Union, Dict, get_args
+from typing import Iterator, List, Union, Dict, get_args, Tuple
 
 
 class CommonRoadFileReader(_file_reader.CommonRoadFileReader):
+    """
+    See CommonRoad's CommonRoadFileReader.
+    Boilerplate class to ensure CommonRoad's interface is not used directly.
+    """
     def open(self, *args, **kwargs):
         scenario, planning_problem_set = super().open(*args, **kwargs)
         return Scenario(scenario), PlanningProblemSet(planning_problem_set)
@@ -41,6 +99,13 @@ class CommonRoadFileReader(_file_reader.CommonRoadFileReader):
 
 
 class PlanningProblemSet:
+    """
+    See CommonRoad's PlanningProblemSet.
+
+    Replaces planning_problem_dict
+    with problems property and itemgetter for retrieving
+    a problem by ID, e.g. problem_set[1337].
+    """
     def __init__(self, planning_problem_set: _planning_problem.PlanningProblemSet):
         self._problems = {
             str(id_): PlanningProblem(problem)
@@ -56,6 +121,10 @@ class PlanningProblemSet:
 
 
 class PlanningProblem:
+    """
+    See CommonRoad's PlanningProblem.
+    Boilerplate class to ensure CommonRoad's interface is not used directly.
+    """
     def __init__(self, planning_problem: _planning_problem.PlanningProblem):
         self._initial_state = InitialState(planning_problem.initial_state)
         self._goal = GoalRegion(planning_problem.goal)
@@ -70,6 +139,10 @@ class PlanningProblem:
 
 
 class InitialState:
+    """
+    See CommonRoad's InitialState.
+    Boilerplate class to ensure CommonRoad's interface is not used directly.
+    """
     def __init__(self, state: _state.InitialState):
         self._state = state
 
@@ -95,6 +168,10 @@ class InitialState:
 
 
 class GoalRegion:
+    """
+    See CommonRoad's InitialState.
+    Boilerplate class to ensure CommonRoad's interface is not used directly.
+    """
     def __init__(self, goal: _planning_problem.GoalRegion):
         self._state_list = [GoalState(state) for state in goal.state_list]
 
@@ -105,11 +182,26 @@ class GoalRegion:
 
 class GoalState:
     """
-    See the XML specification
+    See CommonRoad's TraceState.
+    Unifies the interface of all such states in the context of goal region.
+    Does not support goal lanelets yet.
+
+    Attributes
+    ----------
+    position : GoalShape
+        unifies CommonRoad's shapes' interfaces
+    orientation : FloatInterval
+        unifies interface across AngleExactOrInterval types
+    velocity : FloatInterval
+        unifies interface across FloatExactOrInterval types
+
+    Notes
+    -----
+    See the XML specification of a CommonRoad scenario.
     https://gitlab.lrz.de/tum-cps/commonroad-scenarios/-/blob/master/documentation/XML_commonRoad_2020a.pdf
     Even though the interface formally provides us with just a _state.TraceState,
     which could be really anything, the specification clearly states the properties
-    used below should be available.
+    this class defines should be available.
     """
     def __init__(self, state: _state.TraceState):
         self._state = state
@@ -133,6 +225,9 @@ class GoalState:
 
 
 class GoalShape:
+    """
+    Unifies CommonRoad's goal shapes.
+    """
     GOAL_SHAPE_TYPE = Union[_shape.Rectangle, _shape.Circle, _shape.Polygon]
 
     def __init__(self, shape: _shape.Shape):
@@ -147,6 +242,12 @@ class GoalShape:
 
 
 class Scenario:
+    """
+    See CommonRoad's Scenario.
+    New method obstacles_at_time_step combines obstacle description
+    and state information, see ObstacleInTime.
+    """
+
     def __init__(self, scenario: _scenario.Scenario):
         self.dt = scenario.dt
         self._lanelet_network = LaneletNetwork(scenario.lanelet_network)
@@ -174,6 +275,10 @@ class Scenario:
 
 
 class LaneletNetwork:
+    """
+    See CommonRoad's LaneletNetwork.
+    Changes lanelet, traffic lights and traffic signs, see corresponding classes.
+    """
     def __init__(self, network: _lanelet.LaneletNetwork):
         self._nw = network
         self._traffic_signs = {
@@ -201,6 +306,10 @@ class LaneletNetwork:
             network: _lanelet.LaneletNetwork,
             traffic_signs: Dict[int, 'TrafficSign'],
     ):
+        """
+        Creates lanelets and links them by assigning
+        adj_left, adj_right and successors references.
+        """
         lanelets = {}
 
         # Create em
@@ -225,7 +334,15 @@ class LaneletNetwork:
         return lanelets
 
     @classmethod
-    def _yield_traffic_lights(cls, network: _lanelet.LaneletNetwork, lanelets: Dict[int, 'Lanelet']):
+    def _yield_traffic_lights(
+            cls,
+            network: _lanelet.LaneletNetwork,
+            lanelets: Dict[int, 'Lanelet'],
+    ):
+        """
+        Determines the controlled lanelets for each traffic light
+        and yields traffic lights with these lanelets assigned.
+        """
         lanelets2traffic_lights = defaultdict(list)
         traffic_lights2incoming = defaultdict(set)
 
@@ -246,7 +363,7 @@ class LaneletNetwork:
         # on it, so that we can determine which lanes are controlled by each light.
         for traffic_light_id, incoming_set in traffic_lights2incoming.items():
             traffic_light = network.find_traffic_light_by_id(traffic_light_id)
-            controlled_lanes = []
+            controlled_lanelets = []
             direction = TrafficLightDirection(traffic_light.direction)
 
             for incoming in incoming_set:
@@ -256,25 +373,25 @@ class LaneletNetwork:
                     TrafficLightDirection.LEFT_STRAIGHT,
                     TrafficLightDirection.ALL
                 ]:
-                    controlled_lanes.extend(incoming.successors_left)
+                    controlled_lanelets.extend(incoming.successors_left)
                 if direction in [
                     TrafficLightDirection.STRAIGHT,
                     TrafficLightDirection.LEFT_STRAIGHT,
                     TrafficLightDirection.STRAIGHT_RIGHT,
                     TrafficLightDirection.ALL,
                 ]:
-                    controlled_lanes.extend(incoming.successors_straight)
+                    controlled_lanelets.extend(incoming.successors_straight)
                 if direction in [
                     TrafficLightDirection.RIGHT,
                     TrafficLightDirection.STRAIGHT_RIGHT,
                     TrafficLightDirection.ALL,
                 ]:
-                    controlled_lanes.extend(incoming.successors_right)
+                    controlled_lanelets.extend(incoming.successors_right)
 
             yield TrafficLight(
                 traffic_light,
                 controlled_lanelets=[
-                    lanelets[lanelet_id] for lanelet_id in controlled_lanes
+                    lanelets[lanelet_id] for lanelet_id in controlled_lanelets
                 ],
                 direction=direction,
             )
@@ -283,6 +400,18 @@ class LaneletNetwork:
 
 
 class Lanelet:
+    """
+    See CommonRoad's Lanelet.
+    Mostly delegates to (renamed) CommonRoad methods.
+    Fixes adj_left, adj_right and successors to be pointers and not IDs.
+
+    Adds the following attributes:
+        * start_line and finish_line -- needed for the computation of Atlas lane gradients
+        * is_rightmost_in_section -- helps with the creation of Atlas
+        road sections by their definition, i.e. that they should share the same direction and boundaries
+        * length -- needed for Atlas annotations
+        * traffic_signs -- list of traffic signs referring to this lanelet. Needed for Atlas annotations.
+    """
     def __init__(
             self,
             lanelet: _lanelet.Lanelet,
@@ -319,8 +448,6 @@ class Lanelet:
     def center_vertices(self):
         return self._lanelet.center_vertices
 
-    # TODO: these properties can perhaps be cached
-
     @property
     def start_line(self):
         return self.right_vertices[0] - self.left_vertices[0]
@@ -331,6 +458,13 @@ class Lanelet:
 
     @property
     def is_rightmost_in_section(self, eps=1e-2):
+        """
+        Returns
+        -------
+        bool
+            true iff the lane is the rightmost in an Atlas section, by definition, i.e. there
+            is no adjacent right lane which shares a boundary with this lane.
+        """
         if not self.adj_right:
             return True
 
@@ -342,20 +476,33 @@ class Lanelet:
 
     @property
     def length(self) -> float:
+        """
+        Returns
+        -------
+        float
+            the distance to the last lanelet vertex
+        """
         return self._lanelet.distance[-1]
 
     @property
     def left_marking(self) -> 'LineMarking':
+        """
+        See CommonRoad's line_marking_left_vertices
+        """
         return LineMarking(self._lanelet.line_marking_left_vertices)
 
     @property
     def right_marking(self) -> 'LineMarking':
+        """
+        See CommonRoad's line_marking_right_vertices
+        """
         return LineMarking(self._lanelet.line_marking_right_vertices)
 
 
 class LineMarking(Enum):
     """
-    Enum describing different types of line markings, i.e. dashed or solid lines
+    See CommonRoad's LineMarking.
+    Boilerplate class to ensure CommonRoad's interface is not used directly.
     """
     DASHED = _lanelet.LineMarking.DASHED
     SOLID = _lanelet.LineMarking.SOLID
@@ -366,6 +513,11 @@ class LineMarking(Enum):
 
 
 class TrafficSign:
+    """
+    See CommonRoad's TrafficSign.
+    Adds is_max_speed and max_speed attributes.
+    """
+
     def __init__(self, sign: '_traffic_sign.TrafficSign'):
         self._sign = sign
         self._max_speed = self._extract_max_speed(sign)
@@ -391,6 +543,14 @@ class TrafficSign:
 
 
 class TrafficLight:
+    """
+    See CommonRoad's TrafficLight.
+    Overwrites (adds) the following attributes:
+        * position
+        * heading angle
+        * (controlled_lanelets)
+    """
+
     def __init__(
             self,
             light: '_traffic_sign.TrafficLight',
@@ -403,19 +563,33 @@ class TrafficLight:
         self._direction = direction
 
     @property
-    def id(self):
+    def id(self) -> int:
         return self._light.traffic_light_id
 
     @property
     def position(self) -> 'np.ndarray':
+        """
+        Returns
+        -------
+        np.ndarray
+            the 3-dimensional point 3 meters above
+            the lanelets this traffic light controls.
+        """
         return self._position
 
     @property
     def heading_angle(self) -> float:
+        """
+        Returns
+        -------
+        np.ndarray
+            the mean heading angle of the lanelets
+            this traffic light controls.
+        """
         return self._heading_angle
 
     @property
-    def direction(self):
+    def direction(self) -> 'TrafficLightDirection':
         return self._direction
 
     @property
@@ -427,15 +601,27 @@ class TrafficLight:
         return TrafficLightState(state)
 
     @classmethod
-    def _determine_position_and_heading(cls, controlled_lanelets: List['Lanelet']):
+    def _determine_position_and_heading(
+            cls,
+            controlled_lanelets: List['Lanelet'],
+    ) -> Tuple[np.ndarray, float]:
         """
-        TODO: document why this method is here
+        Computes the position and heading_angle attributes,
+        see their documentation.
+        Notes
+        -----
+        Traffic lights are positioned way too far from the intersections they
+        control in CommonRoad. The reason for this is perhaps that CommonRoad's plotting
+        functionality is 2-dimensional and this looks better. In the simulator of FU Berlin
+        this doesn't and makes it harder to tell which lanes the light controls.
+        Hence, we are computing the position and heading angle based on the mean
+        of the controlled lanelets.
         """
         mean_lanelet_xy_position = np.mean([
             lanelet.center_vertices[0][:2]
             for lanelet in controlled_lanelets
         ], axis=0)
-        position = [*mean_lanelet_xy_position, 3.0]
+        position = np.array([*mean_lanelet_xy_position, 3.0])
 
         heading = np.mean([
             np.arctan2(lanelet.start_line[1], lanelet.start_line[0])
@@ -446,6 +632,10 @@ class TrafficLight:
 
 
 class TrafficLightState(Enum):
+    """
+    See CommonRoad's TrafficLightState.
+    Boilerplate class to ensure CommonRoad's interface is not used directly.
+    """
     RED = _tls.RED
     # NOTE: RED_YELLOW is not available in all scenarios
     RED_YELLOW = _tls.RED_YELLOW
@@ -455,6 +645,10 @@ class TrafficLightState(Enum):
 
 
 class TrafficLightDirection(Enum):
+    """
+    See CommonRoad's TrafficLightDirection.
+    Boilerplate class to ensure CommonRoad's interface is not used directly.
+    """
     RIGHT = _tld.RIGHT
     STRAIGHT = _tld.STRAIGHT
     LEFT = _tld.LEFT
@@ -465,6 +659,9 @@ class TrafficLightDirection(Enum):
 
 
 class _ObstacleDescriptor:
+    """
+    Helper for ObstacleInTime, storing obstacles' description.
+    """
     def __init__(self, obstacle: _obstacle.Obstacle, is_static: bool):
         self._obstacle = obstacle
         self._shape = ObstacleShape(obstacle.obstacle_shape, obstacle.obstacle_type)
@@ -488,12 +685,17 @@ class _ObstacleDescriptor:
 
 
 class ObstacleInTime:
+    """
+    Combines obstacle's description (shape, static/dynamic) and
+    state at time step (odometry) into a single representation.
+    See CommonRoad's Obstacle, ObstacleType and Shape.
+    """
     def __init__(self, descriptor: '_ObstacleDescriptor', state: _state.State):
         self._descriptor = descriptor
         self._state = state
 
     @property
-    def id(self):
+    def id(self) -> int:
         return self._descriptor.id
 
     @property
@@ -521,15 +723,15 @@ class ObstacleInTime:
         return self._get_state_attr_or_raise_not_supported('orientation')
 
     @property
-    def velocity(self):
+    def velocity(self) -> float:
         return self._get_state_attr_or_zero('velocity')
 
     @property
-    def acceleration(self):
+    def acceleration(self) -> float:
         return self._get_state_attr_or_zero('acceleration')
 
     @property
-    def yaw_rate(self):
+    def yaw_rate(self) -> float:
         return self._get_state_attr_or_zero('yaw_rate')
 
     @property
@@ -552,6 +754,10 @@ class ObstacleInTime:
 
 
 class ObstacleType(Enum):
+    """
+    See CommonRoad's ObstacleType.
+    Boilerplate class to ensure CommonRoad's interface is not used directly.
+    """
     UNKNOWN = _obstacle.ObstacleType.UNKNOWN
     CAR = _obstacle.ObstacleType.CAR
     TRUCK = _obstacle.ObstacleType.TRUCK
@@ -571,6 +777,10 @@ class ObstacleType(Enum):
 
 
 class ObstacleShape:
+    """
+    Unifies CommonRoad's obstacle shapes' interfaces to expose
+    width, length and height attributes.
+    """
     def __init__(self, shape: _shape.Shape, obstacle_type: _obstacle.ObstacleType):
         if isinstance(shape, _shape.Circle):
             diameter = shape.radius
@@ -608,6 +818,10 @@ class ObstacleShape:
 
 
 class FloatInterval:
+    """
+    Unifies CommonRoad's AngleExactOrInterval and FloatExactOrInterval
+    interfaces.
+    """
     def __init__(self, start: float, end: float):
         self._start = start
         self._end = end

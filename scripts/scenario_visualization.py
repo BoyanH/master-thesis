@@ -14,6 +14,14 @@ from fub_reachability_based_planner.scenario import load_simulation_scenario
 
 
 class ScenarioVisualizer(rospy.SubscribeListener):
+
+    # TODO: not the best implementation, consider refactoring.
+    #       Don't like how the simulation step is called needed or not
+    #       and how it advances time based on a flag.
+    #       reset_scenario and on_scenario_reset methods are also confusing.
+    #       The whole class was implemented a bit quick&dirty to test everything,
+    #       it's time for this to change.
+
     def __init__(self):
         self.scenario = None
         self.planning_problem = None
@@ -70,6 +78,9 @@ class ScenarioVisualizer(rospy.SubscribeListener):
                 self.start_scenario(EmptyRequest())
 
     def reset_scenario(self, req):
+        """
+        Callback for ros service /reset_scenario
+        """
         self.simulation_step = 0
         self.scenario_started = False
         if self.simulation_timer:
@@ -84,6 +95,9 @@ class ScenarioVisualizer(rospy.SubscribeListener):
         return EmptyResponse()
 
     def start_scenario(self, req):
+        """
+        Callback for ros service /start_scenario
+        """
         if self.scenario_started:
             self.reset_scenario(req)
 
@@ -103,6 +117,13 @@ class ScenarioVisualizer(rospy.SubscribeListener):
         self.simulation_timer = rospy.Timer(rospy.Duration.from_sec(self.scenario.dt), self.on_simulation_step)
 
     def on_simulation_step(self, event):
+        """
+        Compute and publish states of simulated entities, such as obstacles and traffic lights, for
+        the current simulation step. Advance the simulation step if the scenario is started.
+        """
+        # TODO: would be pretty cool to use simulation time, so we're potentially able to start, stop and slow-mo
+        # Maybe useful info: https://stackoverflow.com/questions/69084148/the-effect-of-use-sim-time-in-ros
+
         obstacles_at_step = self.scenario.obstacles_at(self.simulation_step)
         if obstacles_at_step.obstacles:
             self.obstacle_publisher.publish(obstacles_at_step)

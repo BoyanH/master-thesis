@@ -1,12 +1,15 @@
 """
 Adapts our own CommonRoad interface (.commonroad) to the one of
 related fub_ simulator message classes.
+
+Notes
+-----
+* Adaptee: .commonroad
+* Adptor: self
+* Target: simulator classes of FU Berlin, mostly position and goal related.
+
 More specifically, each class contained herein has the same interface
 as a fub_ message class, but is given a CommonRoad type in its constructor.
-
-Adaptee: .commonroad
-Adptor: self
-Target: simulator classes of FU Berlin, mostly position and goal related.
 """
 
 
@@ -32,7 +35,6 @@ class InitialPose(StationaryInitialPose):
         super().__init__(initial_state)
 
         self.twist.twist.linear.x = initial_state.velocity
-        # TODO: discuss with Stephan, but should be correct
         self.twist.twist.angular.x = initial_state.acceleration
         self.twist.twist.angular.z = initial_state.yaw_rate
 

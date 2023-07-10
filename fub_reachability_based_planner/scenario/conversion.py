@@ -1,4 +1,8 @@
-from dataclasses import dataclass
+"""
+TODO: comment
+      Generally ties everything together and defines the Scenario interface.
+"""
+
 from typing import List
 from .adaptors import atlas, commonroad, fub
 from .adaptors import autonomos_obstacle, autonomos_traffic_light
