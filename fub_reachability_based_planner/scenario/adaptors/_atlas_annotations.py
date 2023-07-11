@@ -6,12 +6,16 @@ annotations in XML format.
 
 Notes
 -----
-TODO
-"""
+See fub_arnd_maps/maps/thielallee_with_all_junctions.xml
+for an example of the XML format of the annotations.
 
-# For some technical overview of the implementation,
-# see prototyping/annotation-investigation.ipynb
-# and prototyping/annotation-info-from-cr.ipynb
+For investigation of the format, as well as some
+technical overview of the implementation approach,
+see prototyping/annotation-investigation.ipynb
+and prototyping/annotation-info-from-cr.ipynb
+
+TODO: describe builders and their relationships.
+"""
 
 import numpy as np
 import lxml.etree as et
@@ -59,12 +63,21 @@ def for_scenario_and_map(scenario: 'commonroad.Scenario', atlas_map: 'atlas.Map'
 
 
 class XMLType(Enum):
+    """
+    Represent a type in the XML format.
+    Either entire annotations, as in AnnotationType,
+    or subsections of these, as in LocationType.
+    """
     @property
     def id(self) -> str:
         return str(self.value)
 
 
 class AnnotationType(XMLType):
+    """
+    Represents annotation entity types in the XML
+    format, as seen in <item>...<entityType>TYPE</entityType>...</item>
+    """
     TRAFFIC_LIGHT = 1
     # Contains lane information for annotations otherwise not
     # E.g. traffic lights
@@ -73,6 +86,10 @@ class AnnotationType(XMLType):
 
 
 class LocationType(XMLType):
+    """
+    Represents annotation location types in the XML format,
+    as seen in <item>...<locationType>TYPE</locationType>...</item>
+    """
     ASSOCIATED_LANE_LOCATION = 4
     WGS_LOCATION = 7
     LANE_RANGE_LOCATION = 8
@@ -80,37 +97,7 @@ class LocationType(XMLType):
 
 class AnnotationsBuilder:
     def __init__(self):
-        self.annotations = []
-        self._reserved_annotation_ids = set()
-
-    def _assign_annotation_ids(self):
-        unique_used_ids = set()
-        for annotation in self.annotations:
-            annotation_id = annotation.static_id
-            if not annotation_id:
-                continue
-            elif annotation_id not in unique_used_ids:
-                unique_used_ids.add(annotation_id)
-            else:
-                raise ValueError(
-                    f'Duplicate annotation ID "{annotation_id}". '
-                    f'Some annotation builder must be using a non-unique ID in its id() property.'
-                )
-
-        id_assigner = utils.SkippingCounter(unique_used_ids)
-        for annotation in self.annotations:
-            annotation.id.set(annotation.static_id or id_assigner.next())
-
-    def _yield_built_annotations(self) -> Iterator['et._Element']:
-        self._assign_annotation_ids()
-        for annotation in self.annotations:
-            yield annotation.build()
-
-    def _add_annotations_from_builder(self, *annotations: 'AnnotationBuilder'):
-        self.annotations.extend([
-            annotation.build()
-            for annotation in annotations
-        ])
+        self.annotation_builders: List['AnnotationBuilder'] = []
 
     def add_traffic_light_annotation(
             self,
@@ -123,20 +110,20 @@ class AnnotationsBuilder:
             for lane, section in lanes_in_sections
         ]
 
-        self.annotations.append(traffic_light_annotation)
-        self.annotations.extend(annotated_to_annotations)
+        self.annotation_builders.append(traffic_light_annotation)
+        self.annotation_builders.extend(annotated_to_annotations)
 
     def add_lane_speed_annotation(self, lane: 'atlas.Lane', section: 'atlas.RoadSection', speed: float):
         speed_annotation = SpeedAnnotationBuilder(lane, section, speed)
         annotated_to_annotation = AnnotatedToAnnotationBuilder(lane, section, speed_annotation.id)
 
-        self.annotations.append(speed_annotation)
-        self.annotations.append(annotated_to_annotation)
+        self.annotation_builders.append(speed_annotation)
+        self.annotation_builders.append(annotated_to_annotation)
 
     def build(self) -> str:
         xml = E.boost_serialization(
             E.object(
-                E.count(str(len(self.annotations))),
+                E.count(str(len(self.annotation_builders))),
                 E.item_version('0'),
                 *self._yield_built_annotations(),
 
@@ -160,8 +147,48 @@ class AnnotationsBuilder:
             ),
         ).decode('utf8')
 
+    def _yield_built_annotations(self) -> Iterator['et._Element']:
+        for builder in self._yield_annotation_builders_with_set_params():
+            yield builder.build()
+
+    def _yield_annotation_builders_with_set_params(
+            self,
+    ) -> Iterator['AnnotationBuilder.ReadyAnnotationBuilder']:
+        """
+        Assigns all needed annotation builder parameters, currently just annotation IDs.
+        Building annotations prior to this is otherwise impossible, as expressed
+        by the AnnotationBuilder.ReadyAnnotationBuilder interface. See the
+        class documentation for more technical background.
+        """
+        unique_used_ids = set()
+        for annotation in self.annotation_builders:
+            annotation_id = annotation.static_id
+            if not annotation_id:
+                continue
+            elif annotation_id not in unique_used_ids:
+                unique_used_ids.add(annotation_id)
+            else:
+                raise ValueError(
+                    f'Duplicate annotation ID "{annotation_id}". '
+                    f'Some annotation builder must be using a non-unique ID in its id() property.'
+                )
+
+        id_assigner = utils.SkippingCounter(unique_used_ids)
+        for annotation in self.annotation_builders:
+            annotation_id = annotation.static_id or id_assigner.next()
+            yield annotation.set_params(annotation_id=annotation_id)
+
 
 class AnnotationBuilder(ABC):
+    """
+    Abstract builder for all annotation entities.
+    Entity-specific builders need to implement abstract methods.
+
+    The set_params() method needs to be called before
+    an annotation could  be built.
+    See the subclass ReadyAnnotationBuilder for technical background on that.
+    """
+
     def __init__(self):
         self.id = _AnnotationId()
 
@@ -179,7 +206,7 @@ class AnnotationBuilder(ABC):
         """
         return None
 
-    def build(self) -> 'et._Element':
+    def _build(self) -> 'et._Element':
         return E.item(
             E.annotationId(
                 E.identifier(
@@ -206,6 +233,44 @@ class AnnotationBuilder(ABC):
     @abstractmethod
     def build_annotation_location(self) -> List['et._Element']:
         pass
+
+    class ReadyAnnotationBuilder:
+        """
+        Represents an AnnotationBuilder with all needed params set.
+        Only such builders can be built, as otherwise needed parameters might be missing.
+        Can be seen as pure syntactic sugar "banning" the build() method to be
+        used before the parametrize() method.
+
+        Notes
+        -----
+        A single Atlas map annotation entity, such as a traffic light,
+        often requires multiple annotation entities,
+        such as position and controlled lanes.
+        More specifically, one annotation defines the traffic light and its
+        position, a separate annotation for each lane defines that this lane is
+        being controlled by that particular traffic light.
+        The latter annotations needs to refer to the prior by means of its ID.
+        Furthermore, as a lane can have many other annotations,
+        such as speed limits, stop line, etc., it's often impossible
+        to compute a **unique** identifier for every single annotation.
+        For many annotations, the exact ID is not important, as long as it's
+        indeed unique. For others, such as traffic lights, however,
+        the same ID needs to be used in other places,
+        such as when simulating the states of a traffic light.
+
+        By defining the ID as a parameter to be set later, it can be passed to
+        other annotation builders requiring it, but set it just prior to building
+        the annotation, when more information on available successive IDs is available.
+        """
+        def __init__(self, builder: 'AnnotationBuilder'):
+            self._builder = builder
+
+        def build(self) -> 'et._Element':
+            return self._builder._build()
+
+    def set_params(self, annotation_id: int) -> 'ReadyAnnotationBuilder':
+        self.id.set(annotation_id)
+        return self.ReadyAnnotationBuilder(self)
 
 
 class SpeedAnnotationBuilder(AnnotationBuilder):
@@ -458,13 +523,6 @@ class WGSLocationBuilder(LocationBuilder):
         ]
 
 
-def _format_float(number: float) -> str:
-    """
-    Formats floats as expected in Atlas annotations.
-    """
-    return f'{number:.17E}'.lower()
-
-
 class _AnnotationId:
     """
     Represents an annotation id.
@@ -472,6 +530,10 @@ class _AnnotationId:
     is only accessible within the build methods of annotations.
     The functionality allows annotation builders to define their IDs with the
     `static_id` property, but have one assigned if this isn't feasible.
+
+    Refactor into a general _AnnotationParameter if needed,
+    decided to keep it simple for now
+    as no other parameters are required.
     """
     def __init__(self):
         self._value = None
@@ -486,3 +548,10 @@ class _AnnotationId:
         )
 
         return self._value
+
+
+def _format_float(number: float) -> str:
+    """
+    Formats floats as expected in Atlas annotations.
+    """
+    return f'{number:.17E}'.lower()

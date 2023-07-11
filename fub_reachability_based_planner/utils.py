@@ -87,26 +87,6 @@ class SkippingCounter:
     """
     A counter starting from 0 that can skip
     a given set of numbers, as configured during construction.
-
-    Notes
-    -----
-    A single Atlas map entity, such as a traffic light, often requires
-    multiple annotation entities, such as position and controlled lanes.
-    More specifically, one annotation defines the traffic light and its
-    position, a separate annotation for each lane defines that this lane is
-    being controlled by that particular traffic light.
-    The latter annotations needs to refer to the prior by means of its ID.
-    Furthermore, as a lane can have many other annotations,
-    such as speed limits, stop line, etc., it's often impossible
-    to compute a **unique** identifier for every single annotation.
-
-    For many annotations, the exact ID is not important, as long as it's
-    indeed unique. For others, such as traffic lights, however,
-    the same ID needs to be used in other places,
-    such as when simulating the states of a traffic light.
-
-    This counter makes it possible to retrieve incremental IDs,
-    but allow for some predetermined IDs to be reserved.
     """
 
     def __init__(self, skip: Set[int]):
