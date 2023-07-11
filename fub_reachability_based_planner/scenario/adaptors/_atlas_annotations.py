@@ -6,6 +6,22 @@ annotations in XML format.
 
 Notes
 -----
+The function `for_scenario_and_map` gives an overview
+of the functionality for creating annotations for
+a CommonRoad scenario and an Atlas map.
+It directly uses the AnnotationBuilder, which defines
+how the multiple annotations for each speed limit and traffic light
+are built, as well as the general structure of the XML format.
+
+Each specific annotation, an <item> in the XML format, is
+built with a concrete implementation (subclass) of
+the generic AnnotationBuilder. The generic builder builds
+the common structure, concrete implementations the rest.
+
+Similarly, the location entity of each annotation is
+build with a concrete implementation of the
+abstract LocationBuilder.
+
 See fub_arnd_maps/maps/thielallee_with_all_junctions.xml
 for an example of the XML format of the annotations.
 
@@ -13,8 +29,6 @@ For investigation of the format, as well as some
 technical overview of the implementation approach,
 see prototyping/annotation-investigation.ipynb
 and prototyping/annotation-info-from-cr.ipynb
-
-TODO: describe builders and their relationships.
 """
 
 import numpy as np
@@ -34,6 +48,13 @@ E = ElementMaker()
 
 
 def for_scenario_and_map(scenario: 'commonroad.Scenario', atlas_map: 'atlas.Map') -> str:
+    """
+    Returns
+    -------
+    str
+        The annotations for a CommonRoad scenario and an atlas map.
+        Currently, only speed and traffic light annotations are implemented.
+    """
     builder = AnnotationsBuilder()
 
     lanelet2section = {}
@@ -96,6 +117,13 @@ class LocationType(XMLType):
 
 
 class AnnotationsBuilder:
+    """
+    Builder for all the annotations.
+    Defines convenient add_traffic_light_annotations
+    and add_lane_speed_annotation methods, which each
+    build all the necessary annotations for these entities.
+    """
+
     def __init__(self):
         self.annotation_builders: List['AnnotationBuilder'] = []
 
@@ -190,6 +218,8 @@ class AnnotationBuilder(ABC):
     """
 
     def __init__(self):
+        # see set_params and ReadyAnnotationBuilder
+        # can be used only in build() methods
         self.id = _AnnotationId()
 
     @property
@@ -274,6 +304,10 @@ class AnnotationBuilder(ABC):
 
 
 class SpeedAnnotationBuilder(AnnotationBuilder):
+    """
+    Builder for maximum allowed speed on a lane.
+    """
+
     def __init__(self, lane: 'atlas.Lane', section: 'atlas.RoadSection', speed: float):
         super().__init__()
         self.lane = lane
@@ -299,6 +333,20 @@ class SpeedAnnotationBuilder(AnnotationBuilder):
 
 
 class AnnotatedToAnnotationBuilder(AnnotationBuilder):
+    """
+    Builder for annotation to annotation entities.
+
+    Notes
+    -----
+    The ANNOTATION_TO type seems to be used to add additional information
+    to annotations, in a somewhat similar manner to the Entity-Attribute-Value (EAV)
+    model. For example, a traffic light annotation only contains
+    information about the traffic light. The lanes it controls
+    are encoded as separate ANNOTATION_TO annotation, containing
+    the traffic light and lane IDS.
+
+    See autonomos_ams_annotation_lib/entity/AnnotationTo.h
+    """
     def __init__(
             self,
             lane: 'atlas.Lane',
@@ -329,6 +377,10 @@ class AnnotatedToAnnotationBuilder(AnnotationBuilder):
 
 
 class TrafficLightAnnotationBuilder(AnnotationBuilder):
+    """
+    Builder for traffic light annotations.
+    """
+
     def __init__(self, traffic_light: 'commonroad.TrafficLight'):
         super().__init__()
         self._traffic_light = traffic_light
@@ -367,6 +419,10 @@ class TrafficLightAnnotationBuilder(AnnotationBuilder):
 
 
 class LocationBuilder(ABC):
+    """
+    Generic builder for the location entity
+    of annotations.
+    """
     @property
     @abstractmethod
     def type(self) -> LocationType:
@@ -386,6 +442,12 @@ class LocationBuilder(ABC):
 
 
 class LaneLocationBuilder(LocationBuilder, ABC):
+    """
+    Generic builder for a location entity representing a lane.
+    Concrete implementations include associated lanes
+    and ranges within lanes.
+    """
+
     _section2id = {}
 
     def __init__(self, lane: 'atlas.Lane', road_section: 'atlas.RoadSection'):
@@ -427,6 +489,11 @@ class LaneLocationBuilder(LocationBuilder, ABC):
 
 
 class AssociatedLaneLocationBuilder(LaneLocationBuilder):
+    """
+    Builder for location entity
+    specifying an entire lane.
+    """
+
     @property
     def type(self) -> LocationType:
         return LocationType.ASSOCIATED_LANE_LOCATION
@@ -445,6 +512,11 @@ class AssociatedLaneLocationBuilder(LaneLocationBuilder):
 
 
 class LaneRangeLocationBuilder(LaneLocationBuilder):
+    """
+    Builder for location entity
+    specifying a subset (range) within a lane.
+    """
+
     @property
     def type(self) -> LocationType:
         return LocationType.LANE_RANGE_LOCATION
@@ -465,6 +537,14 @@ class LaneRangeLocationBuilder(LaneLocationBuilder):
 
 
 class WGSLocationBuilder(LocationBuilder):
+    """
+    Builder for absolute location coordinates
+    in the WGS (World Geodetic System) coordinate system.
+
+    It's specified by
+    latitude, longitude, altitude and heading_angle.
+    """
+
     def __init__(
             self,
             latitude: float,
