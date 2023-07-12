@@ -1,3 +1,5 @@
+lxml
+pymap3d
 # For reading CommonRoad scenarios
 # TODO: Make sure the version is compatible with commonroad-reach
 commonroad-io==2023.1
