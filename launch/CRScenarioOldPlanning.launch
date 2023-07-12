@@ -134,8 +134,8 @@
     <!-- Scenario visualization -->
     <node
         pkg="fub_reachability_based_planner"
-        name="scenario_visualization"
-        type="scenario_visualization.py"
+        name="scenario_simulator"
+        type="scenario_simulator.py"
         output="screen"
     >
     </node>

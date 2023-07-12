@@ -146,7 +146,7 @@ catkin_generate_virtualenv(
 )
 catkin_install_python(
     PROGRAMS
-        scripts/scenario_visualization.py
+        scripts/scenario_simulator.py
     DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
