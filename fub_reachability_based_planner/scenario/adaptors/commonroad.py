@@ -116,8 +116,8 @@ class PlanningProblemSet:
     def problems(self) -> List[str]:
         return list(self._problems.keys())
 
-    def __getitem__(self, item: str):
-        return self._problems[item]
+    def __getitem__(self, id_: str):
+        return self._problems[id_]
 
 
 class PlanningProblem:
