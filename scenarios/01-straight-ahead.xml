@@ -6,9 +6,9 @@
     <gpsLongitude>999.0</gpsLongitude>
   </location>
   <scenarioTags>
-    <lane_following/>
-    <single_lane/>
     <no_oncoming_traffic/>
+    <single_lane/>
+    <lane_following/>
   </scenarioTags>
   <lanelet id="4">
     <leftBound>
