@@ -1,13 +1,13 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<commonRoad timeStepSize="0.1" commonRoadVersion="2020a" author="Boyan Hristov" affiliation="Freie Universitaet Berlin, Germany" source="DEU_01straightahead-1_1_T-1.xml" benchmarkID="DEU_01straightahead-1_1_T-1" date="2023-07-16">
+<commonRoad timeStepSize="0.1" commonRoadVersion="2020a" author="Boyan Hristov" affiliation="Freie Universitaet Berlin, Germany" source="DEU_01straightahead-1_1_T-1.xml" benchmarkID="DEU_01straightahead-1_1_T-1" date="2023-07-17">
   <location>
     <geoNameId>-999</geoNameId>
     <gpsLatitude>999.0</gpsLatitude>
     <gpsLongitude>999.0</gpsLongitude>
   </location>
   <scenarioTags>
-    <single_lane/>
     <lane_following/>
+    <single_lane/>
     <no_oncoming_traffic/>
   </scenarioTags>
   <lanelet id="4">
