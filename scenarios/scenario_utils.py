@@ -140,7 +140,7 @@ def create_planning_problem(
     fw.write_to_file(str(output_file), OverwriteExistingFile.ALWAYS)
 
 
-def render_scenario(scenario_file: Union[Path, str]):
+def render_scenario(scenario_file: Union[Path, str], timestep: int = 0):
     """
     Renders the CommonRoad scenario and planning problem set
     contained in the provided `scenario_file`.
@@ -149,12 +149,15 @@ def render_scenario(scenario_file: Union[Path, str]):
     ----------
     scenario_file
         path to CommonRoad scenario in XML format.
+    timestep
+        time step to render scenario at
     """
     scenario, planning_problem_set = CommonRoadFileReader(str(scenario_file)).open()
 
     plt.figure(figsize=(50, 50))
 
     rnd = MPRenderer()
+    rnd.draw_params.time_begin = timestep
 
     scenario.draw(rnd)
     planning_problem_set.draw(rnd)
