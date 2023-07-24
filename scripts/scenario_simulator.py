@@ -79,8 +79,20 @@ class ScenarioSimulator(rospy.SubscribeListener):
         planning_problem_id = config['problem_id']
         self.auto_start = config['auto_start']
 
-        self.scenario = load_simulation_scenario(scenario_file)
-        self.planning_problem = self.scenario.planning_problem_set[planning_problem_id]
+        try:
+            self.scenario = load_simulation_scenario(scenario_file)
+        except:
+            rospy.logerr(
+                f"Couldn't load scenario from path '{scenario_file}'."
+            )
+
+        try:
+            self.planning_problem = self.scenario.planning_problem_set[planning_problem_id]
+        except:
+            rospy.logerr(
+                f"No planning problem with id='{planning_problem_id}' "
+                f"is configured in scenario file '{scenario_file}'."
+            )
 
         if self.initialized:
             self.reset_scenario()
@@ -118,6 +130,13 @@ class ScenarioSimulator(rospy.SubscribeListener):
         and publishing time-sensitive scenario data
         (e.g. obstacles, traffic light states).
         """
+        if not self.planning_problem:
+            rospy.logwarn(
+                "Can't start simulation without a "
+                "scenario and a planning problem."
+            )
+            return EmptyResponse()
+
         if self.scenario_started:
             self.reset_scenario()
 
@@ -141,6 +160,13 @@ class ScenarioSimulator(rospy.SubscribeListener):
         self.scenario_started = False
         if self.simulation_timer:
             self.simulation_timer.shutdown()
+
+        if not self.planning_problem:
+            rospy.logwarn(
+                "Can't (re)start simulation scenario without "
+                " a scenario and a planning problem."
+            )
+            return EmptyResponse()
 
         # Reset goals and trajectory to ensure the car will stay still
         self.goal_publisher.publish(self.planning_problem.fub_initial_pose_as_goal)
