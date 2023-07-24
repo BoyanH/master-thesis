@@ -96,16 +96,15 @@ class ObstacleBoundingBox(_autonomos.BoundingBox):
 
         self.header.frame_id = 'map'
 
-        # TODO: Not sure about these.
-        #       Ask Stephan about the need for the transformations.
         self.center_pose.position = fub.Point(*obstacle.position)
         self.center_pose.position.z += obstacle.height / 2
-        self.center_pose.orientation = fub.Quaternion(
-            obstacle.orientation + np.pi/2
-        )
+        self.center_pose.orientation = fub.Quaternion(obstacle.orientation)
 
-        self.size.x = obstacle.width
-        self.size.y = obstacle.length
+        # orientation=0 is facing east
+        # An object's (obstacle's) length is
+        # its size in the direction it is facing.
+        self.size.x = obstacle.length
+        self.size.y = obstacle.width
         self.size.z = obstacle.height
 
 
