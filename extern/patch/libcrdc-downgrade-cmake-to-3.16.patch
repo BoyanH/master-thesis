@@ -1,0 +1,23 @@
+From 772292625a9c4fad72b1d47c2f4a22fb602be998 Mon Sep 17 00:00:00 2001
+From: Boyan Hristov <boyan.hristov@fu-berlin.de>
+Date: Mon, 31 Jul 2023 20:32:50 +0200
+Subject: [PATCH] downgrade cmake to 3.16
+
+---
+ CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 09f8827..be580a5 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ project(DrivabilityChecker)
+-cmake_minimum_required(VERSION 3.18)
++cmake_minimum_required(VERSION 3.16)
+ 
+ option(BUILD_SHARED_LIBS "Build dc as a shared library" OFF)
+ 
+-- 
+2.25.1
+

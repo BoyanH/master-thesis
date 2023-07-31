@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.0.2)
 project(fub_reachability_based_planner)
 
 ######################################
+## Add external libraries           ##
+######################################
+include(extern/extern_commonroad_dc.cmake)
+
+######################################
 ## Find catkin macros and libraries ##
 ######################################
 
@@ -92,6 +97,7 @@ add_dependencies(${PROJECT_NAME}_lib
 ## Specify libraries to link a library or executable target against
 target_link_libraries(${PROJECT_NAME}_lib
     ${catkin_LIBRARIES}
+    crcc  # TODO: add wherever necessary; used here just for testing
 )
 
 ## determines target name as lib[name].so, here: libfub_reachability_based_planner_nodelet.so
