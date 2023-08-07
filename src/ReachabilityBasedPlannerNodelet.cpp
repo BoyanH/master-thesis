@@ -6,6 +6,7 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
 #include <std_msgs/String.h>
+#include <reachset/data_structure/configuration.hpp>
 
 namespace fub_reachability_based_planner {
 
@@ -42,7 +43,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         f = boost::bind(&ReachabilityBasedPlannerNodelet::callbackReconfigure, this, _1, _2);
         config_server_->setCallback(f);
 
-        publishGreetings();
+        // TODO: just for testing, remove
+        testCRReach();
     }
 
    private:
@@ -63,15 +65,16 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         dummy_->setConfig(config);
     }
 
-    void publishGreetings() {
-        ros::Rate publish_rate(10);
-
-        while (ros::ok()) {
-            std_msgs::String greetingMessage;
-            greetingMessage.data = "Hello, ROS! I am a C++ nodelet.";
-            publisher_.publish(greetingMessage);
-            publish_rate.sleep();
-        }
+    void testCRReach() {
+        // Let's hope this compiles...
+        // If it does, we might have successfully added commonroad-reach as dependency.
+        // (
+        //      and its commonroad-drivability-checker dependency,
+        //      which defines the curvilinear coordinate system CLCS
+        // )
+        reach::PlanningConfiguration cfg{};
+        assert(!cfg.CLCS);
+        ROS_WARN("Everything seems fine with CommonRoad Reach");
     }
 
     /// subscriber
