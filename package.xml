@@ -21,6 +21,14 @@
     <depend>nodelet</depend>
     <depend>dynamic_reconfigure</depend>
 
+    <!-- CommonRoad Dependencies -->
+    <depend>boost</depend>
+    <depend>eigen</depend>
+    <depend>libomp-dv</depend>
+    <!-- Specific to CommonRoad-Reach -->
+    <depend>yaml-cpp</depend>
+    <!-- omitting pybind11, as we are not using any Python bindings -->
+
     <!-- export of nodelet definition XML -->
     <export>
         <nodelet plugin="${prefix}/nodelet_plugins.xml" />
