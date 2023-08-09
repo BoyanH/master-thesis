@@ -2,83 +2,106 @@
 #include <ros/ros.h>
 
 #include <dynamic_reconfigure/server.h>
+#include <autonomos_navigation_msgs/Route.h>
+#include <autonomos_obstacle_msgs/PredictedObstacles.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
 #include <std_msgs/String.h>
-#include <reachset/data_structure/configuration.hpp>
 
 namespace fub_reachability_based_planner {
 
-/** ReachabilityBasedPlanner nodelet. Does nothing. You can break
- ** lines like this.
- **
- ** @ingroup @@
- */
 class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
    public:
-    /** Constructor.
-     */
-    ReachabilityBasedPlannerNodelet() { param1_ = false; }
-
-    /** Destructor.
-     */
-    virtual ~ReachabilityBasedPlannerNodelet() {}
-
-    /** Nodelet initialization. Called by nodelet manager on initialization,
-     ** can be used to e.g. subscribe to topics and define publishers.
-     */
-    virtual void onInit() override {
+    void onInit() override {
         ros::NodeHandle nh = getNodeHandle();
+        // TODO: what do we need the private handle for?
+        //       Does this not allow other nodes to subscribe to so published topics?
         ros::NodeHandle pnh = getPrivateNodeHandle();
-        param1_ = pnh.param<bool>("param1", true);
 
-        dummy_ = std::make_shared<ReachabilityBasedPlanner>();
+        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>();
 
-        //    subscriber_ = nh.subscribe("my_sub_topic", 10, &ReachabilityBasedPlannerNodelet::callback, this);
-        publisher_ = nh.advertise<std_msgs::String>("hello_cpp", 1);
+        subscriber_route_planned = nh.subscribe(
+            "/planning/lane_route",
+            10,
+            &ReachabilityBasedPlannerNodelet::onRoutePlanned,
+            this
+        );
+        subscriber_obstacles_predicted_ = nh.subscribe(
+            "predicted_obstacles",
+            1,
+            &ReachabilityBasedPlannerNodelet::onObstaclesPredicted,
+            this
+        );
+        subscriber_odometry_ = nh.subscribe(
+            "odom",
+            1,
+            &ReachabilityBasedPlannerNodelet::onOdometryMessage,
+            this
+        );
 
+        /// init dynamic config (this will start the timer)
         config_server_ = boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> >(pnh);
-        dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>::CallbackType f;
-        f = boost::bind(&ReachabilityBasedPlannerNodelet::callbackReconfigure, this, _1, _2);
-        config_server_->setCallback(f);
-
-        // TODO: just for testing, remove
-        testCRReach();
+        dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>::CallbackType
+            reconfigure_callback;
+        reconfigure_callback = boost::bind(&ReachabilityBasedPlannerNodelet::onNewConfig, this, _1, _2);
+        config_server_->setCallback(reconfigure_callback);
     }
 
    private:
-    /** Callback for messages of some type.
-     **
-     ** @param msg
-     */
-    //    void callback(my_msgs::MyMsgConstPtr const & msg);
 
-    /** Callback for dynamic_reconfigure.
-     **
-     ** @param msg
+    /**
+     * Callback for Timer
      */
-    void callbackReconfigure(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config, uint32_t level) {
-        ROS_INFO("Reconfigure Request: %d %f %s %s %d", config.int_param, config.double_param, config.str_param.c_str(),
-                 config.bool_param ? "True" : "False", config.size);
-
-        dummy_->setConfig(config);
+    void onTimerTick(const ros::TimerEvent &) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        // TODO: implement
     }
 
-    void testCRReach() {
-        // Let's hope this compiles...
-        // If it does, we might have successfully added commonroad-reach as dependency.
-        // (
-        //      and its commonroad-drivability-checker dependency,
-        //      which defines the curvilinear coordinate system CLCS
-        // )
-        reach::PlanningConfiguration cfg{};
-        assert(!cfg.CLCS);
-        ROS_WARN("Everything seems fine with CommonRoad Reach");
+    /**
+     * Callback for dynamic_reconfigure
+     */
+    void onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config, uint32_t level) {
+        planner_ptr_->setConfig(config);
+
+        // create / update timer
+        auto timerPeriod = ros::Duration(1.0 / config.execution_frequency);
+        if (not timer_.isValid()) {
+            timer_ = getMTNodeHandle().createTimer(
+                timerPeriod, &ReachabilityBasedPlannerNodelet::onTimerTick, this);
+        } else {
+            timer_.setPeriod(timerPeriod);
+        }
     }
 
-    /// subscriber
-    ros::Subscriber subscriber_;
+    /**
+     * Callback for Odometry messages
+     */
+    void onOdometryMessage(nav_msgs::OdometryConstPtr const & msg) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        odometry_ = msg;
+    }
+
+    /**
+     * Callback for predicted obstacle messages
+     */
+    void onObstaclesPredicted(autonomos_obstacle_msgs::PredictedObstaclesConstPtr const & msg) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        predicted_obstacles_msg_ = msg;
+    }
+
+    void onRoutePlanned(autonomos_navigation_msgs::RouteConstPtr const & msg) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        planned_route_ = msg;
+    }
+
+    /// timer triggering our execution
+    ros::Timer timer_;
+
+    /// subscribers
+    ros::Subscriber subscriber_route_planned;
+    ros::Subscriber subscriber_obstacles_predicted_;
+    ros::Subscriber subscriber_odometry_;
 
     /// publisher
     ros::Publisher publisher_;
@@ -86,11 +109,16 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> > config_server_;
 
-    /// pointer to the functionality class
-    ReachabilityBasedPlannerPtr dummy_;
+    /// dyn params
+    autonomos_obstacle_msgs::PredictedObstaclesConstPtr predicted_obstacles_msg_;
+    autonomos_navigation_msgs::RouteConstPtr planned_route_;
+    nav_msgs::OdometryConstPtr odometry_;
+    // TODO: do we care about the driving mode? I don't see why we should. See autonomos_vehicle_msgs/DrivingMode
 
-    /// some param
-    bool param1_;
+    /// pointer to the functionality class
+    ReachabilityBasedPlannerPtr planner_ptr_;
+
+    std::mutex mutex_;
 };
 }
 
