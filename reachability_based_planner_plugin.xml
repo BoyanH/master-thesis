@@ -1,0 +1,5 @@
+<library path="lib/libfub_reachability_based_planner_plugin">
+    <class type="fub_reachability_based_planner::ReachabilityBasedPlannerPlugin" base_class_type="fub_trajectory_planner::TrajectoryPlanner">
+        <description>This is a fub_trajectory_planner plugin.</description>
+    </class>
+</library>

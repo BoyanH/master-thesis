@@ -16,6 +16,8 @@ find_package(catkin REQUIRED COMPONENTS
     nodelet
     roscpp
     catkin_virtualenv
+    fub_trajectory_planner
+    # TODO: others?
 )
 
 ################################
@@ -62,6 +64,8 @@ catkin_package(
 #    ${PROJECT_NAME}_msgs
         dynamic_reconfigure
         nodelet
+        fub_trajectory_planner
+        # TODO: any other?
 #    DEPENDS ... (e.g. eigen opencv)
 )
 
@@ -82,10 +86,15 @@ include_directories(SYSTEM
 ## Build library, node and nodelet of this package ##
 #####################################################
 
+##################
+## Build lib ##
+##################
+
 ## Declare a cpp library
 add_library(${PROJECT_NAME}_lib
     src/ReachabilityBasedPlanner.cpp
 )
+set_property(TARGET ${PROJECT_NAME}_lib PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 ## Add cmake target dependencies of the executable/library
 ## as an example, message headers may need to be generated before nodes
@@ -99,6 +108,28 @@ target_link_libraries(${PROJECT_NAME}_lib
     ${catkin_LIBRARIES}
     crreach  # TODO: add wherever necessary; used here just for testing
 )
+
+##################
+## Build plugin ##
+##################
+
+# TODO: Has to be a shared lib, right?
+#       Had issues compiling, might be due to CommonRoad?
+# Exception:
+# relocation R_X86_64_PC32 against symbol `_ZTVN30fub_reachability_based_planner24ReachabilityBasedPlannerE' can not be used when making a shared object; recompile with -fPIC
+# Fix: the _lib library now uses POSITION_INDEPENDENT_CODE=ON
+add_library(${PROJECT_NAME}_plugin SHARED
+    src/ReachabilityBasedPlannerPlugin.cpp
+)
+
+## Specify libraries to link a library or executable target against
+target_link_libraries(${PROJECT_NAME}_plugin
+    ${PROJECT_NAME}_lib
+)
+
+###################
+## Build nodelet ##
+###################
 
 ## determines target name as lib[name].so, here: libfub_reachability_based_planner_nodelet.so
 ## the library path in nodelet_plugins.xml refers to this file
@@ -118,6 +149,10 @@ target_link_libraries(${PROJECT_NAME}_nodelet
     ${catkin_LIBRARIES}
     ${PROJECT_NAME}_lib
 )
+
+################
+## Build node ##
+################
 
 ## Declare a cpp executable
 add_executable(${PROJECT_NAME}_node
@@ -162,6 +197,7 @@ install(
         ${PROJECT_NAME}_lib
         ${PROJECT_NAME}_node
         ${PROJECT_NAME}_nodelet
+        ${PROJECT_NAME}_plugin
     ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
     LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
     RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
@@ -180,7 +216,7 @@ install(
 )
 
 install(
-    FILES nodelet_plugins.xml
+    FILES nodelet_plugins.xml reachability_based_planner_plugin.xml
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
 

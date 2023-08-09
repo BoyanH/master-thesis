@@ -29,9 +29,14 @@
     <depend>yaml-cpp</depend>
     <!-- omitting pybind11, as we are not using any Python bindings -->
 
+    <!-- Internal Dependencies -->
+    <depend>fub_trajectory_planner</depend>
+    <!-- TODO: need to specify all ros/autonomos/fub dependencies... -->
+
     <!-- export of nodelet definition XML -->
     <export>
         <nodelet plugin="${prefix}/nodelet_plugins.xml" />
         <pip_requirements>requirements.txt</pip_requirements>
+        <fub_trajectory_planner plugin="${prefix}/reachability_based_planner_plugin.xml" />
     </export>
 </package>
