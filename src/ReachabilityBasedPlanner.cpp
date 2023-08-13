@@ -6,7 +6,11 @@ ReachabilityBasedPlanner::ReachabilityBasedPlanner() {}
 
 ReachabilityBasedPlanner::~ReachabilityBasedPlanner() {}
 
-void ReachabilityBasedPlanner::setConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config) { config_ = config; }
+void ReachabilityBasedPlanner::setConfig(
+    fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config
+) {
+    config_ = config;
+}
 
 bool ReachabilityBasedPlanner::check(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
     // TODO
@@ -18,7 +22,8 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 }
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters
+) {
     // TODO
-    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
-    return fub_trajectory_msgs::TrajectoryPtr();
+    return {};
 }
