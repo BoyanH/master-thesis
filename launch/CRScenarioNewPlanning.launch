@@ -14,6 +14,8 @@
     <arg name="time_factor"      default="1.0" />
 
     <arg name="as_plugin"        default="false" />
+    <!-- it's easier for debugging to start the planner from the IDE, hence false -->
+    <arg name="load_planner"     default="false" />
 
     <!-- start nodelet managers if nodelets are enabled -->
     <node if="$(arg use_nodelets)"
@@ -179,6 +181,24 @@
             output="screen"
     >
     </node>
+
+    <!-- Reachability based planner -->
+    <group if="$(arg load_planner)">
+        <node unless="$(arg use_nodelets)"
+              pkg="fub_reachability_based_planner"
+              name="fub_reachability_based_planner"
+              type="fub_reachability_based_planner_node"
+              output="screen"
+        >
+        </node>
+        <node if="$(arg use_nodelets)"
+              pkg="nodelet"
+              type="nodelet"
+              name="fub_reachability_based_planner"
+              args="load fub_reachability_based_planner/Nodelet $(arg nodelet_manager)"
+        >
+        </node>
+    </group>
 
     <!-- keyboard dispatcher-->
     <include file="$(find autonomos_keyboard_dispatcher)/launch/KeyboardDispatcher.launch">

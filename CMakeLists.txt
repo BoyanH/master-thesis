@@ -16,7 +16,11 @@ find_package(catkin REQUIRED COMPONENTS
     nodelet
     roscpp
     catkin_virtualenv
+    autonomos_atlas_ros
+    autonomos_common_types
+    autonomos_obstacle_msgs
     fub_trajectory_planner
+    fub_obstacle_tools
     # TODO: others?
 )
 
@@ -64,7 +68,11 @@ catkin_package(
 #    ${PROJECT_NAME}_msgs
         dynamic_reconfigure
         nodelet
+        autonomos_atlas_ros
+        autonomos_common_types
+        autonomos_obstacle_msgs
         fub_trajectory_planner
+        fub_obstacle_tools
         # TODO: any other?
 #    DEPENDS ... (e.g. eigen opencv)
 )

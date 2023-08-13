@@ -30,7 +30,11 @@
     <!-- omitting pybind11, as we are not using any Python bindings -->
 
     <!-- Internal Dependencies -->
+    <depend>autonomos_atlas_ros</depend>
+    <depend>autonomos_common_types</depend>
+    <depend>autonomos_obstacle_msgs</depend>
     <depend>fub_trajectory_planner</depend>
+    <depend>fub_obstacle_tools</depend>
     <!-- TODO: need to specify all ros/autonomos/fub dependencies... -->
 
     <!-- export of nodelet definition XML -->

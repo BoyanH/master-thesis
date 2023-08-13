@@ -2,12 +2,13 @@
 #include <ros/ros.h>
 
 #include <dynamic_reconfigure/server.h>
+#include <autonomos_atlas_ros/AtlasReceiver.h>
 #include <autonomos_navigation_msgs/Route.h>
 #include <autonomos_obstacle_msgs/PredictedObstacles.h>
+#include <fub_obstacle_tools/TfTransformation.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
-#include <std_msgs/String.h>
 
 namespace fub_reachability_based_planner {
 
@@ -21,6 +22,10 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
 
         planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>();
 
+        /// Publisher
+        pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
+
+        /// Subscribers
         subscriber_route_planned = nh.subscribe(
             "/planning/lane_route",
             10,
@@ -39,6 +44,12 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
             &ReachabilityBasedPlannerNodelet::onOdometryMessage,
             this
         );
+        /// Subscribing to Atlas is a bit different
+        atlas_receiver_.setup(
+            getNodeHandle(),
+            std::bind(&ReachabilityBasedPlannerNodelet::onNewMap, this, std::placeholders::_1,
+            std::placeholders::_2)
+        );
 
         /// init dynamic config (this will start the timer)
         config_server_ = boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> >(pnh);
@@ -55,7 +66,29 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
      */
     void onTimerTick(const ros::TimerEvent &) {
         std::unique_lock<std::mutex> lock(mutex_);
-        // TODO: implement
+
+        fub_trajectory_planner::TrajectoryPlannerParameters params;
+
+        params.start = odometry_;
+
+        if (predicted_obstacles_msg_) {
+            tf_transformer_.transformToFrame(predicted_obstacles_msg_, odometry_->header.frame_id);
+            params.predicted_obstacles = predicted_obstacles_msg_;
+        }
+
+        params.map = atlas_;
+        params.map_annotations = annotations_;
+        params.laneroute = planned_route_;
+
+        // call planner
+        fub_trajectory_msgs::TrajectoryPtr trajectory_ptr = nullptr;
+        if (planner_ptr_->check(params)) {
+            trajectory_ptr = planner_ptr_->plan(params);
+        }
+
+        if (trajectory_ptr && trajectory_ptr->trajectory.size() > 1) {
+            pub_trajectory_.publish(trajectory_ptr);
+        }
     }
 
     /**
@@ -85,14 +118,27 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     /**
      * Callback for predicted obstacle messages
      */
-    void onObstaclesPredicted(autonomos_obstacle_msgs::PredictedObstaclesConstPtr const & msg) {
+    void onObstaclesPredicted(autonomos_obstacle_msgs::PredictedObstaclesPtr const & msg) {
         std::unique_lock<std::mutex> lock(mutex_);
+        // TODO: should I make another pointer like in AtlasRoadFollowerNodelet? Why?!?
         predicted_obstacles_msg_ = msg;
     }
 
     void onRoutePlanned(autonomos_navigation_msgs::RouteConstPtr const & msg) {
         std::unique_lock<std::mutex> lock(mutex_);
         planned_route_ = msg;
+    }
+
+    /**
+     * Callback for Atlas map
+     */
+    void onNewMap(
+        std::shared_ptr<autonomos::atlas::Atlas> map,
+        std::shared_ptr<autonomos::atlas::annotation::Annotations> annotations
+    ) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        atlas_ = map;
+        annotations_ = annotations;
     }
 
     /// timer triggering our execution
@@ -102,21 +148,27 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     ros::Subscriber subscriber_route_planned;
     ros::Subscriber subscriber_obstacles_predicted_;
     ros::Subscriber subscriber_odometry_;
+    autonomos::atlas::rosloader::AtlasReceiver atlas_receiver_;
 
     /// publisher
-    ros::Publisher publisher_;
+    ros::Publisher pub_trajectory_;
 
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> > config_server_;
 
     /// dyn params
-    autonomos_obstacle_msgs::PredictedObstaclesConstPtr predicted_obstacles_msg_;
+    autonomos_obstacle_msgs::PredictedObstaclesPtr predicted_obstacles_msg_;
     autonomos_navigation_msgs::RouteConstPtr planned_route_;
     nav_msgs::OdometryConstPtr odometry_;
+    std::shared_ptr<autonomos::atlas::Atlas> atlas_;
+    std::shared_ptr<autonomos::atlas::annotation::Annotations> annotations_;
     // TODO: do we care about the driving mode? I don't see why we should. See autonomos_vehicle_msgs/DrivingMode
 
     /// pointer to the functionality class
     ReachabilityBasedPlannerPtr planner_ptr_;
+
+    /// frame transformer for predicted obstacles
+    fub_obstacle_tools::ObstacleTfTransformer tf_transformer_;
 
     std::mutex mutex_;
 };
