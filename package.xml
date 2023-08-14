@@ -24,7 +24,7 @@
     <!-- CommonRoad Dependencies -->
     <depend>boost</depend>
     <depend>eigen</depend>
-    <depend>libomp-dv</depend>
+    <depend>libomp-dev</depend>
     <!-- Specific to CommonRoad-Reach -->
     <depend>yaml-cpp</depend>
     <!-- omitting pybind11, as we are not using any Python bindings -->
@@ -33,9 +33,16 @@
     <depend>autonomos_atlas_ros</depend>
     <depend>autonomos_common_types</depend>
     <depend>autonomos_obstacle_msgs</depend>
-    <depend>fub_trajectory_planner</depend>
     <depend>fub_obstacle_tools</depend>
-    <!-- TODO: need to specify all ros/autonomos/fub dependencies... -->
+    <depend>fub_trajectory_planner</depend>
+    <depend>fub_trajectory_msgs</depend>
+    <!-- Specific to scenario simulation -->
+    <exec_depend>nav_msgs</exec_depend>
+    <exec_depend>geometry_msgs</exec_depend>
+    <exec_depend>std_srvs</exec_depend>
+    <exec_depend>autonomos_atlas_msgs</exec_depend>
+    <exec_depend>autonomos_traffic_light_msgs</exec_depend>
+    <exec_depend>fub_simulator_cpp</exec_depend>
 
     <!-- export of nodelet definition XML -->
     <export>
