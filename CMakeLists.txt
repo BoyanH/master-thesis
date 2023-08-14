@@ -21,7 +21,6 @@ find_package(catkin REQUIRED COMPONENTS
     autonomos_obstacle_msgs
     fub_trajectory_planner
     fub_obstacle_tools
-    # TODO: others?
 )
 
 ################################
@@ -73,7 +72,6 @@ catkin_package(
         autonomos_obstacle_msgs
         fub_trajectory_planner
         fub_obstacle_tools
-        # TODO: any other?
 #    DEPENDS ... (e.g. eigen opencv)
 )
 
@@ -121,11 +119,6 @@ target_link_libraries(${PROJECT_NAME}_lib
 ## Build plugin ##
 ##################
 
-# TODO: Has to be a shared lib, right?
-#       Had issues compiling, might be due to CommonRoad?
-# Exception:
-# relocation R_X86_64_PC32 against symbol `_ZTVN30fub_reachability_based_planner24ReachabilityBasedPlannerE' can not be used when making a shared object; recompile with -fPIC
-# Fix: the _lib library now uses POSITION_INDEPENDENT_CODE=ON
 add_library(${PROJECT_NAME}_plugin SHARED
     src/ReachabilityBasedPlannerPlugin.cpp
 )
