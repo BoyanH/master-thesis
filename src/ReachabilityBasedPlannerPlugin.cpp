@@ -1,0 +1,4 @@
+#include <fub_reachability_based_planner/ReachabilityBasedPlannerPlugin.h>
+#include <pluginlib/class_list_macros.h>
+
+PLUGINLIB_EXPORT_CLASS(fub_reachability_based_planner::ReachabilityBasedPlannerPlugin, fub_trajectory_planner::TrajectoryPlanner)

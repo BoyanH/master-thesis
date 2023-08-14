@@ -16,6 +16,11 @@ find_package(catkin REQUIRED COMPONENTS
     nodelet
     roscpp
     catkin_virtualenv
+    autonomos_atlas_ros
+    autonomos_common_types
+    autonomos_obstacle_msgs
+    fub_trajectory_planner
+    fub_obstacle_tools
 )
 
 ################################
@@ -62,6 +67,11 @@ catkin_package(
 #    ${PROJECT_NAME}_msgs
         dynamic_reconfigure
         nodelet
+        autonomos_atlas_ros
+        autonomos_common_types
+        autonomos_obstacle_msgs
+        fub_trajectory_planner
+        fub_obstacle_tools
 #    DEPENDS ... (e.g. eigen opencv)
 )
 
@@ -82,10 +92,15 @@ include_directories(SYSTEM
 ## Build library, node and nodelet of this package ##
 #####################################################
 
+##################
+## Build lib ##
+##################
+
 ## Declare a cpp library
 add_library(${PROJECT_NAME}_lib
     src/ReachabilityBasedPlanner.cpp
 )
+set_property(TARGET ${PROJECT_NAME}_lib PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 ## Add cmake target dependencies of the executable/library
 ## as an example, message headers may need to be generated before nodes
@@ -99,6 +114,23 @@ target_link_libraries(${PROJECT_NAME}_lib
     ${catkin_LIBRARIES}
     crreach  # TODO: add wherever necessary; used here just for testing
 )
+
+##################
+## Build plugin ##
+##################
+
+add_library(${PROJECT_NAME}_plugin SHARED
+    src/ReachabilityBasedPlannerPlugin.cpp
+)
+
+## Specify libraries to link a library or executable target against
+target_link_libraries(${PROJECT_NAME}_plugin
+    ${PROJECT_NAME}_lib
+)
+
+###################
+## Build nodelet ##
+###################
 
 ## determines target name as lib[name].so, here: libfub_reachability_based_planner_nodelet.so
 ## the library path in nodelet_plugins.xml refers to this file
@@ -118,6 +150,10 @@ target_link_libraries(${PROJECT_NAME}_nodelet
     ${catkin_LIBRARIES}
     ${PROJECT_NAME}_lib
 )
+
+################
+## Build node ##
+################
 
 ## Declare a cpp executable
 add_executable(${PROJECT_NAME}_node
@@ -162,6 +198,7 @@ install(
         ${PROJECT_NAME}_lib
         ${PROJECT_NAME}_node
         ${PROJECT_NAME}_nodelet
+        ${PROJECT_NAME}_plugin
     ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
     LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
     RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
@@ -180,7 +217,7 @@ install(
 )
 
 install(
-    FILES nodelet_plugins.xml
+    FILES nodelet_plugins.xml reachability_based_planner_plugin.xml
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
 

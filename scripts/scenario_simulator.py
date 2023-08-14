@@ -111,6 +111,8 @@ class ScenarioSimulator(rospy.SubscribeListener):
         visualizes the scenario.
         Starts simulation if auto_start=True
         """
+        # TODO: Never called when not using fub_navigation.
+        #       Apparently Rviz does not count as a subscriber.
         if not self.initialized:
             self.initialized = True
             self.reset_scenario()
