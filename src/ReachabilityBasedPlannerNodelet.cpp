@@ -1,14 +1,15 @@
 #include <nodelet/nodelet.h>
 #include <ros/ros.h>
 
-#include <dynamic_reconfigure/server.h>
 #include <autonomos_atlas_ros/AtlasReceiver.h>
 #include <autonomos_navigation_msgs/Route.h>
 #include <autonomos_obstacle_msgs/PredictedObstacles.h>
+#include <dynamic_reconfigure/server.h>
 #include <fub_obstacle_tools/TfTransformation.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
+#include <visualization_msgs/MarkerArray.h>
 
 namespace fub_reachability_based_planner {
 
@@ -24,6 +25,7 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
 
         /// Publisher
         pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
+        pub_ref_path_ = nh.advertise<visualization_msgs::MarkerArray>("reference_path_markers", 1);
 
         /// Subscribers
         subscriber_route_planned = nh.subscribe(
@@ -89,6 +91,9 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         if (trajectory_ptr && trajectory_ptr->trajectory.size() > 1) {
             pub_trajectory_.publish(trajectory_ptr);
         }
+
+        // Debug / Test visualizations
+        pub_ref_path_.publish(*planner_ptr_->getLastReferencePathVisualization());
     }
 
     /**
@@ -152,6 +157,7 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
 
     /// publisher
     ros::Publisher pub_trajectory_;
+    ros::Publisher pub_ref_path_;
 
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> > config_server_;

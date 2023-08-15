@@ -29,6 +29,7 @@ find_package(catkin REQUIRED COMPONENTS
     autonomos_obstacle_msgs
     fub_trajectory_planner
     fub_obstacle_tools
+    fub_atlas_tools
 )
 
 ################################
@@ -80,6 +81,7 @@ catkin_package(
         autonomos_obstacle_msgs
         fub_trajectory_planner
         fub_obstacle_tools
+        fub_atlas_tools
 #    DEPENDS ... (e.g. eigen opencv)
 )
 

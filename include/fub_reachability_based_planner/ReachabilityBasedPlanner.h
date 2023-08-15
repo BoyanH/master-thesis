@@ -1,8 +1,14 @@
 #pragma once
 
+// CommonRoad Drivability Checker:
+// Definition of EigenPolyline, the type representing a reference path
+#include <geometry/util.h>
+
+#include <autonomos_atlas_lib/Position.h>
 #include <autonomos_navigation_msgs/Route.h>
-#include <fub_trajectory_planner/TrajectoryPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
+#include <fub_trajectory_planner/TrajectoryPlanner.h>
+#include <visualization_msgs/MarkerArray.h>
 
 namespace fub_reachability_based_planner {
 
@@ -35,8 +41,27 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
     fub_trajectory_msgs::TrajectoryPtr plan(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
+    std::shared_ptr<visualization_msgs::MarkerArray> getLastReferencePathVisualization();
+
    private:
+
+    // TODO: consider using pImpl idiom or splitting in further classes
+
+    /**
+     * @return a reference path for the planning problem as expected by CommonRoad Reach
+     */
+    std::shared_ptr<geometry::EigenPolyline> computeReferencePath(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
+
+    /**
+     * @return the closest lane to the start position in the planning problem
+     * in the same road section as the first segment of the global route.
+     */
+    autonomos::atlas::ConstLanePtr getInitialLane(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
+
+    // stores the last computed reference path for later visualization
+    std::shared_ptr<geometry::EigenPolyline> last_reference_path_;
+
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
 };
-}
+}  // namespace fub_reachability_based_planner
