@@ -43,6 +43,8 @@
     <exec_depend>autonomos_atlas_msgs</exec_depend>
     <exec_depend>autonomos_traffic_light_msgs</exec_depend>
     <exec_depend>fub_simulator_cpp</exec_depend>
+    <!-- We require the version of the clock server with start, stop and step services -->
+    <exec_depend version_gte="0.0.2">fub_simulator_clock_server</exec_depend>
 
     <!-- export of nodelet definition XML -->
     <export>
