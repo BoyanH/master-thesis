@@ -30,8 +30,8 @@
     <arg name="keyboard_mapping_config"         default="$(find fub_mig)/params/keyboardMappingLive.yaml" />
 
     <!-- start clock server if simulated time is faster or slower -->
-    <param if="$(eval time_factor != 1.0)" name="use_sim_time" value="true" />
-    <include if="$(eval time_factor != 1.0)" file="$(find fub_simulator_clock_server)/launch/ClockServer.launch">
+    <param name="use_sim_time" value="true" />
+    <include file="$(find fub_simulator_clock_server)/launch/ClockServer.launch">
         <arg name="time_factor"      value="$(arg time_factor)" />
         <arg name="nodelet_manager"  value="$(arg nodelet_manager)" />
         <arg name="use_nodelets"     value="$(arg use_nodelets)" />
