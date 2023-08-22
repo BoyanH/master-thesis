@@ -10,9 +10,12 @@
 #  type: "std_srvs/Empty"  // type of service (default std_srvs/Empty)
 #  args: []                // list of parameters given to the service (default [])
 
-# start scenario
+# start/stop scenario
 - key: 's'
-  service: "/start_scenario"
+  service: "/scenario/start_stop"
 # reset scenario
 - key: 'r'
-  service: "/reset_scenario"
+  service: "/scenario/reset"
+# move timer forward one discrete time step
+- key: 'n'
+  service: "/scenario/step"
