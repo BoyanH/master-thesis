@@ -5,6 +5,7 @@ project(fub_reachability_based_planner)
 ## Add external libraries           ##
 ######################################
 include(external/commonroad_reach.cmake)
+include(external/my_generate_dynamic_reconfigure_options.cmake)
 
 ######################################
 ## Find catkin macros and libraries ##
@@ -30,17 +31,38 @@ find_package(catkin REQUIRED COMPONENTS
 find_package(fub_cmake REQUIRED)
 include(FUB)
 
-# TODO: document
-catkin_python_setup()
+# TODO: cleanup, but this needs to be before generate_dynamic_reconfigure_options
+#       so that we can use ${PROJECT_NAME}_VENV_DEVEL_DIR
+catkin_generate_virtualenv(
+        INPUT_REQUIREMENTS requirements.in
+        # CommonRoad currently only supports python<3.10
+        # Ubuntu 20 comes with python3.8, so it's convenient to use it
+        PYTHON_INTERPRETER python3.8
+)
 
 #######################################
 ## dynamic_reconfigure configuration ##
 #######################################
 
-generate_dynamic_reconfigure_options(
-    cfg/ReachabilityBasedPlanner.cfg
-    cfg/Scenario.cfg
+catkin_python_setup()
+
+set(SYS_PY_EXECUTABLE "${PYTHON_EXECUTABLE}")
+set(PYTHON_EXECUTABLE "${${PROJECT_NAME}_VENV_DEVEL_DIR}/bin/python")
+my_generate_dynamic_reconfigure_options(
+    # TODO: This interface will only be available if the pull request below is approved
+    #       https://github.com/ros/dynamic_reconfigure/pull/198
+    #       Using a patched version from external/ until this is done.
+    SOURCES
+        cfg/ReachabilityBasedPlanner.cfg
+        cfg/Scenario.cfg
+    DEPENDENCIES
+        ${${PROJECT_NAME}_VENV_DEVEL_DIR}
 )
+# TODO: needed?
+# TODO: Now almost certain the answer is yes at this point, but don't know why.
+#       The venv should be a proper environment with a perfectly fine interpreter
+#       and all ROS-related stuff installed...
+set(PYTHON_EXECUTABLE ${SYS_PY_EXECUTABLE})
 
 ################################################
 ## Declare ROS messages, services and actions ##
@@ -179,12 +201,6 @@ target_link_libraries(${PROJECT_NAME}_node
 # See https://github.com/locusrobotics/catkin_virtualenv#bundling-virtualenv
 install(FILES requirements.txt
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
-)
-catkin_generate_virtualenv(
-        INPUT_REQUIREMENTS requirements.in
-        # CommonRoad currently only supports python<3.10
-        # Ubuntu 20 comes with python3.8, so it's convenient to use it
-        PYTHON_INTERPRETER python3.8
 )
 catkin_install_python(
     PROGRAMS
