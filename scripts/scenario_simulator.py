@@ -92,10 +92,22 @@ class ScenarioSimulator(rospy.SubscribeListener):
         """
         Callback for dynamic reconfigure.
         """
-        scenario_file = config['scenario_file']
-        planning_problem_id = config['problem_id']
         self.auto_start = config['auto_start']
 
+        try:
+            planning_problem_id, scenario_file = config['planning_problem'].split(',')
+        except Exception as e:
+            raise RuntimeError(
+                f'Invalid configuration for `planning_problem` provided. '
+                f'Configuration - "{config.get("planning_problem")}"'
+            ) from e
+
+        # TODO: If scenario changed, we are gonna have to restart everything
+        #       to load the new map. See
+        #       http://wiki.ros.org/roslaunch/API%20Usage
+        #       Simply publishing a new atlas map doesn't seem to do anything.
+        #       I should ask Stephan whether there is a cleaner way,
+        #       but should be able to hack this with launch files as well.
         try:
             self.scenario = load_simulation_scenario(scenario_file)
         except Exception as e:
@@ -243,12 +255,10 @@ class ScenarioSimulator(rospy.SubscribeListener):
         for the current simulation step.
         """
         obstacles_at_step = self.scenario.obstacles_at(step)
-        if obstacles_at_step.obstacles:
-            self.obstacle_publisher.publish(obstacles_at_step)
+        self.obstacle_publisher.publish(obstacles_at_step)
 
         traffic_lights_states_at_step = self.scenario.traffic_light_states_at(step)
-        if traffic_lights_states_at_step:
-            self.traffic_light_state_publisher.publish(traffic_lights_states_at_step)
+        self.traffic_light_state_publisher.publish(traffic_lights_states_at_step)
 
     def enforce_clock_running(self):
         """
