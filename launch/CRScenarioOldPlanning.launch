@@ -152,6 +152,7 @@
         type="rviz"
         args="-d $(find fub_reachability_based_planner)/rviz/CommonRoad.rviz"
     />
+    <node pkg="rqt_reconfigure" type="rqt_reconfigure" name="my_rqt_reconfigure" args="scenario_simulator"/>
 
     <!--
         Set the log level to FATAL for some nodes, as these
