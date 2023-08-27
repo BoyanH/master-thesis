@@ -5,7 +5,9 @@ Contains the scenario_simulator node.
 See `ScenarioSimulator` class
 """
 
+import sys
 import rospy
+import roslaunch
 from typing import Callable
 from dynamic_reconfigure.server import Server
 from fub_reachability_based_planner.cfg import ScenarioConfig
@@ -39,7 +41,7 @@ class ScenarioSimulator(rospy.SubscribeListener):
     (starting, stopping and stepping) the simulation clock.
     """
 
-    def __init__(self):
+    def __init__(self, launch_file: str):
         ################################
         # Initial config
         self.scenario = None
@@ -50,6 +52,11 @@ class ScenarioSimulator(rospy.SubscribeListener):
         self.simulation_step = 0
         self.simulation_timer = None
         self.clock_running = True
+        # TODO: The launch_file shall also be dynamically configurable.
+        #       Create one file with most of the common stuff to be (re)launched,
+        #       one with the common stuff only launched initially and
+        #       3 files for old, new or no planner.
+        self.launch_file = launch_file
 
         ################################
         # Configuration server
@@ -57,8 +64,15 @@ class ScenarioSimulator(rospy.SubscribeListener):
         # note: this shall be placed after the initialization above
         Server(ScenarioConfig, self.reconfigure)
 
+        # TODO: refactor
+        uuid = roslaunch.rlutil.get_or_generate_uuid(None, False)
+        roslaunch.configure_logging(uuid)
+        self.launch = roslaunch.parent.ROSLaunchParent(uuid, [self.launch_file])
+        self.launch.start()
+
         ################################
         # Used services
+        # TODO: does this service need to be retrieved on each node restart?
         self.initial_pose_srv = self.retrieve_service('simulator/initial_pose', InitialPose)
         self.clock_start_stop_srv = self.retrieve_service('/clock/start_stop', Empty)
         self.clock_step_srv = self.retrieve_service('/clock/step', Empty)
@@ -92,10 +106,22 @@ class ScenarioSimulator(rospy.SubscribeListener):
         """
         Callback for dynamic reconfigure.
         """
+        # TODO: refactor, this is just POC
+        if hasattr(self, 'launch') and self.initialized:
+            self.launch.shutdown()
+
+            uuid = roslaunch.rlutil.get_or_generate_uuid(None, False)
+            roslaunch.configure_logging(uuid)
+            self.launch = roslaunch.parent.ROSLaunchParent(uuid, [self.launch_file])
+            self.launch.start()
+            self.initialized = False
+
         self.auto_start = config['auto_start']
 
         try:
             planning_problem_id, scenario_file = config['planning_problem'].split(',')
+            rospy.logwarn(f'pp_id: {planning_problem_id}')
+            rospy.logwarn(f'scenario: {scenario_file}')
         except Exception as e:
             raise RuntimeError(
                 f'Invalid configuration for `planning_problem` provided. '
@@ -222,6 +248,8 @@ class ScenarioSimulator(rospy.SubscribeListener):
         # Reset goals and trajectory to ensure the car will stay still
         self.goal_publisher.publish(self.planning_problem.fub_initial_pose_as_goal)
         self.path_publisher.publish(Trajectory())
+        # TODO: Map shall be published only **before** the simulation is reset
+        #       Otherwise there is a slim chance the old map is used in some components.
         self.map_publisher.publish(self.scenario.atlas_map)
         self.initial_pose_srv(self.planning_problem.fub_stationary_initial_pose)
 
@@ -255,10 +283,12 @@ class ScenarioSimulator(rospy.SubscribeListener):
         for the current simulation step.
         """
         obstacles_at_step = self.scenario.obstacles_at(step)
-        self.obstacle_publisher.publish(obstacles_at_step)
+        if obstacles_at_step.obstacles:
+            self.obstacle_publisher.publish(obstacles_at_step)
 
         traffic_lights_states_at_step = self.scenario.traffic_light_states_at(step)
-        self.traffic_light_state_publisher.publish(traffic_lights_states_at_step)
+        if traffic_lights_states_at_step:
+            self.traffic_light_state_publisher.publish(traffic_lights_states_at_step)
 
     def enforce_clock_running(self):
         """
@@ -310,7 +340,7 @@ class ScenarioSimulator(rospy.SubscribeListener):
 if __name__ == '__main__':
     try:
         rospy.init_node('scenario_simulator')
-        ScenarioSimulator()
+        ScenarioSimulator(sys.argv[1])
         rospy.spin()
     except rospy.ROSInterruptException:
         pass
