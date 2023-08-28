@@ -116,30 +116,34 @@
                 <arg name="obstacles_topic"                 value="/obstacles" />
                 <arg name="odom_topic"                      value="/odom" />
                 <arg name="trafficlight_states"             value="/trafficlight_states" />
-
-                <!--
-                    If we are not using the plugin,
-                    i.e. the reachability based planner is not coordinated by fub_navigation,
-                    provide an empty list for path planners.
-                    Otherwise, supply the reachability based planner plugin.
-
-                    Note that this is a very nasty hack! We are exploiting the fact that the
-                    waypoint_file argument is used to load parameters from a yaml
-                    file via rosparam, and fub_navigation just happens to do this
-                    without defining namespace, so we can overwrite any parameter
-                    without changing the launch file.
-                -->
-                <arg
-                    if="$(eval arg('planner') == 'plugin')"
-                    name="waypoint_file"
-                    value="$(find fub_reachability_based_planner)/params/navigationPluginParams.yaml"
-                />
-                <arg
-                    if="$(eval arg('planner') in ['node', 'none'])"
-                    name="waypoint_file"
-                    value="$(find fub_reachability_based_planner)/params/navigationNodeParams.yaml"
-                />
             </include>
+
+            <!-- set planner_names and planner_classes in fub_navigation as needed -->
+            <group if="$(eval arg('planner') == 'plugin')">
+                <rosparam param="planning/planner_names">
+                    ["reachability_based_planner"]
+                </rosparam>
+                <rosparam param="planning/planner_classes">
+                    ["fub_reachability_based_planner::ReachabilityBasedPlannerPlugin"]
+                </rosparam>
+            </group>
+            <group if="$(eval arg('planner') in ['node', 'none'])">
+                <rosparam param="planning/planner_names">
+                    []
+                </rosparam>
+                <rosparam param="planning/planner_classes">
+                    []
+                </rosparam>
+            </group>
+            <group if="$(eval arg('planner') == 'follower')">
+                <!-- This is the default, only setting for the sake of completeness/explicitness. -->
+                <rosparam param="planning/planner_names">
+                    ["default","no_row"]
+                </rosparam>
+                <rosparam param="planning/planner_classes">
+                    ["fub_atlas_road_follower::AtlasRoadFollowerPlugin","fub_atlas_road_follower::AtlasRoadFollowerPlugin"]
+                </rosparam>
+            </group>
         </group>
 
         <include file="$(find fub_mig_carstate_generator)/launch/MIGCarStateGenerator.launch">
