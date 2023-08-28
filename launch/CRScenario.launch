@@ -1,0 +1,54 @@
+<!--
+    Launch file to simulate CommonRoad scenarios with different planners.
+    Main launch file for the scenario_simulator node,
+    starts only the main nodes it requires.
+    The remaining nodes are started by the scenario_simulator node,
+    and are described in _FubSimulation.launch.
+    This launch file must be given a "planner" argument, which is used to
+    switch between different path planning implementations.
+    The file is not launched directly,
+    but instead from one of the separate files, e.g. __FollowerPlanner.launch,
+    which set the planner argument. These separate files are configured
+    as dynamic_reconfigure parameter values.
+-->
+<launch>
+    <arg name="use_nodelets"    default="false" />
+    <arg name="nodelet_manager" default="sim_nodelet_manager" />
+
+    <!-- Needed for clock server, currently not adjustable elsewhere. -->
+    <arg name="time_factor"      default="1.0" />
+
+    <!-- start nodelet managers if nodelets are enabled -->
+    <node if="$(arg use_nodelets)"
+        pkg="nodelet"
+        type="nodelet"
+        name="$(arg nodelet_manager)"
+        args="manager"
+        output="screen"
+    >
+        <!-- number of worker threads - if value is too low, performance will suffer! -->
+        <param name="num_worker_threads" value="64" />
+    </node>
+
+    <!-- clock server -->
+    <param name="use_sim_time" value="true" />
+    <include file="$(find fub_simulator_clock_server)/launch/ClockServer.launch">
+        <arg name="time_factor"      value="$(arg time_factor)" />
+        <arg name="nodelet_manager"  value="$(arg nodelet_manager)" />
+        <arg name="use_nodelets"     value="$(arg use_nodelets)" />
+    </include>
+
+    <!-- Scenario simulation -->
+    <node
+        pkg="fub_reachability_based_planner"
+        name="scenario_simulator"
+        type="scenario_simulator.py"
+        output="screen"
+    />
+
+    <!-- keyboard dispatcher-->
+    <include file="$(find autonomos_keyboard_dispatcher)/launch/KeyboardDispatcher.launch">
+        <arg name="config"          value="$(find fub_reachability_based_planner)/params/keyboardMapping.yaml" />
+        <arg name="use_stdin"       value="false" />
+    </include>
+</launch>

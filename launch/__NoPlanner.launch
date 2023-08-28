@@ -1,0 +1,7 @@
+<!-- See CRScenario.launch. -->
+
+<launch>
+    <include file="$(find fub_reachability_based_planner)/launch/_FubSimulation.launch">
+        <arg name="planner" value="none" />
+    </include>
+</launch>

@@ -1,4 +1,0 @@
-planner_names:
-  - reachability_based_planner
-planner_classes:
-  - fub_reachability_based_planner::ReachabilityBasedPlannerPlugin

@@ -6,6 +6,7 @@ See `ScenarioSimulator` class
 """
 
 import rospy
+import roslaunch
 from typing import Callable
 from dynamic_reconfigure.server import Server
 from fub_reachability_based_planner.cfg import ScenarioConfig
@@ -37,6 +38,14 @@ class ScenarioSimulator(rospy.SubscribeListener):
     freeze the simulation time.
     Furthermore, we assume we are the only ones operating
     (starting, stopping and stepping) the simulation clock.
+
+    This gets even more complicated as we want to be able to switch
+    between scenarios (maps) and path planning implementations.
+    This requires nodes to be reloaded (see reset_simulation).
+    Therefore, this node is also responsible for launching
+    _FubSimulation.launch with the correct planner argument.
+    This is done by launching a specific file, e.g. __FollowerPlanner.launch,
+    as provided by dynamic_reconfigure.
     """
 
     def __init__(self):
@@ -51,15 +60,13 @@ class ScenarioSimulator(rospy.SubscribeListener):
         self.simulation_timer = None
         self.clock_running = True
 
-        ################################
-        # Configuration server
-        # use dynamic reconfigure
-        # note: this shall be placed after the initialization above
-        Server(ScenarioConfig, self.reconfigure)
+        self.scenario_file = None
+        self.launcher = None
+        self.planner = None
 
         ################################
         # Used services
-        self.initial_pose_srv = self.retrieve_service('simulator/initial_pose', InitialPose)
+        self.initial_pose_srv = None  # Needs to be retrieved when simulation is started (launch file)
         self.clock_start_stop_srv = self.retrieve_service('/clock/start_stop', Empty)
         self.clock_step_srv = self.retrieve_service('/clock/step', Empty)
 
@@ -88,13 +95,25 @@ class ScenarioSimulator(rospy.SubscribeListener):
         rospy.Service('/scenario/start_stop', Empty, self.on_start_stop)
         rospy.Service('/scenario/step', Empty, self.on_step)
 
+        ################################
+        # Configuration server
+        # use dynamic reconfigure
+        # note: This shall be executed after everything else is initialized, i.e. here at the bottom.
+        Server(ScenarioConfig, self.reconfigure)
+
     def reconfigure(self, config, level):
         """
         Callback for dynamic reconfigure.
         """
-        scenario_file = config['scenario_file']
-        planning_problem_id = config['problem_id']
         self.auto_start = config['auto_start']
+
+        try:
+            planning_problem_id, scenario_file = config['planning_problem'].split(',')
+        except Exception as e:
+            raise RuntimeError(
+                f'Invalid configuration for `planning_problem` provided. '
+                f'Configuration - "{config.get("planning_problem")}"'
+            ) from e
 
         try:
             self.scenario = load_simulation_scenario(scenario_file)
@@ -111,6 +130,15 @@ class ScenarioSimulator(rospy.SubscribeListener):
                 f"is configured in scenario file '{scenario_file}'."
             ) from e
 
+        # Determine whether simulation shall be reset,
+        # update corresponding state
+        should_restart_simulation = self.planner != config['planner'] or self.scenario_file != scenario_file
+        self.planner = config['planner']
+        self.scenario_file = scenario_file
+        if should_restart_simulation:
+            self.reset_simulation()
+
+        # Initialize scenario on first run for simulation
         if self.initialized:
             self.reset_scenario()
 
@@ -149,7 +177,7 @@ class ScenarioSimulator(rospy.SubscribeListener):
             req: 'EmptyRequest',
     ) -> 'EmptyResponse':
         """
-        Callback for ros service /scenario/start.
+        Callback for ros service /scenario/start_stop.
         Starts the scenario if it yet hasn't been,
         otherwise pauses/resumes simulation.
         """
@@ -163,10 +191,20 @@ class ScenarioSimulator(rospy.SubscribeListener):
         return EmptyResponse()
 
     def on_reset(self, req: 'EmptyRequest') -> 'EmptyResponse':
+        """
+        Callback for ros service /scenario/reset.
+        Restarts the scenario.
+        """
         self.reset_scenario()
         return EmptyResponse()
 
     def on_step(self, req: 'EmptyRequest') -> 'EmptyResponse':
+        """
+        Callback for ros service /scenario/step.
+        Advances the scenario one discrete time step forwards.
+        Scenario is always stopped after execution,
+        can be further advanced or started (resumed).
+        """
         self.assert_scenario_initialized()
 
         if not self.scenario_started:
@@ -184,6 +222,24 @@ class ScenarioSimulator(rospy.SubscribeListener):
             current_time = rospy.get_rostime()
 
         return EmptyResponse()
+
+    def reset_simulation(self):
+        """
+        Restarts the simulation.
+
+        Notes
+        -----
+        It's impossible to update the Atlas map consistently
+        for all components that use it without restarting them.
+        This method relaunches all nodes required for the simulation.
+        This also allows switching between path planner implementations.
+        """
+        self.initialized = False
+        # Map shall be published right before starting the nodes
+        # to ensure they use the new map if it changed.
+        self.map_publisher.publish(self.scenario.atlas_map)
+        self.start_launch_file(self.planner)
+        self.initial_pose_srv = self.retrieve_service('simulator/initial_pose', InitialPose)
 
     def start_scenario(self):
         """
@@ -210,7 +266,6 @@ class ScenarioSimulator(rospy.SubscribeListener):
         # Reset goals and trajectory to ensure the car will stay still
         self.goal_publisher.publish(self.planning_problem.fub_initial_pose_as_goal)
         self.path_publisher.publish(Trajectory())
-        self.map_publisher.publish(self.scenario.atlas_map)
         self.initial_pose_srv(self.planning_problem.fub_stationary_initial_pose)
 
         # Recreate simulation timer, as the discrete time step could have changed
@@ -270,6 +325,34 @@ class ScenarioSimulator(rospy.SubscribeListener):
         """
         self.clock_running = not self.clock_running
         self.clock_start_stop_srv()
+
+    def start_launch_file(self, launch_file):
+        """
+        Starts the given launch file.
+        If another launch file was previously started
+        with this method, it will be shut down prior
+        to starting the new file.
+
+        Parameters
+        ----------
+        file
+            launch file to start
+        Notes
+        -----
+
+        See Also
+        --------
+        https://wiki.ros.org/roslaunch/API%20Usage
+        """
+        if self.launcher:
+            self.launcher.shutdown()
+
+        # create new launcher as described in the documentation
+        uuid = roslaunch.rlutil.get_or_generate_uuid(None, False)
+        roslaunch.configure_logging(uuid)
+        self.launcher = roslaunch.parent.ROSLaunchParent(uuid, [launch_file])
+
+        self.launcher.start()
 
     def assert_scenario_initialized(self):
         if not self.initialized:
