@@ -1,34 +1,33 @@
 <!--
-    Launch file to start a CommonRoad scenario
-    with the existing navigation and planning stack
+    Launch file to start all nodes required for simulation.
+    The argument "planner" allows for switching between
+    path planning implementations.
+
+    See CRScenario.launch.
 -->
 <launch>
     <arg name="use_nodelets"    default="false" />
     <arg name="nodelet_manager" default="sim_nodelet_manager" />
     <arg name="use_pathplanner" default="true" />
-    <arg name="start_x"          default="-6.5" />
-    <arg name="start_y"          default="-17" />
-    <arg name="start_z"          default="0" />
-    <arg name="start_yaw"        default="2" />
-    <arg name="start_vel"        default="0" />
 
-    <!-- start nodelet managers if nodelets are enabled -->
-    <node if="$(arg use_nodelets)"
-        pkg="nodelet"
-        type="nodelet"
-        name="$(arg nodelet_manager)"
-        args="manager"
-        output="screen"
-    >
-        <!-- number of worker threads - if value is too low, performance will suffer! -->
-        <param name="num_worker_threads" value="64" />
-    </node>
+    <!-- One of: follower, plugin, node, none -->
+    <arg name="planner"         default="follower" />
 
     <!-- config -->
     <arg name="navigation_config"               default="$(find fub_mig)/params/navigation_live.yaml" />
     <arg name="keyboard_mapping_config"         default="$(find fub_mig)/params/keyboardMappingLive.yaml" />
 
-    <!-- simulator -->
+    <!-- Not used, as these are set by scenario_simulator. However, expected to be given by fub_simulator_cpp -->
+    <arg name="start_x"          default="0" />
+    <arg name="start_y"          default="0" />
+    <arg name="start_z"          default="0" />
+    <arg name="start_yaw"        default="0" />
+    <arg name="start_vel"        default="0" />
+
+    <!-- configuration panel -->
+    <node pkg="rqt_reconfigure" type="rqt_reconfigure" name="my_rqt_reconfigure" args="scenario_simulator"/>
+
+    <!-- FUB simulator -->
     <include file="$(find fub_simulator_cpp)/launch/Simulator.launch">
         <arg name="use_nodelets"     value="$(arg use_nodelets)" />
         <arg name="nodelet_manager"  value="$(arg nodelet_manager)" />
@@ -95,16 +94,53 @@
             <arg name="predicted_obstacles_topic"    value="predicted_obstacles" />
         </include>
 
-        <include file="$(find fub_mig)/launch/planning/Navigation.launch">
-          <arg name="use_nodelets"       value="$(arg use_nodelets)" />
-          <arg name="nodelet_manager"    value="/$(arg nodelet_manager)" />
-          <arg name="navigation_config"               value="$(arg navigation_config)" />
-          <arg name="keyboard_mapping_config"         value="$(arg keyboard_mapping_config)" />
-          <!-- waypoints to pass -->
-          <arg name="obstacles_topic"                 value="/obstacles" />
-          <arg name="odom_topic"                      value="/odom" />
-          <arg name="trafficlight_states"             value="/trafficlight_states" />
-        </include>
+        <group>
+            <!--
+                If we are not using a fub_navigation plugin,
+                ignore (rename) the planned paths from fub_navigation, they are useless.
+                We will be providing our owns via a planning nodelet.
+            -->
+            <group if="$(eval arg('planner') in ['node', 'none'])">
+                <remap
+                    from="planned_path" to="/fub_navigation/planned_path"
+                />
+                <remap
+                    from="planned_path_frozen" to="/fub_navigation/planned_path_frozen"
+                />
+            </group>
+            <include file="$(find fub_mig)/launch/planning/Navigation.launch">
+                <arg name="use_nodelets"       value="$(arg use_nodelets)" />
+                <arg name="nodelet_manager"    value="/$(arg nodelet_manager)" />
+                <arg name="navigation_config"               value="$(arg navigation_config)" />
+                <arg name="keyboard_mapping_config"         value="$(arg keyboard_mapping_config)" />
+                <arg name="obstacles_topic"                 value="/obstacles" />
+                <arg name="odom_topic"                      value="/odom" />
+                <arg name="trafficlight_states"             value="/trafficlight_states" />
+
+                <!--
+                    If we are not using the plugin,
+                    i.e. the reachability based planner is not coordinated by fub_navigation,
+                    provide an empty list for path planners.
+                    Otherwise, supply the reachability based planner plugin.
+
+                    Note that this is a very nasty hack! We are exploiting the fact that the
+                    waypoint_file argument is used to load parameters from a yaml
+                    file via rosparam, and fub_navigation just happens to do this
+                    without defining namespace, so we can overwrite any parameter
+                    without changing the launch file.
+                -->
+                <arg
+                    if="$(eval arg('planner') == 'plugin')"
+                    name="waypoint_file"
+                    value="$(find fub_reachability_based_planner)/params/navigationPluginParams.yaml"
+                />
+                <arg
+                    if="$(eval arg('planner') in ['node', 'none'])"
+                    name="waypoint_file"
+                    value="$(find fub_reachability_based_planner)/params/navigationNodeParams.yaml"
+                />
+            </include>
+        </group>
 
         <include file="$(find fub_mig_carstate_generator)/launch/MIGCarStateGenerator.launch">
             <arg name="use_nodelets"    value="$(arg use_nodelets)" />
@@ -122,11 +158,29 @@
         <arg name="mesh_dir"        value="$(find fub_annotation_visualization)/meshes" />
     </include>
 
+    <!-- Reachability based planner -->
+    <group if="$(eval arg('planner') == 'node')">
+        <node unless="$(arg use_nodelets)"
+              pkg="fub_reachability_based_planner"
+              name="fub_reachability_based_planner"
+              type="fub_reachability_based_planner_node"
+              output="screen"
+        >
+        </node>
+        <node if="$(arg use_nodelets)"
+              pkg="nodelet"
+              type="nodelet"
+              name="fub_reachability_based_planner"
+              args="load fub_reachability_based_planner/Nodelet $(arg nodelet_manager)"
+        >
+        </node>
+    </group>
+
     <node
-        pkg="rviz"
-        name="rviz"
-        type="rviz"
-        args="-d $(find fub_reachability_based_planner)/rviz/CommonRoad.rviz"
+            pkg="rviz"
+            name="rviz"
+            type="rviz"
+            args="-d $(find fub_reachability_based_planner)/rviz/CommonRoad.rviz"
     />
 
     <!--
@@ -134,21 +188,21 @@
         produce so much logs that it makes it impossible to see anything useful.
     -->
     <node
-        pkg="rosservice"
-        type="rosservice"
-        name="mute_fub_navigation"
-        args="call --wait /planning/fub_navigation/set_logger_level 'ros' 'fatal'"
+            pkg="rosservice"
+            type="rosservice"
+            name="mute_fub_navigation"
+            args="call --wait /planning/fub_navigation/set_logger_level 'ros' 'fatal'"
     />
     <node
-        pkg="rosservice"
-        type="rosservice"
-        name="mute_fub_controller_mig"
-        args="call --wait /control/fub_controller_mig/set_logger_level 'ros' 'fatal'"
+            pkg="rosservice"
+            type="rosservice"
+            name="mute_fub_controller_mig"
+            args="call --wait /control/fub_controller_mig/set_logger_level 'ros' 'fatal'"
     />
     <node
-        pkg="rosservice"
-        type="rosservice"
-        name="mute_fub_mig_carstate_generator"
-        args="call --wait /fub_mig_carstate_generator/set_logger_level 'ros' 'fatal'"
+            pkg="rosservice"
+            type="rosservice"
+            name="mute_fub_mig_carstate_generator"
+            args="call --wait /fub_mig_carstate_generator/set_logger_level 'ros' 'fatal'"
     />
 </launch>
