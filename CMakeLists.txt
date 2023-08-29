@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(fub_reachability_based_planner)
 
+# Using the planner as plugin in fub_navigation
+# requires us to build shared libraries
+option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
+
 ######################################
 ## Add external libraries           ##
 ######################################
@@ -100,7 +104,6 @@ include_directories(SYSTEM
 add_library(${PROJECT_NAME}_lib
     src/ReachabilityBasedPlanner.cpp
 )
-set_property(TARGET ${PROJECT_NAME}_lib PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 ## Add cmake target dependencies of the executable/library
 ## as an example, message headers may need to be generated before nodes
@@ -119,7 +122,7 @@ target_link_libraries(${PROJECT_NAME}_lib
 ## Build plugin ##
 ##################
 
-add_library(${PROJECT_NAME}_plugin SHARED
+add_library(${PROJECT_NAME}_plugin
     src/ReachabilityBasedPlannerPlugin.cpp
 )
 
