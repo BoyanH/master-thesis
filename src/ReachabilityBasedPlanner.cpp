@@ -8,6 +8,10 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <visualization_msgs/MarkerArray.h>
 
+#include <collision/collision_checker.h>
+#include <reachset/utility/collision_checker.hpp>
+#include <reachset/data_structure/reach/reach_set.hpp>
+
 using namespace fub_reachability_based_planner;
 
 ReachabilityBasedPlanner::ReachabilityBasedPlanner() {}
@@ -55,9 +59,28 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
     last_reference_path_ = computeReferencePath(parameters);
+    auto coordinate_system = createCoordinateSystem(last_reference_path_);
+    auto collision_checker = reach::create_curvilinear_collision_checker(
+        std::vector<reach::Polyline>(),  // static obstacles
+        std::map<int, std::vector<reach::Polyline>>(),  // dynamic obstacles
+        // TODO: we need our own configuration object for these settings
+        coordinate_system,
+        // see https://gitlab.lrz.de/tum-cps/commonroad-reach/-/blob/main/commonroad_reach/utility/configuration.py#L104
+        2.5,  // inflation disc radius
+        4,  // # OMP threads
+        // Took defaults from https://gitlab.lrz.de/tum-cps/commonroad-reach/-/blob/main/commonroad_reach/configurations_default/reachable_set.yaml
+        false, // rasterize_obstacles
+        true // rasterize_exclude_static
+    );
+    reach::ReachableSet reach_set{nullptr, collision_checker};
 
     // TODO
     return {};
+}
+
+std::shared_ptr<geometry::CurvilinearCoordinateSystem> ReachabilityBasedPlanner::createCoordinateSystem(
+    std::shared_ptr<geometry::EigenPolyline> referencePath) {
+    return std::make_shared<geometry::CurvilinearCoordinateSystem>(*referencePath);
 }
 
 /**

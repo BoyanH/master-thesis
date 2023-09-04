@@ -3,6 +3,8 @@
 // CommonRoad Drivability Checker:
 // Definition of EigenPolyline, the type representing a reference path
 #include <geometry/util.h>
+// Curvilinear (Frenet) coordinate system
+#include <geometry/curvilinear_coordinate_system.h>
 
 #include <autonomos_atlas_lib/Position.h>
 #include <autonomos_navigation_msgs/Route.h>
@@ -46,6 +48,8 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
    private:
 
     // TODO: consider using pImpl idiom or splitting in further classes
+
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> createCoordinateSystem(std::shared_ptr<geometry::EigenPolyline>);
 
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
