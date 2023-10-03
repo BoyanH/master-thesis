@@ -1,4 +1,8 @@
-cmake_minimum_required(VERSION 3.0.2)
+# Tested with cmake 3.27.6,
+# but fails if this is set as minimum version
+# due to caktin not supporting latest policies
+# See #13 and commonroad-reach#3
+cmake_minimum_required(VERSION 3.18)
 project(fub_reachability_based_planner)
 
 # Using the planner as plugin in fub_navigation
