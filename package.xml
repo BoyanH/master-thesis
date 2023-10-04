@@ -46,6 +46,14 @@
     <exec_depend>fub_simulator_cpp</exec_depend>
     <!-- We require the version of the clock server with start, stop and step services -->
     <exec_depend version_gte="0.0.2">fub_simulator_clock_server</exec_depend>
+    <!-- Path Planning Visualization -->
+    <!-- this one I installed -->
+    <depend>jsk_visualization</depend>
+    <!-- this one comes with it and contains the messages -->
+    <!-- TODO: maybe we only need to install jsk_rviz_plugins -->
+    <depend>jsk_recognition_msgs</depend>
+    <!-- TODO: I also tried rviz_visual_tools but like jsk polygons better -->
+    <depend>rviz_visual_tools</depend>
 
     <!-- export of nodelet definition XML -->
     <export>

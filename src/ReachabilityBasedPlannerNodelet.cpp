@@ -10,6 +10,8 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
 #include <visualization_msgs/MarkerArray.h>
+#include <jsk_recognition_msgs/PolygonArray.h>
+#include <rviz_visual_tools/rviz_visual_tools.h>
 
 namespace fub_reachability_based_planner {
 
@@ -26,6 +28,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         /// Publisher
         pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
         pub_ref_path_ = nh.advertise<visualization_msgs::MarkerArray>("reference_path_markers", 1);
+        pub_reach_sets_ = nh.advertise<jsk_recognition_msgs::PolygonArray>("jsk_reachable_sets", 1);
+        visual_tools_.reset(new rviz_visual_tools::RvizVisualTools("map","rvt_reachable_sets"));
 
         /// Subscribers
         subscriber_route_planned = nh.subscribe(
@@ -93,7 +97,56 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         }
 
         // Debug / Test visualizations
+        // TODO: visualization shall be done in a separate module,
+        //       neither here, nor along the main algorithm
         pub_ref_path_.publish(*planner_ptr_->getLastReferencePathVisualization());
+
+        visualizeReachableSets();
+    }
+
+    void visualizeReachableSets() {
+        // TODO: proper visualization, just testing both tools now
+
+        // Construct demo polygon
+        jsk_recognition_msgs::PolygonArray reach_sets;
+
+        reach_sets.header.frame_id = "map";
+
+        geometry_msgs::PolygonStamped polygon;
+        polygon.header.frame_id = "map";
+
+        geometry_msgs::Point32 point;
+
+        // bottom-right
+        point.x = counter;
+        point.y = 1;
+        point.z = 0;
+        polygon.polygon.points.push_back(point);
+
+        // top-right
+        point.x += 1;
+        polygon.polygon.points.push_back(point);
+
+        // top-left
+        point.y -= 1;
+        polygon.polygon.points.push_back(point);
+
+        // bottom-left
+        point.x -= 1;
+        polygon.polygon.points.push_back(point);
+
+        reach_sets.polygons.push_back(polygon);
+        // used to move polygon forwards
+        // to see whether old polygons are properly cleaned
+        counter++;
+
+        // plot with jsk_visualization
+        pub_reach_sets_.publish(reach_sets);
+
+        // plot with rviz_visual_tools
+        visual_tools_->deleteAllMarkers();
+        visual_tools_->publishPolygon(polygon.polygon);
+        visual_tools_->trigger();
     }
 
     /**
@@ -158,6 +211,9 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     /// publisher
     ros::Publisher pub_trajectory_;
     ros::Publisher pub_ref_path_;
+    ros::Publisher pub_reach_sets_;
+    rviz_visual_tools::RvizVisualToolsPtr visual_tools_;
+    int counter = 0;
 
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> > config_server_;

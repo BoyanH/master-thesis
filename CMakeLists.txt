@@ -24,6 +24,8 @@ find_package(catkin REQUIRED COMPONENTS
     nodelet
     roscpp
     catkin_virtualenv
+    rviz_visual_tools
+    jsk_recognition_msgs
     autonomos_atlas_ros
     autonomos_common_types
     autonomos_obstacle_msgs
@@ -76,6 +78,8 @@ catkin_package(
 #    ${PROJECT_NAME}_msgs
         dynamic_reconfigure
         nodelet
+        rviz_visual_tools
+        jsk_recognition_msgs
         autonomos_atlas_ros
         autonomos_common_types
         autonomos_obstacle_msgs
