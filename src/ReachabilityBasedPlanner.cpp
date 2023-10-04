@@ -1,3 +1,5 @@
+#include <ros/package.h>
+
 #include <autonomos_atlas_lib/Lane.h>
 #include <autonomos_atlas_lib/LaneId.h>
 #include <autonomos_atlas_lib/Lanes.h>
@@ -10,6 +12,7 @@
 
 #include <collision/collision_checker.h>
 #include <reachset/utility/collision_checker.hpp>
+#include <reachset/data_structure/configuration.hpp>
 #include <reachset/data_structure/reach/reach_set.hpp>
 
 using namespace fub_reachability_based_planner;
@@ -58,21 +61,24 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
+    // TODO: the config shall be loaded once initially, then only change relevant parts
+    string config_file_path = ros::package::getPath("fub_reachability_based_planner") + "/params/commonroad/config.yml";
+    auto config = reach::Configuration::load_configuration(config_file_path);
     last_reference_path_ = computeReferencePath(parameters);
     auto coordinate_system = createCoordinateSystem(last_reference_path_);
     auto collision_checker = reach::create_curvilinear_collision_checker(
         std::vector<reach::Polyline>(),  // static obstacles
         std::map<int, std::vector<reach::Polyline>>(),  // dynamic obstacles
-        // TODO: we need our own configuration object for these settings
         coordinate_system,
-        // see https://gitlab.lrz.de/tum-cps/commonroad-reach/-/blob/main/commonroad_reach/utility/configuration.py#L104
-        2.5,  // inflation disc radius
-        4,  // # OMP threads
-        // Took defaults from https://gitlab.lrz.de/tum-cps/commonroad-reach/-/blob/main/commonroad_reach/configurations_default/reachable_set.yaml
-        false, // rasterize_obstacles
-        true // rasterize_exclude_static
+        config->vehicle().ego.radius_inflation,
+        config->reachable_set().num_threads,
+        config->reachable_set().rasterize_obstacles,
+        config->reachable_set().rasterize_exclude_static
     );
-    reach::ReachableSet reach_set{nullptr, collision_checker};
+    reach::ReachableSet reach_set{config, collision_checker};
+
+    // TODO: How many steps to compute shall also be configurable
+    reach_set.compute(0, 30);
 
     // TODO
     return {};
@@ -80,6 +86,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
 
 std::shared_ptr<geometry::CurvilinearCoordinateSystem> ReachabilityBasedPlanner::createCoordinateSystem(
     std::shared_ptr<geometry::EigenPolyline> referencePath) {
+    // TODO: return generic type and allow for creating both CVLN and CART?
     return std::make_shared<geometry::CurvilinearCoordinateSystem>(*referencePath);
 }
 
