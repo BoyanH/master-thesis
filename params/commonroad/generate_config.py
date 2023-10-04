@@ -44,9 +44,15 @@ def _generate(d: 'Dependencies'):
     merged_config = d.OmegaConf.merge(default_config, custom_config)
 
     # Not exported, but expected on load. We don't care about it.
-    merged_config['general']['name_scenario'] = 'DOESNT_MATTER_NOT_USED'
+    name_scenario = 'DOESNT_MATTER_NOT_USED'
+    merged_config['general']['name_scenario'] = name_scenario
 
-    return d.Configuration(merged_config)
+    generated_config = d.Configuration(merged_config)
+
+    # And again, we need it for loading
+    generated_config.general.name_scenario = name_scenario
+
+    return generated_config
 
 
 def _store(config: 'Configuration'):
