@@ -65,20 +65,20 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     string config_file_path = ros::package::getPath("fub_reachability_based_planner") + "/params/commonroad/config.yml";
     auto config = reach::Configuration::load_configuration(config_file_path);
     last_reference_path_ = computeReferencePath(parameters);
-    auto coordinate_system = createCoordinateSystem(last_reference_path_);
+    _last_coordinate_system = createCoordinateSystem(last_reference_path_);
     auto collision_checker = reach::create_curvilinear_collision_checker(
         std::vector<reach::Polyline>(),  // static obstacles
         std::map<int, std::vector<reach::Polyline>>(),  // dynamic obstacles
-        coordinate_system,
+        _last_coordinate_system,
         config->vehicle().ego.radius_inflation,
         config->reachable_set().num_threads,
         config->reachable_set().rasterize_obstacles,
         config->reachable_set().rasterize_exclude_static
     );
-    reach::ReachableSet reach_set{config, collision_checker};
+    last_reach_set_ = std::make_shared<reach::ReachableSet>(config, collision_checker);
 
     // TODO: How many steps to compute shall also be configurable
-    reach_set.compute(0, 30);
+    last_reach_set_->compute(0, 30);
 
     // TODO
     return {};
@@ -149,6 +149,7 @@ std::shared_ptr<geometry::EigenPolyline> ReachabilityBasedPlanner::computeRefere
 
 
         // Sample the spline of driving on the lane as suggested by the global planner
+        // TODO: optimal_lane can be null?
         auto optimal_spline = optimal_lane->drive();
         auto optimal_trajectory = optimal_spline->sample(0*meters, optimal_spline->length(), .1 * meters);
 

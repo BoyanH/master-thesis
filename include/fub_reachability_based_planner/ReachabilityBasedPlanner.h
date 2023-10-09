@@ -11,6 +11,7 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_trajectory_planner/TrajectoryPlanner.h>
 #include <visualization_msgs/MarkerArray.h>
+#include <reachset/data_structure/reach/reach_set.hpp>
 
 namespace fub_reachability_based_planner {
 
@@ -44,6 +45,10 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
     std::shared_ptr<visualization_msgs::MarkerArray> getLastReferencePathVisualization();
+
+    // store the last reachable set interface for later visualization
+    std::shared_ptr<reach::ReachableSet> last_reach_set_;
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> _last_coordinate_system;
 
    private:
 

@@ -101,52 +101,56 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         //       neither here, nor along the main algorithm
         pub_ref_path_.publish(*planner_ptr_->getLastReferencePathVisualization());
 
-        visualizeReachableSets();
+        if (planner_ptr_->last_reach_set_ != nullptr) {
+            visualizeReachableSets(*planner_ptr_->last_reach_set_);
+        }
     }
 
-    void visualizeReachableSets() {
-        // TODO: proper visualization, just testing both tools now
+    void visualizeReachableSets(reach::ReachableSet & reach_set) {
+        jsk_recognition_msgs::PolygonArray reach_set_polygons;
+        reach_set_polygons.header.frame_id = "map";
 
-        // Construct demo polygon
-        jsk_recognition_msgs::PolygonArray reach_sets;
+        visual_tools_->deleteAllMarkers();
 
-        reach_sets.header.frame_id = "map";
+        for (const auto & reachableSetsAtStep : reach_set.reachable_set()) {
+            int step = reachableSetsAtStep.first;
+            auto reachableSets = reachableSetsAtStep.second;
 
+            for (const auto & reachable_set : reachableSets) {
+                auto polygon = convertReachableSetAtStepToPolygon(*reachable_set, step);
+                reach_set_polygons.polygons.push_back(
+                    polygon
+                );
+                visual_tools_->publishPolygon(polygon.polygon);
+            }
+        }
+
+        visual_tools_->trigger();
+        pub_reach_sets_.publish(reach_set_polygons);
+    }
+
+    geometry_msgs::PolygonStamped convertReachableSetAtStepToPolygon(const reach::ReachNode & node, int step) {
         geometry_msgs::PolygonStamped polygon;
         polygon.header.frame_id = "map";
+            auto cs = planner_ptr_->_last_coordinate_system;
+        std::vector<geometry::EigenPolyline> triangle_mesh;
+        auto polyline_rect = planner_ptr_->_last_coordinate_system->convertRectangleToCartesianCoords(
+            fmax(node.p_lon_min(), 0.0),
+            fmin(node.p_lon_max(), planner_ptr_->_last_coordinate_system->length()),
+            node.p_lat_min(),
+            node.p_lat_max(),
+            triangle_mesh
+        );
 
-        geometry_msgs::Point32 point;
+        for (auto& polyline_point : polyline_rect) {
+            geometry_msgs::Point32 point;
+            point.x = (float) polyline_point.x();
+            point.y = (float) polyline_point.y();
+            point.z = 0.1f * (float) step;
+            polygon.polygon.points.push_back(point);
+        }
 
-        // bottom-right
-        point.x = counter;
-        point.y = 1;
-        point.z = 0;
-        polygon.polygon.points.push_back(point);
-
-        // top-right
-        point.x += 1;
-        polygon.polygon.points.push_back(point);
-
-        // top-left
-        point.y -= 1;
-        polygon.polygon.points.push_back(point);
-
-        // bottom-left
-        point.x -= 1;
-        polygon.polygon.points.push_back(point);
-
-        reach_sets.polygons.push_back(polygon);
-        // used to move polygon forwards
-        // to see whether old polygons are properly cleaned
-        counter++;
-
-        // plot with jsk_visualization
-        pub_reach_sets_.publish(reach_sets);
-
-        // plot with rviz_visual_tools
-        visual_tools_->deleteAllMarkers();
-        visual_tools_->publishPolygon(polygon.polygon);
-        visual_tools_->trigger();
+        return polygon;
     }
 
     /**
