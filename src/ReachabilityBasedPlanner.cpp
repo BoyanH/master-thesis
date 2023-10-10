@@ -149,7 +149,6 @@ std::shared_ptr<geometry::EigenPolyline> ReachabilityBasedPlanner::computeRefere
 
 
         // Sample the spline of driving on the lane as suggested by the global planner
-        // TODO: optimal_lane can be null?
         auto optimal_spline = optimal_lane->drive();
         auto optimal_trajectory = optimal_spline->sample(0*meters, optimal_spline->length(), .1 * meters);
 

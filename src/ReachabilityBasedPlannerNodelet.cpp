@@ -102,53 +102,93 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         pub_ref_path_.publish(*planner_ptr_->getLastReferencePathVisualization());
 
         if (planner_ptr_->last_reach_set_ != nullptr) {
-            visualizeReachableSets(*planner_ptr_->last_reach_set_);
+            visualizeReachableSets();
         }
     }
 
-    void visualizeReachableSets(reach::ReachableSet & reach_set) {
+    void visualizeReachableSets() {
+        // TODO: Move to a visualization module, with separate update and visualize methods
+        auto reach_set = planner_ptr_->last_reach_set_;
+
+        geometry::EigenPolyline visualization_reference_path;
+        // TODO: compaction factor shall be configurable
+        for (int i = 0; i < planner_ptr_->last_reference_path_->size() - 1; i+=1) {
+            visualization_reference_path.push_back(planner_ptr_->last_reference_path_->at(i));
+        }
+        visualization_reference_path.push_back(planner_ptr_->last_reference_path_->back());
+
+        visualization_coordinate_system_ = std::make_unique<geometry::CurvilinearCoordinateSystem>(
+            visualization_reference_path,
+            // defaults...
+            20., 0.1,
+            // eps2
+            // Adds additional tiny segments in the beginning and end of the coordinate system.
+            // These result in visualization glitches, so don't.
+            0
+        );
+
         jsk_recognition_msgs::PolygonArray reach_set_polygons;
         reach_set_polygons.header.frame_id = "map";
 
         visual_tools_->deleteAllMarkers();
 
-        for (const auto & reachableSetsAtStep : reach_set.reachable_set()) {
+        int nth = 0;
+        for (const auto & reachableSetsAtStep : reach_set->reachable_set()) {
             int step = reachableSetsAtStep.first;
             auto reachableSets = reachableSetsAtStep.second;
 
+            // TODO: plot just these now, should be configurable
+            if (step != 5 && step != 10 && step != 20 && step != 30) {
+                continue;
+            }
+
             for (const auto & reachable_set : reachableSets) {
-                auto polygon = convertReachableSetAtStepToPolygon(*reachable_set, step);
+                auto polygon = convertReachableSetAtStepToPolygon(*reachable_set);
                 reach_set_polygons.polygons.push_back(
                     polygon
                 );
+
+                // for visualization
+                // label=step
+                // TODO: likelihood dependent on collision with soft obstacles, to be added later
+                reach_set_polygons.labels.push_back(nth);
+
                 visual_tools_->publishPolygon(polygon.polygon);
             }
+
+            nth++;
         }
 
         visual_tools_->trigger();
         pub_reach_sets_.publish(reach_set_polygons);
     }
 
-    geometry_msgs::PolygonStamped convertReachableSetAtStepToPolygon(const reach::ReachNode & node, int step) {
+    geometry_msgs::PolygonStamped convertReachableSetAtStepToPolygon(const reach::ReachNode & node) {
         geometry_msgs::PolygonStamped polygon;
         polygon.header.frame_id = "map";
-            auto cs = planner_ptr_->_last_coordinate_system;
         std::vector<geometry::EigenPolyline> triangle_mesh;
-        auto polyline_rect = planner_ptr_->_last_coordinate_system->convertRectangleToCartesianCoords(
+        auto polyline_rect = visualization_coordinate_system_->convertRectangleToCartesianCoords(
             fmax(node.p_lon_min(), 0.0),
-            fmin(node.p_lon_max(), planner_ptr_->_last_coordinate_system->length()),
+            fmin(node.p_lon_max(), visualization_coordinate_system_->length()),
             node.p_lat_min(),
             node.p_lat_max(),
             triangle_mesh
         );
 
+        // TODO: If weird folds of reachable sets bother us too much in visualization,
+        //       I can apply an algorithm to retrieve only necessary polygon vertices.
+
         for (auto& polyline_point : polyline_rect) {
             geometry_msgs::Point32 point;
             point.x = (float) polyline_point.x();
             point.y = (float) polyline_point.y();
-            point.z = 0.1f * (float) step;
+            point.z = 0.;
             polygon.polygon.points.push_back(point);
         }
+
+        // The first point is also contained as last.
+        // jsk_visualization doesn't expect this, remove it.
+        polygon.polygon.points.pop_back();
 
         return polygon;
     }
@@ -199,8 +239,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         std::shared_ptr<autonomos::atlas::annotation::Annotations> annotations
     ) {
         std::unique_lock<std::mutex> lock(mutex_);
-        atlas_ = map;
-        annotations_ = annotations;
+        atlas_ = std::move(map);
+        annotations_ = std::move(annotations);
     }
 
     /// timer triggering our execution
@@ -217,7 +257,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     ros::Publisher pub_ref_path_;
     ros::Publisher pub_reach_sets_;
     rviz_visual_tools::RvizVisualToolsPtr visual_tools_;
-    int counter = 0;
 
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> > config_server_;
@@ -235,6 +274,9 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
 
     /// frame transformer for predicted obstacles
     fub_obstacle_tools::ObstacleTfTransformer tf_transformer_;
+
+    /// TODO: move to separate module
+    std::unique_ptr<geometry::CurvilinearCoordinateSystem> visualization_coordinate_system_;
 
     std::mutex mutex_;
 };

@@ -49,6 +49,7 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
     // store the last reachable set interface for later visualization
     std::shared_ptr<reach::ReachableSet> last_reach_set_;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> _last_coordinate_system;
+    std::shared_ptr<geometry::EigenPolyline> last_reference_path_;
 
    private:
 
@@ -66,9 +67,6 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
      * in the same road section as the first segment of the global route.
      */
     autonomos::atlas::ConstLanePtr getInitialLane(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
-
-    // stores the last computed reference path for later visualization
-    std::shared_ptr<geometry::EigenPolyline> last_reference_path_;
 
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
