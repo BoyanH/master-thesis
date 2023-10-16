@@ -11,7 +11,6 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
 #include <visualization_msgs/MarkerArray.h>
 #include <jsk_recognition_msgs/PolygonArray.h>
-#include <rviz_visual_tools/rviz_visual_tools.h>
 
 namespace fub_reachability_based_planner {
 
@@ -29,7 +28,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
         pub_ref_path_ = nh.advertise<visualization_msgs::MarkerArray>("reference_path_markers", 1);
         pub_reach_sets_ = nh.advertise<jsk_recognition_msgs::PolygonArray>("jsk_reachable_sets", 1);
-        visual_tools_.reset(new rviz_visual_tools::RvizVisualTools("map","rvt_reachable_sets"));
 
         /// Subscribers
         subscriber_route_planned = nh.subscribe(
@@ -130,8 +128,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         jsk_recognition_msgs::PolygonArray reach_set_polygons;
         reach_set_polygons.header.frame_id = "map";
 
-        visual_tools_->deleteAllMarkers();
-
         int nth = 0;
         for (const auto & reachableSetsAtStep : reach_set->reachable_set()) {
             int step = reachableSetsAtStep.first;
@@ -152,14 +148,11 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
                 // label=step
                 // TODO: likelihood dependent on collision with soft obstacles, to be added later
                 reach_set_polygons.labels.push_back(nth);
-
-                visual_tools_->publishPolygon(polygon.polygon);
             }
 
             nth++;
         }
 
-        visual_tools_->trigger();
         pub_reach_sets_.publish(reach_set_polygons);
     }
 
@@ -255,7 +248,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     ros::Publisher pub_trajectory_;
     ros::Publisher pub_ref_path_;
     ros::Publisher pub_reach_sets_;
-    rviz_visual_tools::RvizVisualToolsPtr visual_tools_;
 
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> > config_server_;

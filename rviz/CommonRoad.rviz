@@ -9,7 +9,6 @@ Panels:
         - /MapVisualization1
         - /ObstacleVisualization1
         - /PredictedObstacleVisualization1
-        - /MarkerArray3
         - /PolygonArray1
       Splitter Ratio: 0.5
     Tree Height: 1147
@@ -392,14 +391,6 @@ Visualization Manager:
         "": true
       Queue Size: 100
       Value: true
-    - Class: rviz/MarkerArray
-      Enabled: false
-      Marker Topic: /fub_reachability_based_planner_node/rvt_reachable_sets
-      Name: MarkerArray
-      Namespaces:
-        {}
-      Queue Size: 100
-      Value: false
     - Alpha: 0.5
       Class: jsk_rviz_plugin/PolygonArray
       Color: 25; 255; 0

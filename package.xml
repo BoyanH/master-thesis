@@ -50,10 +50,7 @@
     <!-- this one I installed -->
     <depend>jsk_visualization</depend>
     <!-- this one comes with it and contains the messages -->
-    <!-- TODO: maybe we only need to install jsk_rviz_plugins -->
     <depend>jsk_recognition_msgs</depend>
-    <!-- TODO: I also tried rviz_visual_tools but like jsk polygons better -->
-    <depend>rviz_visual_tools</depend>
 
     <!-- export of nodelet definition XML -->
     <export>
