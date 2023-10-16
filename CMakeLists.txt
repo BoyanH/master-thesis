@@ -97,6 +97,8 @@ catkin_package(
 include_directories(SYSTEM
     ${catkin_INCLUDE_DIRS}
     include
+    # TODO: correct here?
+    src
 )
 
 
@@ -111,6 +113,7 @@ include_directories(SYSTEM
 ## Declare a cpp library
 add_library(${PROJECT_NAME}_lib
     src/ReachabilityBasedPlanner.cpp
+    src/reachability/ReachabilityAnalyser.cpp
 )
 
 ## Add cmake target dependencies of the executable/library
@@ -147,6 +150,7 @@ target_link_libraries(${PROJECT_NAME}_plugin
 ## the library path in nodelet_plugins.xml refers to this file
 add_library(${PROJECT_NAME}_nodelet
     src/ReachabilityBasedPlannerNodelet.cpp
+        src/reachability/ReachabilityVisualiser.cpp
 )
 
 add_dependencies(${PROJECT_NAME}_nodelet

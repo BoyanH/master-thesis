@@ -2,15 +2,13 @@
 #include <ros/ros.h>
 
 #include <autonomos_atlas_ros/AtlasReceiver.h>
-#include <autonomos_navigation_msgs/Route.h>
 #include <autonomos_obstacle_msgs/PredictedObstacles.h>
 #include <dynamic_reconfigure/server.h>
 #include <fub_obstacle_tools/TfTransformation.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
-#include <visualization_msgs/MarkerArray.h>
-#include <jsk_recognition_msgs/PolygonArray.h>
+#include "reachability/ReachabilityVisualiser.h"
 
 namespace fub_reachability_based_planner {
 
@@ -22,12 +20,11 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         //       Does this not allow other nodes to subscribe to so published topics?
         ros::NodeHandle pnh = getPrivateNodeHandle();
 
-        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>();
+        reachability_visualizer_ = std::make_unique<reachability::ReachabilityVisualiser>(nh);
+        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>(reachability_visualizer_.get());
 
         /// Publisher
         pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
-        pub_ref_path_ = nh.advertise<visualization_msgs::MarkerArray>("reference_path_markers", 1);
-        pub_reach_sets_ = nh.advertise<jsk_recognition_msgs::PolygonArray>("jsk_reachable_sets", 1);
 
         /// Subscribers
         subscriber_route_planned = nh.subscribe(
@@ -93,96 +90,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         if (trajectory_ptr && trajectory_ptr->trajectory.size() > 1) {
             pub_trajectory_.publish(trajectory_ptr);
         }
-
-        // Debug / Test visualizations
-        // TODO: visualization shall be done in a separate module,
-        //       neither here, nor along the main algorithm
-        pub_ref_path_.publish(*planner_ptr_->getLastReferencePathVisualization());
-
-        if (planner_ptr_->last_reach_set_ != nullptr) {
-            visualizeReachableSets();
-        }
-    }
-
-    void visualizeReachableSets() {
-        // TODO: Move to a visualization module, with separate update and visualize methods
-        auto reach_set = planner_ptr_->last_reach_set_;
-
-        geometry::EigenPolyline visualization_reference_path;
-        // TODO: compaction factor shall be configurable
-        for (int i = 0; i < planner_ptr_->last_reference_path_->size() - 1; i+=1) {
-            visualization_reference_path.push_back(planner_ptr_->last_reference_path_->at(i));
-        }
-        visualization_reference_path.push_back(planner_ptr_->last_reference_path_->back());
-
-        visualization_coordinate_system_ = std::make_unique<geometry::CurvilinearCoordinateSystem>(
-            visualization_reference_path,
-            // defaults...
-            20., 0.1,
-            // eps2
-            // Adds additional tiny segments in the beginning and end of the coordinate system.
-            // These result in visualization glitches, so don't.
-            0
-        );
-
-        jsk_recognition_msgs::PolygonArray reach_set_polygons;
-        reach_set_polygons.header.frame_id = "map";
-
-        int nth = 0;
-        for (const auto & reachableSetsAtStep : reach_set->reachable_set()) {
-            int step = reachableSetsAtStep.first;
-            auto reachableSets = reachableSetsAtStep.second;
-
-            // TODO: plot just these now, should be configurable
-            if (step != 5 && step != 10 && step != 20 && step != 30) {
-                continue;
-            }
-
-            for (const auto & reachable_set : reachableSets) {
-                auto polygon = convertReachableSetAtStepToPolygon(*reachable_set);
-                reach_set_polygons.polygons.push_back(
-                    polygon
-                );
-
-                // for visualization
-                // label=step
-                // TODO: likelihood dependent on collision with soft obstacles, to be added later
-                reach_set_polygons.labels.push_back(nth);
-            }
-
-            nth++;
-        }
-
-        pub_reach_sets_.publish(reach_set_polygons);
-    }
-
-    geometry_msgs::PolygonStamped convertReachableSetAtStepToPolygon(const reach::ReachNode & node) {
-        geometry_msgs::PolygonStamped polygon;
-        polygon.header.frame_id = "map";
-        std::vector<geometry::EigenPolyline> triangle_mesh;
-        auto polyline_rect = visualization_coordinate_system_->convertRectangleToCartesianCoords(
-            fmax(node.p_lon_min(), 0.0),
-            fmin(node.p_lon_max(), visualization_coordinate_system_->length()),
-            node.p_lat_min(),
-            node.p_lat_max(),
-            triangle_mesh
-        );
-        // The first point is also contained as last.
-        // jsk_visualization doesn't expect this, remove it.
-        polyline_rect.pop_back();
-
-        // TODO: If weird folds of reachable sets bother us too much in visualization,
-        //       I can apply an algorithm to retrieve only necessary polygon vertices.
-
-        for (auto& polyline_point : polyline_rect) {
-            geometry_msgs::Point32 point;
-            point.x = (float) polyline_point.x();
-            point.y = (float) polyline_point.y();
-            point.z = 0.;
-            polygon.polygon.points.push_back(point);
-        }
-
-        return polygon;
     }
 
     /**
@@ -246,8 +153,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
 
     /// publisher
     ros::Publisher pub_trajectory_;
-    ros::Publisher pub_ref_path_;
-    ros::Publisher pub_reach_sets_;
 
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> > config_server_;
@@ -262,6 +167,9 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
 
     /// pointer to the functionality class
     ReachabilityBasedPlannerPtr planner_ptr_;
+
+    /// pointer to visualization class
+    std::unique_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_;
 
     /// frame transformer for predicted obstacles
     fub_obstacle_tools::ObstacleTfTransformer tf_transformer_;
