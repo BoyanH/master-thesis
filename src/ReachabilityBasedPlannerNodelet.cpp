@@ -174,6 +174,9 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
             node.p_lat_max(),
             triangle_mesh
         );
+        // The first point is also contained as last.
+        // jsk_visualization doesn't expect this, remove it.
+        polyline_rect.pop_back();
 
         // TODO: If weird folds of reachable sets bother us too much in visualization,
         //       I can apply an algorithm to retrieve only necessary polygon vertices.
@@ -185,10 +188,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
             point.z = 0.;
             polygon.polygon.points.push_back(point);
         }
-
-        // The first point is also contained as last.
-        // jsk_visualization doesn't expect this, remove it.
-        polygon.polygon.points.pop_back();
 
         return polygon;
     }
