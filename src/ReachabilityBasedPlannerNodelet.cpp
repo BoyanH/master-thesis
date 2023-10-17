@@ -97,7 +97,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
      */
     void onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config, uint32_t level) {
         planner_ptr_->setConfig(config);
-        reachability_visualizer_->setConfig(config);
 
         // create / update timer
         auto timerPeriod = ros::Duration(1.0 / config.execution_frequency);

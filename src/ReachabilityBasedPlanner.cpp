@@ -48,13 +48,25 @@ void ReachabilityBasedPlanner::initialize(ros::NodeHandle &node_handle, ros::Nod
  */
 void ReachabilityBasedPlanner::setConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config) {
     config_ = config;
+
+    if (reachability_visualizer != nullptr) {
+        // TODO: That will be pretty nasty going forward like that.
+        //       It would be better to use a null-object pattern than null pointer like that.
+        //       That's also the only reason we have the visualizeReachabilityAnalysis method.
+        reachability_visualizer->setConfig(config);
+
+        // TODO: not a fan of that either...
+        if (reachability_analysis) {
+            visualizeReachabilityAnalysis(*reachability_analysis);
+        }
+    }
 }
 
 /**
  * Dynamic reconfigure callback. Used when planner is started as a fub_navigation plugin.
  */
 void ReachabilityBasedPlanner::onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig &config, uint32_t level) {
-    config_ = config;
+    setConfig(config);
 }
 
 bool ReachabilityBasedPlanner::check(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
@@ -93,11 +105,9 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
-    reachability::ReachabilityAnalysis analysis = reachability_analyser->compute(parameters);
-    // TODO: who should own the analysis? We might need it later,
-    //       e.g. for re-plotting reachable sets with new configs...
+    reachability_analysis = std::make_unique<reachability::ReachabilityAnalysis>(reachability_analyser->compute(parameters));
 
-    visualizeReachabilityAnalysis(analysis);
+    visualizeReachabilityAnalysis(*reachability_analysis);
 
     return {};
 }
