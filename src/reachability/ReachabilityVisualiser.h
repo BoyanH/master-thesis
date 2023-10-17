@@ -1,8 +1,9 @@
 #pragma once
 
-#include <ros/publisher.h>
-#include <geometry_msgs/PolygonStamped.h>
+#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry/util.h>
+#include <geometry_msgs/PolygonStamped.h>
+#include <ros/publisher.h>
 
 // forward declarations
 namespace ros {
@@ -14,9 +15,6 @@ class ReachNode;
 namespace geometry {
 class CurvilinearCoordinateSystem;
 }
-namespace fub_reachability_based_planner {
-class ReachabilityBasedPlannerConfig;
-}
 
 namespace fub_reachability_based_planner::reachability {
 // forward declarations
@@ -24,7 +22,7 @@ struct ReachabilityAnalysis;
 
 class ReachabilityVisualiser {
    public:
-    ReachabilityVisualiser(ros::NodeHandle& nh);
+    ReachabilityVisualiser(ros::NodeHandle & nh);
 
     virtual ~ReachabilityVisualiser();
 
@@ -39,7 +37,7 @@ class ReachabilityVisualiser {
    private:
     void visualizeReachableSets(const ReachabilityAnalysis & analysis);
 
-    void visualiseReferencePath(const geometry::EigenPolyline& reference_path);
+    void visualiseReferencePath(const geometry::EigenPolyline & reference_path);
 
     static geometry_msgs::PolygonStamped convertReachableSetInCoordinateSystemToPolygon(
         const reach::ReachNode & node, const geometry::CurvilinearCoordinateSystem & coordinate_system);
@@ -48,7 +46,7 @@ class ReachabilityVisualiser {
     ros::Publisher pub_ref_path_;
     ros::Publisher pub_reach_sets_;
 
-    /// Configuration
-    uint compaction_factor = 1;
+    /// dynamic config attribute
+    fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
 };
 }  // namespace fub_reachability_based_planner::reachability

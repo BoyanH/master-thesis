@@ -23,7 +23,7 @@ void ReachabilityVisualiser::visualise(const ReachabilityAnalysis & analysis) {
 }
 
 void ReachabilityVisualiser::setConfig(ReachabilityBasedPlannerConfig & config) {
-    compaction_factor = config.visualization_compaction_factor;
+    config_ = config;
 }
 
 void ReachabilityVisualiser::visualiseReferencePath(const geometry::EigenPolyline& reference_path) {
@@ -66,7 +66,7 @@ void ReachabilityVisualiser::visualizeReachableSets(const ReachabilityAnalysis &
     // create a less detailed coordinate system
     // for more computationally efficient visualization
     geometry::EigenPolyline visualization_reference_path;
-    for (int i = 0; i < reference_path->size() - 1; i+=compaction_factor) {
+    for (int i = 0; i < reference_path->size() - 1; i+=config_.visualization_compaction_factor) {
         visualization_reference_path.push_back(reference_path->at(i));
     }
     visualization_reference_path.push_back(reference_path->back());
