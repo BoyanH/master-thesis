@@ -37,6 +37,8 @@ class ReachabilityVisualiser {
    private:
     void visualizeReachableSets(const ReachabilityAnalysis & analysis);
 
+    std::vector<int> getReachableStepsToVisualize(int amount_available);
+
     void visualiseReferencePath(const geometry::EigenPolyline & reference_path);
 
     static geometry_msgs::PolygonStamped convertReachableSetInCoordinateSystemToPolygon(

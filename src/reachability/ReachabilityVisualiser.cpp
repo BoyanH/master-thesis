@@ -91,14 +91,9 @@ void ReachabilityVisualiser::visualizeReachableSets(const ReachabilityAnalysis &
     // By transforming each reachable set from curvilinear coordinate system
     // to a polygon in the cartesian coordinate system
     int nth = 0;
-    for (const auto & reachableSetsAtStep : reach_set->reachable_set()) {
-        int step = reachableSetsAtStep.first;
-        auto reachableSets = reachableSetsAtStep.second;
-
-        // TODO: plot just these now, should be configurable
-        if (step != 5 && step != 10 && step != 20 && step != 30) {
-            continue;
-        }
+    auto steps_to_visualize = getReachableStepsToVisualize(static_cast<int>(reach_set->reachable_set().size()));
+    for (int step : steps_to_visualize) {
+        auto reachableSets = reach_set->reachable_set_at_step(step);
 
         for (const auto & reachable_set : reachableSets) {
             auto polygon = convertReachableSetInCoordinateSystemToPolygon(*reachable_set, visualization_coordinate_system);
@@ -117,6 +112,36 @@ void ReachabilityVisualiser::visualizeReachableSets(const ReachabilityAnalysis &
 
     // Visualize such created polygons
     pub_reach_sets_.publish(reach_set_polygons);
+}
+
+std::vector<int> ReachabilityVisualiser::getReachableStepsToVisualize(int amount_available) {
+    int first_reach_step = std::min(config_.first_reach_step, config_.last_reach_step);
+    int last_reach_step = std::max(config_.first_reach_step, config_.last_reach_step);
+
+    int first_step_index = std::min(first_reach_step, amount_available) - 1;
+    int last_step_index = std::min(last_reach_step, amount_available) - 1;
+
+    if (config_.reach_step_amount == 1) {
+        return {last_step_index};
+    }
+
+    // #steps between first and last
+    int steps_in_range_amount = last_step_index - first_step_index + 1;
+    // #steps to visualize
+    int reach_step_amount = std::min(config_.reach_step_amount, steps_in_range_amount);
+    // #steps between each two visualized steps
+    int intermediate_steps = (steps_in_range_amount-1) / (reach_step_amount-1);
+
+    std::vector<int> steps;
+    for (int i = 0; i < reach_step_amount - 1; i++) {
+        int step_index = first_step_index + i*intermediate_steps;
+        steps.push_back(step_index);
+    }
+    // last step is handled separately to handle cases where
+    // intermediate_steps is floored
+    steps.push_back(last_step_index);
+
+    return steps;
 }
 
 geometry_msgs::PolygonStamped ReachabilityVisualiser::convertReachableSetInCoordinateSystemToPolygon(
