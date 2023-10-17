@@ -41,6 +41,8 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
 
     // TrajectoryPlanner interface
 
+    void initialize(ros::NodeHandle &node_handle, ros::NodeHandle &private_node_handle) override;
+
     bool check(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
     void update(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
@@ -57,6 +59,12 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
 
    private:
     void visualizeReachabilityAnalysis(const reachability::ReachabilityAnalysis & analysis);
+
+    /// pointer to dynamic reconfigure service
+    boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>> config_server_;
+
+    /// dnyamic reconfigure callback
+    void onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig &config, uint32_t level);
 
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
