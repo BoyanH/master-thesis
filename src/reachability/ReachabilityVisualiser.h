@@ -14,6 +14,9 @@ class ReachNode;
 namespace geometry {
 class CurvilinearCoordinateSystem;
 }
+namespace fub_reachability_based_planner {
+class ReachabilityBasedPlannerConfig;
+}
 
 namespace fub_reachability_based_planner::reachability {
 // forward declarations
@@ -27,6 +30,12 @@ class ReachabilityVisualiser {
 
     void visualise(const ReachabilityAnalysis & analysis);
 
+    /** Sets the current dynamic configuration.
+     **
+     ** @param config
+     */
+    void setConfig(ReachabilityBasedPlannerConfig & config);
+
    private:
     void visualizeReachableSets(const ReachabilityAnalysis & analysis);
 
@@ -38,5 +47,8 @@ class ReachabilityVisualiser {
     /// Publishers
     ros::Publisher pub_ref_path_;
     ros::Publisher pub_reach_sets_;
+
+    /// Configuration
+    uint compaction_factor = 1;
 };
 }  // namespace fub_reachability_based_planner::reachability

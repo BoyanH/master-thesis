@@ -1,4 +1,5 @@
 #include "ReachabilityVisualiser.h"
+#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry/curvilinear_coordinate_system.h>
 #include <geometry_msgs/PolygonStamped.h>
 #include <jsk_recognition_msgs/PolygonArray.h>
@@ -19,6 +20,10 @@ void ReachabilityVisualiser::visualise(const ReachabilityAnalysis & analysis) {
 
     visualiseReferencePath(*analysis.reference_path);
     visualizeReachableSets(analysis);
+}
+
+void ReachabilityVisualiser::setConfig(ReachabilityBasedPlannerConfig & config) {
+    compaction_factor = config.visualization_compaction_factor;
 }
 
 void ReachabilityVisualiser::visualiseReferencePath(const geometry::EigenPolyline& reference_path) {
@@ -54,17 +59,19 @@ void ReachabilityVisualiser::visualiseReferencePath(const geometry::EigenPolylin
 
 
 void ReachabilityVisualiser::visualizeReachableSets(const ReachabilityAnalysis & analysis) {
-    // TODO: Move to a visualization module, with separate update and visualize methods
     auto reach_set = analysis.reachable_set.get();
     auto reference_path = analysis.reference_path.get();
 
+    // Subsample reference path in order to
+    // create a less detailed coordinate system
+    // for more computationally efficient visualization
     geometry::EigenPolyline visualization_reference_path;
-    // TODO: compaction factor shall be configurable
-    for (int i = 0; i < reference_path->size() - 1; i+=10) {
+    for (int i = 0; i < reference_path->size() - 1; i+=compaction_factor) {
         visualization_reference_path.push_back(reference_path->at(i));
     }
     visualization_reference_path.push_back(reference_path->back());
 
+    // Do create the less detailed coordinate system
     auto visualization_coordinate_system = geometry::CurvilinearCoordinateSystem(
         visualization_reference_path,
         // defaults...
@@ -75,10 +82,14 @@ void ReachabilityVisualiser::visualizeReachableSets(const ReachabilityAnalysis &
         0
     );
 
+    // Create visualization message to be published,
+    // i.e. the polygons of the reachable sets
     jsk_recognition_msgs::PolygonArray reach_set_polygons;
     // TODO: don't hard-code like that
     reach_set_polygons.header.frame_id = "map";
 
+    // By transforming each reachable set from curvilinear coordinate system
+    // to a polygon in the cartesian coordinate system
     int nth = 0;
     for (const auto & reachableSetsAtStep : reach_set->reachable_set()) {
         int step = reachableSetsAtStep.first;
@@ -104,6 +115,7 @@ void ReachabilityVisualiser::visualizeReachableSets(const ReachabilityAnalysis &
         nth++;
     }
 
+    // Visualize such created polygons
     pub_reach_sets_.publish(reach_set_polygons);
 }
 
