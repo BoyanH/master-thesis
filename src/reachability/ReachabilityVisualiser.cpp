@@ -15,7 +15,8 @@ ReachabilityVisualiser::ReachabilityVisualiser(ros::NodeHandle& nh) {
     pub_ref_path_ = nh.advertise<visualization_msgs::MarkerArray>("reference_path", 1);
 }
 
-ReachabilityVisualiser::~ReachabilityVisualiser() {}
+ReachabilityVisualiser::~ReachabilityVisualiser() = default;
+
 void ReachabilityVisualiser::visualise(const ReachabilityAnalysis & analysis) {
 
     visualiseReferencePath(*analysis.reference_path);
@@ -59,62 +60,14 @@ void ReachabilityVisualiser::visualiseReferencePath(const geometry::EigenPolylin
 
 
 void ReachabilityVisualiser::visualizeReachableSets(const ReachabilityAnalysis & analysis) {
-    auto reach_set = analysis.reachable_set.get();
-    auto reference_path = analysis.reference_path.get();
-
-    // Subsample reference path in order to
-    // create a less detailed coordinate system
-    // for more computationally efficient visualization
-    geometry::EigenPolyline visualization_reference_path;
-    for (int i = 0; i < reference_path->size() - 1; i+=config_.visualization_compaction_factor) {
-        visualization_reference_path.push_back(reference_path->at(i));
-    }
-    visualization_reference_path.push_back(reference_path->back());
-
-    // Do create the less detailed coordinate system
-    auto visualization_coordinate_system = geometry::CurvilinearCoordinateSystem(
-        visualization_reference_path,
-        // defaults...
-        20., 0.1,
-        // eps2
-        // Adds additional tiny segments in the beginning and end of the coordinate system.
-        // These result in visualization glitches, so don't.
-        0
-    );
-
-    // Create visualization message to be published,
-    // i.e. the polygons of the reachable sets
-    jsk_recognition_msgs::PolygonArray reach_set_polygons;
-    // TODO: don't hard-code like that
-    reach_set_polygons.header.frame_id = "map";
-
-    // By transforming each reachable set from curvilinear coordinate system
-    // to a polygon in the cartesian coordinate system
-    int nth = 0;
-    auto steps_to_visualize = getReachableStepsToVisualize(static_cast<int>(reach_set->reachable_set().size()));
-    for (int step : steps_to_visualize) {
-        auto reachableSets = reach_set->reachable_set_at_step(step);
-
-        for (const auto & reachable_set : reachableSets) {
-            auto polygon = convertReachableSetInCoordinateSystemToPolygon(*reachable_set, visualization_coordinate_system);
-            reach_set_polygons.polygons.push_back(
-                polygon
-            );
-
-            // for visualization
-            // label=step
-            // TODO: likelihood dependent on collision with soft obstacles, to be added later
-            reach_set_polygons.labels.push_back(nth);
-        }
-
-        nth++;
-    }
-
-    // Visualize such created polygons
-    pub_reach_sets_.publish(reach_set_polygons);
+    auto reachable_sets_at_step = analysis.reachable_set->reachable_set();
+    int steps_amount_available = static_cast<int>(reachable_sets_at_step.size());
+    auto steps_to_visualize = getReachableStepsToVisualize(steps_amount_available);
+    visualizeReachableSetsAtSteps(analysis, steps_to_visualize);
 }
 
-std::vector<int> ReachabilityVisualiser::getReachableStepsToVisualize(int amount_available) {
+
+std::vector<int> ReachabilityVisualiser::getReachableStepsToVisualize(int amount_available) const {
     int first_reach_step = std::min(config_.first_reach_step, config_.last_reach_step);
     int last_reach_step = std::max(config_.first_reach_step, config_.last_reach_step);
 
@@ -144,10 +97,70 @@ std::vector<int> ReachabilityVisualiser::getReachableStepsToVisualize(int amount
     return steps;
 }
 
+void ReachabilityVisualiser::visualizeReachableSetsAtSteps(const ReachabilityAnalysis & analysis,
+                                                           const std::vector<int> & steps_to_visualize) {
+    // Subsample reference path in order to
+    // create a less detailed coordinate system
+    // for a more computationally efficient visualization
+    auto reference_path = analysis.reference_path.get();
+    geometry::EigenPolyline visualization_reference_path;
+    for (int i = 0; i < reference_path->size() - 1; i += config_.visualization_compaction_factor) {
+        visualization_reference_path.push_back(reference_path->at(i));
+    }
+    visualization_reference_path.push_back(reference_path->back());
+
+    // Do create the less detailed coordinate system
+    auto visualization_coordinate_system = geometry::CurvilinearCoordinateSystem(
+        visualization_reference_path,
+        // defaults...
+        20., 0.1,
+        // eps2
+        // Adds additional tiny segments in the beginning and end of the coordinate system.
+        // These result in visualization glitches, so don't.
+        0
+    );
+
+    // Visualize the reachable sets in that system
+    visualizeReachableSetsAtStepsInCoordinateSystem(*analysis.reachable_set, steps_to_visualize,
+                                                    visualization_coordinate_system);
+}
+
+void ReachabilityVisualiser::visualizeReachableSetsAtStepsInCoordinateSystem(
+    reach::ReachableSet & reachability_analysis, const std::vector<int> & steps_to_visualize,
+    const geometry::CurvilinearCoordinateSystem & coordinate_system) {
+    // Create visualization message to be published,
+    // i.e. the polygons of the reachable sets
+    jsk_recognition_msgs::PolygonArray reach_set_polygons;
+    // TODO: don't hard-code like that
+    reach_set_polygons.header.frame_id = "map";
+
+    // Transform reachable sets to polygons and
+    // add them to the visualization message
+    int nth = 0;
+    for (int step : steps_to_visualize) {
+        auto reachableSets = reachability_analysis.reachable_set_at_step(step);
+
+        for (const auto & reachable_set : reachableSets) {
+            auto polygon = convertReachableSetInCoordinateSystemToPolygon(*reachable_set, coordinate_system);
+            reach_set_polygons.polygons.push_back(polygon);
+
+            // for visualization
+            // label=step
+            // TODO: likelihood dependent on collision with soft obstacles, to be added later
+            reach_set_polygons.labels.push_back(nth);
+        }
+
+        nth++;
+    }
+
+    pub_reach_sets_.publish(reach_set_polygons);
+}
+
 geometry_msgs::PolygonStamped ReachabilityVisualiser::convertReachableSetInCoordinateSystemToPolygon(
     const reach::ReachNode & node, const geometry::CurvilinearCoordinateSystem & coordinate_system) {
     geometry_msgs::PolygonStamped polygon;
     polygon.header.frame_id = "map";
+
     std::vector<geometry::EigenPolyline> triangle_mesh;
     auto polyline_rect = coordinate_system.convertRectangleToCartesianCoords(
         fmax(node.p_lon_min(), 0.0),

@@ -4,6 +4,7 @@
 #include <geometry/util.h>
 #include <geometry_msgs/PolygonStamped.h>
 #include <ros/publisher.h>
+#include <reachset/data_structure/reach/reach_set.hpp>
 
 // forward declarations
 namespace ros {
@@ -22,7 +23,7 @@ struct ReachabilityAnalysis;
 
 class ReachabilityVisualiser {
    public:
-    ReachabilityVisualiser(ros::NodeHandle & nh);
+    explicit ReachabilityVisualiser(ros::NodeHandle & nh);
 
     virtual ~ReachabilityVisualiser();
 
@@ -35,9 +36,33 @@ class ReachabilityVisualiser {
     void setConfig(ReachabilityBasedPlannerConfig & config);
 
    private:
+    /**
+     * Visualizes the reachable sets at the configured steps.
+     */
     void visualizeReachableSets(const ReachabilityAnalysis & analysis);
 
-    std::vector<int> getReachableStepsToVisualize(int amount_available);
+    /**
+     * @return the indices of the reachability analysis steps to be visualized
+     */
+    std::vector<int> getReachableStepsToVisualize(int amount_available) const;
+
+    /**
+     * Visualizes the reachable sets at the given steps.
+     * We currently assume a curvilinear coordinate system.
+     * If that ever changes, this method and
+     * visualizeReachableSetsAtStepsInCoordinateSystem need to be overloaded.
+     */
+    void visualizeReachableSetsAtSteps(const ReachabilityAnalysis & analysis,
+                                       const std::vector<int> & steps_to_visualize);
+
+    /**
+     * Visualizes the reachable sets at the given steps
+     * using the provided coordinate system to convert
+     * them to polygons in the cartesian coordinate system.
+     */
+    void visualizeReachableSetsAtStepsInCoordinateSystem(
+        reach::ReachableSet & reachability_analysis, const std::vector<int> & steps_to_visualize,
+        const geometry::CurvilinearCoordinateSystem & coordinate_system);
 
     void visualiseReferencePath(const geometry::EigenPolyline & reference_path);
 
