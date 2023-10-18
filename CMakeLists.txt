@@ -114,6 +114,8 @@ include_directories(SYSTEM
 add_library(${PROJECT_NAME}_lib
     src/ReachabilityBasedPlanner.cpp
     src/reachability/ReachabilityAnalyser.cpp
+    src/reachability/ReachabilityVisualiser.cpp
+    src/reachability/NullReachabilityVisualiser.h
 )
 
 ## Add cmake target dependencies of the executable/library
@@ -150,7 +152,7 @@ target_link_libraries(${PROJECT_NAME}_plugin
 ## the library path in nodelet_plugins.xml refers to this file
 add_library(${PROJECT_NAME}_nodelet
     src/ReachabilityBasedPlannerNodelet.cpp
-        src/reachability/ReachabilityVisualiser.cpp
+    src/reachability/ROSReachabilityVisualiser.cpp
 )
 
 add_dependencies(${PROJECT_NAME}_nodelet

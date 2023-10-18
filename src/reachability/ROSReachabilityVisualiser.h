@@ -1,0 +1,79 @@
+#pragma once
+
+#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
+#include <geometry/util.h>
+#include <geometry_msgs/PolygonStamped.h>
+#include <ros/publisher.h>
+#include <reachset/data_structure/reach/reach_set.hpp>
+#include "ReachabilityVisualiser.h"
+
+// forward declarations
+namespace ros {
+class NodeHandle;
+}
+namespace reach {
+class ReachNode;
+}
+namespace geometry {
+class CurvilinearCoordinateSystem;
+}
+
+namespace fub_reachability_based_planner::reachability {
+// forward declarations
+struct ReachabilityAnalysis;
+
+class ROSReachabilityVisualiser : public ReachabilityVisualiser {
+   public:
+    ROSReachabilityVisualiser(ros::NodeHandle & nh);
+    virtual ~ROSReachabilityVisualiser();
+
+    void visualise(const ReachabilityAnalysis & analysis);
+
+    /** Sets the current dynamic configuration.
+     **
+     ** @param config
+     */
+    void setConfig(ReachabilityBasedPlannerConfig & config);
+
+   private:
+    /**
+     * Visualizes the reachable sets at the configured steps.
+     */
+    void visualizeReachableSets(const ReachabilityAnalysis & analysis);
+
+    /**
+     * @return the indices of the reachability analysis steps to be visualized
+     */
+    std::vector<int> getReachableStepsToVisualize(int amount_available) const;
+
+    /**
+     * Visualizes the reachable sets at the given steps.
+     * We currently assume a curvilinear coordinate system.
+     * If that ever changes, this method and
+     * visualizeReachableSetsAtStepsInCoordinateSystem need to be overloaded.
+     */
+    void visualizeReachableSetsAtSteps(const ReachabilityAnalysis & analysis,
+                                       const std::vector<int> & steps_to_visualize);
+
+    /**
+     * Visualizes the reachable sets at the given steps
+     * using the provided coordinate system to convert
+     * them to polygons in the cartesian coordinate system.
+     */
+    void visualizeReachableSetsAtStepsInCoordinateSystem(
+        reach::ReachableSet & reachability_analysis, const std::vector<int> & steps_to_visualize,
+        const geometry::CurvilinearCoordinateSystem & coordinate_system);
+
+    void visualiseReferencePath(const geometry::EigenPolyline & reference_path);
+
+    static geometry_msgs::PolygonStamped convertReachableSetInCoordinateSystemToPolygon(
+        const reach::ReachNode & node, const geometry::CurvilinearCoordinateSystem & coordinate_system);
+
+    /// Publishers
+    ros::Publisher pub_ref_path_;
+    ros::Publisher pub_reach_sets_;
+
+    /// dynamic config attribute
+    fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
+};
+}  // namespace fub_reachability_based_planner::reachability

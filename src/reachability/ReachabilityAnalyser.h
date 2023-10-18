@@ -22,7 +22,6 @@ namespace fub_reachability_based_planner::reachability {
 
 // forward declarations
 struct ReachabilityAnalysis;
-class ReachabilityVisualiser;
 
 class ReachabilityAnalyser {
    public:

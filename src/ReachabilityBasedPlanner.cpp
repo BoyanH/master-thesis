@@ -14,14 +14,15 @@
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "reachability/ReachabilityVisualiser.h"
+#include "reachability/NullReachabilityVisualiser.h"
 
 using namespace fub_reachability_based_planner;
 
-ReachabilityBasedPlanner::ReachabilityBasedPlanner() : ReachabilityBasedPlanner(nullptr) {}
+ReachabilityBasedPlanner::ReachabilityBasedPlanner() : ReachabilityBasedPlanner(std::make_unique<reachability::NullReachabilityVisualiser>()) {}
 
-ReachabilityBasedPlanner::ReachabilityBasedPlanner(reachability::ReachabilityVisualiser * reachability_visualizer_)
+ReachabilityBasedPlanner::ReachabilityBasedPlanner(std::unique_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_)
     : reachability_analyser(std::make_unique<reachability::ReachabilityAnalyser>()),
-      reachability_visualizer(reachability_visualizer_)
+      reachability_visualizer(std::move(reachability_visualizer_))
 { }
 
 ReachabilityBasedPlanner::~ReachabilityBasedPlanner() = default;
@@ -48,17 +49,11 @@ void ReachabilityBasedPlanner::initialize(ros::NodeHandle &node_handle, ros::Nod
  */
 void ReachabilityBasedPlanner::setConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config) {
     config_ = config;
+    reachability_visualizer->setConfig(config);
 
-    if (reachability_visualizer != nullptr) {
-        // TODO: That will be pretty nasty going forward like that.
-        //       It would be better to use a null-object pattern than null pointer like that.
-        //       That's also the only reason we have the visualizeReachabilityAnalysis method.
-        reachability_visualizer->setConfig(config);
-
-        // TODO: not a fan of that either...
-        if (reachability_analysis) {
-            visualizeReachabilityAnalysis(*reachability_analysis);
-        }
+    // Visualization configs might have changed, replot if result is readily available
+    if (reachability_analysis) {
+        reachability_visualizer->visualise(*reachability_analysis);
     }
 }
 
@@ -106,14 +101,7 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
     reachability_analysis = std::make_unique<reachability::ReachabilityAnalysis>(reachability_analyser->compute(parameters));
-
-    visualizeReachabilityAnalysis(*reachability_analysis);
+    reachability_visualizer->visualise(*reachability_analysis);
 
     return {};
-}
-
-void ReachabilityBasedPlanner::visualizeReachabilityAnalysis(const reachability::ReachabilityAnalysis & analysis) {
-    if (reachability_visualizer != nullptr) {
-        reachability_visualizer->visualise(analysis);
-    }
 }

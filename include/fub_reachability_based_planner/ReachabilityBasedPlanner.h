@@ -27,7 +27,7 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
      */
     ReachabilityBasedPlanner();
 
-    ReachabilityBasedPlanner(reachability::ReachabilityVisualiser * reachability_visualizer_);
+    ReachabilityBasedPlanner(std::unique_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_);
 
     /** Destructor.
      */
@@ -58,8 +58,6 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
     std::shared_ptr<geometry::EigenPolyline> last_reference_path_;
 
    private:
-    void visualizeReachabilityAnalysis(const reachability::ReachabilityAnalysis & analysis);
-
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>> config_server_;
 
@@ -76,6 +74,6 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
     std::unique_ptr<reachability::ReachabilityAnalysis> reachability_analysis;
 
     /// pointers to visualization implementations
-    reachability::ReachabilityVisualiser* reachability_visualizer;
+    std::unique_ptr<reachability::ReachabilityVisualiser> reachability_visualizer;
 };
 }  // namespace fub_reachability_based_planner

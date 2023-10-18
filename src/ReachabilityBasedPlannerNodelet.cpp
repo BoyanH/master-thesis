@@ -8,7 +8,7 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
-#include "reachability/ReachabilityVisualiser.h"
+#include "reachability/ROSReachabilityVisualiser.h"
 
 namespace fub_reachability_based_planner {
 
@@ -19,9 +19,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         // TODO: what do we need the private handle for?
         //       Does this not allow other nodes to subscribe to so published topics?
         ros::NodeHandle pnh = getPrivateNodeHandle();
-
-        reachability_visualizer_ = std::make_unique<reachability::ReachabilityVisualiser>(nh);
-        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>(reachability_visualizer_.get());
+        std::unique_ptr<reachability::ReachabilityVisualiser> visualizer = std::make_unique<reachability::ROSReachabilityVisualiser>(nh);
+        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>(std::move(visualizer));
 
         /// Publisher
         pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
@@ -167,9 +166,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
 
     /// pointer to the functionality class
     ReachabilityBasedPlannerPtr planner_ptr_;
-
-    /// pointer to visualization class
-    std::unique_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_;
 
     /// frame transformer for predicted obstacles
     fub_obstacle_tools::ObstacleTfTransformer tf_transformer_;
