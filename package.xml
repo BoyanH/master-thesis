@@ -51,6 +51,7 @@
     <depend>jsk_visualization</depend>
     <!-- this one comes with it and contains the messages -->
     <depend>jsk_recognition_msgs</depend>
+    <depend>tf2</depend>
 
     <!-- export of nodelet definition XML -->
     <export>

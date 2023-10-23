@@ -5,16 +5,18 @@
 #include <reachset/data_structure/configuration.hpp>
 #include <reachset/utility/collision_checker.hpp>
 
+#include <autonomos_atlas_lib/Lane.h>
+#include <autonomos_atlas_lib/Lanes.h>
 #include <autonomos_atlas_lib/RoadSection.h>
 #include <autonomos_atlas_lib/Spline.h>
-#include <autonomos_atlas_lib/Lanes.h>
-#include <autonomos_atlas_lib/Lane.h>
 #include <fub_atlas_tools/HelperFunctions.h>
-
+#include <geometry_msgs/TransformStamped.h>
+#include <tf/exceptions.h>
+#include <tf2/LinearMath/Quaternion.h>
 
 using namespace fub_reachability_based_planner::reachability;
 
-ReachabilityAnalyser::ReachabilityAnalyser() {
+ReachabilityAnalyser::ReachabilityAnalyser() : tfListener(tfBuffer) {
     std::string config_file_path = ros::package::getPath("fub_reachability_based_planner") + "/params/commonroad/config.yml";
     config = reach::Configuration::load_configuration(config_file_path);
 }
@@ -38,6 +40,9 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
         config->reachable_set().rasterize_obstacles,
         config->reachable_set().rasterize_exclude_static
     );
+
+    auto rear_axle_position = getRearAxlePosition(*parameters.start);
+
     analysis.reachable_set = std::make_unique<reach::ReachableSet>(config, collision_checker);
 
     analysis.reachable_set->compute(0, 30);
@@ -120,4 +125,35 @@ fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getInitialLane(
     }
 
     return fub_atlas_tools::closestLane(initial_position, possible_initial_lanes, .1 * meters);
+}
+
+geometry_msgs::Point ReachabilityAnalyser::getRearAxlePosition(const nav_msgs::Odometry & odometry) {
+    string source_frame = odometry.child_frame_id;
+    string target_frame = "rear_base_link";
+
+    geometry_msgs::TransformStamped target_to_source_transformation;
+    try {
+        target_to_source_transformation = tfBuffer.lookupTransform(source_frame, target_frame, ros::Time(0));
+    }
+    catch(tf::TransformException& ex){
+        ROS_ERROR("Received an exception trying to retrieve transform from \"%s\" to \"%s\": %s", source_frame.data(), target_frame.data(), ex.what());
+        // Assume no translation...
+    }
+
+    auto translation_to_target = target_to_source_transformation.transform.translation;
+    tf2::Vector3 static_vector_to_target{translation_to_target.x, translation_to_target.y, translation_to_target.z};
+
+    auto orientation = odometry.pose.pose.orientation;
+    tf2::Quaternion orientation_quaternion = tf2::Quaternion(orientation.x, orientation.y, orientation.z, orientation.w);
+
+    auto vector_to_target = tf2::quatRotate(orientation_quaternion, static_vector_to_target);
+
+    auto odom_position = odometry.pose.pose.position;
+
+    geometry_msgs::Point rear_axle_position;
+    rear_axle_position.x = odom_position.x + vector_to_target.x();
+    rear_axle_position.y = odom_position.y + vector_to_target.y();
+    rear_axle_position.z = odom_position.z + vector_to_target.z();
+
+    return rear_axle_position;
 }

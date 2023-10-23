@@ -1,7 +1,10 @@
 #pragma once
 
-#include <memory>
 #include <autonomos_atlas_lib/LaneFwd.h>
+#include <nav_msgs/Odometry.h>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
+#include <memory>
 #include <reachset/data_structure/reach/reach_set.hpp>
 
 // forward declarations
@@ -42,7 +45,16 @@ class ReachabilityAnalyser {
      */
     static autonomos::atlas::ConstLanePtr getInitialLane(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
 
+    /**
+     * @return the pose of the rear_base_link frame
+     */
+    geometry_msgs::Point getRearAxlePosition(const nav_msgs::Odometry & odometry);
+
     std::shared_ptr<reach::Configuration> config;
 
+    /// Buffer for TransformListener
+    tf2_ros::Buffer tfBuffer;
+    /// Transform listener for computing position of different frames
+    tf2_ros::TransformListener tfListener;
 };
 }  // namespace fub_reachability_based_planner::reachability

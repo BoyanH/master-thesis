@@ -23,6 +23,7 @@ find_package(catkin REQUIRED COMPONENTS
     dynamic_reconfigure
     nodelet
     roscpp
+    tf2
     catkin_virtualenv
     jsk_recognition_msgs
     autonomos_atlas_ros
