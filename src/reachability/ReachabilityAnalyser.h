@@ -9,6 +9,9 @@
 
 // forward declarations
 // TODO: Ask Stephan whether this is better than just including what I need...
+namespace geometry {
+class CurvilinearCoordinateSystem;
+}
 namespace reach {
 class Configuration;
 }
@@ -37,13 +40,21 @@ class ReachabilityAnalyser {
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
      */
-    static geometry::EigenPolyline computeReferencePath(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
+    static geometry::EigenPolyline computeReferencePath(
+        const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+        const geometry_msgs::Point & rear_axle_position);
 
     /**
      * @return the closest lane to the start position in the planning problem
      * in the same road section as the first segment of the global route.
      */
-    static autonomos::atlas::ConstLanePtr getInitialLane(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
+    static autonomos::atlas::ConstLanePtr getInitialLane(
+        const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+        const geometry_msgs::Point & rear_axle_position);
+
+    void setInitialPosition(const nav_msgs::Odometry & odometry, const geometry_msgs::Point & rear_axle_position,
+                            reach::Configuration & config,
+                            const geometry::CurvilinearCoordinateSystem & coordinate_system);
 
     /**
      * @return the pose of the rear_base_link frame

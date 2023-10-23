@@ -19,14 +19,17 @@ using namespace fub_reachability_based_planner::reachability;
 ReachabilityAnalyser::ReachabilityAnalyser() : tfListener(tfBuffer) {
     std::string config_file_path = ros::package::getPath("fub_reachability_based_planner") + "/params/commonroad/config.yml";
     config = reach::Configuration::load_configuration(config_file_path);
+    config->config_planning.reference_point = reach::ReferencePoint::REAR;
 }
 ReachabilityAnalyser::~ReachabilityAnalyser() {}
 
 ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
     reachability::ReachabilityAnalysis analysis;
-
+    geometry_msgs::Point rear_axle_position = getRearAxlePosition(*parameters.start);
+    // TODO: The computation of the reference path and coordinate system is expensive
+    //       and can be done only once if no new lanes are found in the global route.
     analysis.reference_path = std::make_unique<geometry::EigenPolyline>(
-        computeReferencePath(parameters)
+        computeReferencePath(parameters, rear_axle_position)
     );
     analysis.coordinate_system = std::make_shared<geometry::CurvilinearCoordinateSystem>(
         *analysis.reference_path
@@ -41,7 +44,8 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
         config->reachable_set().rasterize_exclude_static
     );
 
-    auto rear_axle_position = getRearAxlePosition(*parameters.start);
+    setInitialPosition(*parameters.start, rear_axle_position, *config, *analysis.coordinate_system);
+    // TODO: might set planning.dt as well
 
     analysis.reachable_set = std::make_unique<reach::ReachableSet>(config, collision_checker);
 
@@ -51,7 +55,7 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
 }
 
 geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
-    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters, const geometry_msgs::Point & rear_axle_position) {
     geometry::EigenPolyline reference_path;
     auto lane_route = parameters.laneroute;
     auto map = parameters.map;
@@ -59,12 +63,30 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
     // This always represents continuing to drive forward on the next lane
     // with no lane changes. Naturally, this is the initial lane the
     // ego vehicle is on at the beginning.
-    autonomos::atlas::ConstLanePtr current_lane = getInitialLane(parameters);
+    autonomos::atlas::ConstLanePtr current_lane = getInitialLane(parameters, rear_axle_position);
 
-    auto lane_route_segment_iterator = lane_route->segments.begin();
-    while (lane_route_segment_iterator != lane_route->segments.end()) {
+    // The route segments to create a reference path for.
+    auto segments = std::vector(lane_route->segments.begin(), lane_route->segments.end());
+
+    // In case the current_lane, where the vehicle is positioned, is not in the route,
+    // add a section for it.
+    auto first_section = map->roadSection(segments.begin()->roadsection_id.data);
+    if (first_section->uniqueId() != current_lane->roadSection()->uniqueId()) {
+        autonomos_navigation_msgs::WeightedLane missingLane;
+        missingLane.roadsection_id.data = current_lane->roadSection()->uniqueId();
+        missingLane.lane_id.data = current_lane->uniqueId();
+
+        autonomos_navigation_msgs::RouteSegment missingFirstSegment;
+        missingFirstSegment.lanes.push_back(missingLane);
+        segments.insert(segments.begin(), missingFirstSegment);
+    }
+
+    // Create reference path by iteratively interpolating
+    // between the current and next optimal lane.
+    auto segment_iterator = segments.begin();
+    while (segment_iterator != segments.end()) {
         // Retrieve the optimal lane for the current segment
-        auto segment_lanes = lane_route_segment_iterator->lanes;
+        auto segment_lanes = segment_iterator->lanes;
         auto optimal_weighted_lane = min_element(segment_lanes.begin(), segment_lanes.end(),
                                                  [](auto a, auto b) { return a.start_weight < b.start_weight; });
         autonomos::atlas::ConstLanePtr optimal_lane = map->lane(optimal_weighted_lane->lane_id.data);
@@ -97,9 +119,9 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
 
         // If we didn't reach the last segment,
         // retrieve the successor of optimal_lane, now current_lane
-        if (++lane_route_segment_iterator != lane_route->segments.end()) {
+        if (++segment_iterator != segments.end()) {
             auto current_weighted_lane =
-                fub_atlas_tools::getSuccessor(*optimal_weighted_lane, *(lane_route_segment_iterator), map);
+                fub_atlas_tools::getSuccessor(*optimal_weighted_lane, *(segment_iterator), map);
             current_lane = map->lane(current_weighted_lane->lane_id.data);
         }
     }
@@ -112,20 +134,63 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
  * in the same road section as the first segment of the global route.
  */
 fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getInitialLane(
-    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
-    auto initial_pose = parameters.start->pose.pose.position;
-    autonomos::atlas::Position initial_position(initial_pose.x * meters, initial_pose.y * meters,
-                                                initial_pose.z * meters);
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    const geometry_msgs::Point & rear_axle_position) {
+    autonomos::atlas::Position initial_position(rear_axle_position.x * meters, rear_axle_position.y * meters,
+                                                rear_axle_position.z * meters);
 
     // We assume the initial lane is within the first road section
+    // or in one of its predecessor lanes
     auto initial_section = parameters.map->roadSection(parameters.laneroute->segments.begin()->roadsection_id.data);
     std::vector<fub_atlas_tools::ConstLanePtr> possible_initial_lanes;
     for (auto lane : *initial_section->lanes()) {
         possible_initial_lanes.push_back(lane);
+
+        auto previous_lanes = lane->incomingConnections();
+        possible_initial_lanes.insert(possible_initial_lanes.end(), previous_lanes->begin(), previous_lanes->end());
     }
 
     return fub_atlas_tools::closestLane(initial_position, possible_initial_lanes, .1 * meters);
 }
+
+void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometry,
+                                              const geometry_msgs::Point & rear_axle_position,
+                                              reach::Configuration & config,
+                                              const geometry::CurvilinearCoordinateSystem & coordinate_system) {
+    // Set the position in curvilinear coordinates.
+    Eigen::Vector2d position_in_cvln;
+    try {
+        position_in_cvln =
+            coordinate_system.convertToCurvilinearCoords(rear_axle_position.x, rear_axle_position.y);
+    } catch (std::invalid_argument e) {
+        ROS_ERROR("Eeee wtf!");
+        return;
+    }
+    config.config_planning.p_lon_initial = position_in_cvln.x();
+    config.config_planning.p_lat_initial = position_in_cvln.y();
+
+    // Compute the velocity in curvilinear coordinates.
+    // We first need the tangent vector to the reference path and the
+    // unit vector of direction of the vehicle. Then we can
+    // use the angle between these vectors to compute the velocities
+    // in the direction of the reference path.
+    auto ref_path_2d_vector = coordinate_system.tangent(position_in_cvln.x());
+    auto ref_path_vector = tf2::Vector3(ref_path_2d_vector.x(), ref_path_2d_vector.y(), 0);
+
+    auto orientation = odometry.pose.pose.orientation;
+    tf2::Quaternion orientation_quaternion = tf2::Quaternion(orientation.x, orientation.y, orientation.z, orientation.w);
+    auto direction_vector = tf2::quatRotate(orientation_quaternion, {1, 0, 0});
+
+    auto cos_cvln_orientation = tf2::tf2Dot(ref_path_vector, direction_vector);
+    // We don't care about the sign here, the velocity shall always be positive!
+    auto sin_cvln_orientation = sqrt(1 - pow(cos_cvln_orientation, 2));
+
+    double velocity = odometry.twist.twist.linear.x;
+    config.config_planning.v_lon_initial = velocity * cos_cvln_orientation;
+    config.config_planning.v_lat_initial = velocity * sin_cvln_orientation;
+}
+
+
 
 geometry_msgs::Point ReachabilityAnalyser::getRearAxlePosition(const nav_msgs::Odometry & odometry) {
     string source_frame = odometry.child_frame_id;
