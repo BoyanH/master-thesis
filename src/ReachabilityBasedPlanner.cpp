@@ -105,7 +105,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
         reachability_analysis =
             std::make_unique<reachability::ReachabilityAnalysis>(reachability_analyser->compute(parameters));
         reachability_visualizer->visualise(*reachability_analysis);
-    } catch (std::runtime_error & ex) {
+    } catch (std::exception & ex) {
         ROS_ERROR("Path planning failed: %s", ex.what());
     }
 
