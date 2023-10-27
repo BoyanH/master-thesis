@@ -1,15 +1,16 @@
 #include "ReachabilityAnalyser.h"
-#include "ReachabilityAnalysis.h"
 #include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
 #include <ros/package.h>
 #include <reachset/data_structure/configuration.hpp>
 #include <reachset/utility/collision_checker.hpp>
+#include "ReachabilityAnalysis.h"
 
 #include <autonomos_atlas_lib/Lane.h>
 #include <autonomos_atlas_lib/Lanes.h>
 #include <autonomos_atlas_lib/RoadSection.h>
 #include <autonomos_atlas_lib/Spline.h>
 #include <fub_atlas_tools/HelperFunctions.h>
+#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry_msgs/TransformStamped.h>
 #include <tf/exceptions.h>
 #include <tf2/LinearMath/Quaternion.h>
@@ -18,10 +19,14 @@ using namespace fub_reachability_based_planner::reachability;
 
 ReachabilityAnalyser::ReachabilityAnalyser() : tfListener(tfBuffer) {
     std::string config_file_path = ros::package::getPath("fub_reachability_based_planner") + "/params/commonroad/config.yml";
-    config = reach::Configuration::load_configuration(config_file_path);
-    config->config_planning.reference_point = reach::ReferencePoint::REAR;
+    reach_config = reach::Configuration::load_configuration(config_file_path);
+    reach_config->config_planning.reference_point = reach::ReferencePoint::REAR;
 }
 ReachabilityAnalyser::~ReachabilityAnalyser() {}
+
+void ReachabilityAnalyser::setConfig(ReachabilityBasedPlannerConfig & config) {
+    config_ = config;
+}
 
 ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
     reachability::ReachabilityAnalysis analysis;
@@ -38,16 +43,16 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
         std::vector<reach::Polyline>(),  // static obstacles
         std::map<int, std::vector<reach::Polyline>>(),  // dynamic obstacles
         analysis.coordinate_system,
-        config->vehicle().ego.radius_inflation,
-        config->reachable_set().num_threads,
-        config->reachable_set().rasterize_obstacles,
-        config->reachable_set().rasterize_exclude_static
+        reach_config->vehicle().ego.radius_inflation,
+        reach_config->reachable_set().num_threads,
+        reach_config->reachable_set().rasterize_obstacles,
+        reach_config->reachable_set().rasterize_exclude_static
     );
 
-    setInitialPosition(*parameters.start, rear_axle_position, *config, *analysis.coordinate_system);
+    setInitialPosition(*parameters.start, rear_axle_position, *reach_config, *analysis.coordinate_system);
     // TODO: might set planning.dt as well
 
-    analysis.reachable_set = std::make_unique<reach::ReachableSet>(config, collision_checker);
+    analysis.reachable_set = std::make_unique<reach::ReachableSet>(reach_config, collision_checker);
 
     analysis.reachable_set->compute(0, 30);
 
@@ -55,7 +60,7 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
 }
 
 geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
-    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters, const geometry_msgs::Point & rear_axle_position) {
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters, const geometry_msgs::Point & rear_axle_position) const {
     geometry::EigenPolyline reference_path;
     auto lane_route = parameters.laneroute;
     auto map = parameters.map;
@@ -94,7 +99,7 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
 
         // Sample the spline of driving on the lane as suggested by the global planner
         auto optimal_spline = optimal_lane->drive();
-        auto optimal_trajectory = optimal_spline->sample(0*meters, optimal_spline->length(), .1 * meters);
+        auto optimal_trajectory = optimal_spline->sample(0*meters, optimal_spline->length(), config_.reference_path_resolution * meters);
 
         // Sample an equally sized trajectory of continuing on the current lane
         auto current_spline = current_lane->drive();
@@ -161,7 +166,7 @@ fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getInitialLane(
 
 void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometry,
                                               const geometry_msgs::Point & rear_axle_position,
-                                              reach::Configuration & config,
+                                              reach::Configuration & reach_config,
                                               const geometry::CurvilinearCoordinateSystem & coordinate_system) {
     // Set the position in curvilinear coordinates.
     Eigen::Vector2d position_in_cvln;
@@ -172,8 +177,8 @@ void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometr
         ROS_ERROR("Eeee wtf!");
         return;
     }
-    config.config_planning.p_lon_initial = position_in_cvln.x();
-    config.config_planning.p_lat_initial = position_in_cvln.y();
+    reach_config.config_planning.p_lon_initial = position_in_cvln.x();
+    reach_config.config_planning.p_lat_initial = position_in_cvln.y();
 
     // Compute the velocity in curvilinear coordinates.
     // We first need the tangent vector to the reference path and the
@@ -192,8 +197,8 @@ void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometr
     auto sin_cvln_orientation = sqrt(1 - pow(cos_cvln_orientation, 2));
 
     double velocity = odometry.twist.twist.linear.x;
-    config.config_planning.v_lon_initial = velocity * cos_cvln_orientation;
-    config.config_planning.v_lat_initial = velocity * sin_cvln_orientation;
+    reach_config.config_planning.v_lon_initial = velocity * cos_cvln_orientation;
+    reach_config.config_planning.v_lat_initial = velocity * sin_cvln_orientation;
 }
 
 

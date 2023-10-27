@@ -1,6 +1,7 @@
 #pragma once
 
 #include <autonomos_atlas_lib/LaneFwd.h>
+#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <nav_msgs/Odometry.h>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
@@ -36,13 +37,15 @@ class ReachabilityAnalyser {
 
     ReachabilityAnalysis compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
 
+    void setConfig(ReachabilityBasedPlannerConfig & config);
+
    private:
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
      */
-    static geometry::EigenPolyline computeReferencePath(
+    geometry::EigenPolyline computeReferencePath(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-        const geometry_msgs::Point & rear_axle_position);
+        const geometry_msgs::Point & rear_axle_position) const;
 
     /**
      * @return the closest lane to the start position in the planning problem
@@ -53,7 +56,7 @@ class ReachabilityAnalyser {
         const geometry_msgs::Point & rear_axle_position);
 
     void setInitialPosition(const nav_msgs::Odometry & odometry, const geometry_msgs::Point & rear_axle_position,
-                            reach::Configuration & config,
+                            reach::Configuration & reach_config,
                             const geometry::CurvilinearCoordinateSystem & coordinate_system);
 
     /**
@@ -61,7 +64,10 @@ class ReachabilityAnalyser {
      */
     geometry_msgs::Point getRearAxlePosition(const nav_msgs::Odometry & odometry);
 
-    std::shared_ptr<reach::Configuration> config;
+    std::shared_ptr<reach::Configuration> reach_config;
+
+    /// dynamic config attribute
+    fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
 
     /// Buffer for TransformListener
     tf2_ros::Buffer tfBuffer;

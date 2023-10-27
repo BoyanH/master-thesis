@@ -49,6 +49,7 @@ void ReachabilityBasedPlanner::initialize(ros::NodeHandle &node_handle, ros::Nod
  */
 void ReachabilityBasedPlanner::setConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config) {
     config_ = config;
+    reachability_analyser->setConfig(config);
     reachability_visualizer->setConfig(config);
 
     // Visualization configs might have changed, replot if result is readily available
