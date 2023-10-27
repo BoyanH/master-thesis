@@ -14,6 +14,8 @@ class ReachabilityVisualiser {
 
     virtual void visualise(const ReachabilityAnalysis & analysis) = 0;
 
+    virtual void clear() = 0;
+
     /** Sets the current dynamic configuration.
      **
      ** @param config

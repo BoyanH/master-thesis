@@ -19,8 +19,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         // TODO: what do we need the private handle for?
         //       Does this not allow other nodes to subscribe to so published topics?
         ros::NodeHandle pnh = getPrivateNodeHandle();
-        std::unique_ptr<reachability::ReachabilityVisualiser> visualizer = std::make_unique<reachability::ROSReachabilityVisualiser>(nh);
-        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>(std::move(visualizer));
+        reachability_visualizer_ = std::make_shared<reachability::ROSReachabilityVisualiser>(nh);
+        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>(reachability_visualizer_);
 
         /// Publisher
         pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
@@ -80,10 +80,16 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         params.map_annotations = annotations_;
         params.laneroute = planned_route_;
 
+        // Have already copied everything required,
+        // allow for new messages to be received while planning
+        lock.unlock();
+
         // call planner
         fub_trajectory_msgs::TrajectoryPtr trajectory_ptr = nullptr;
         if (planner_ptr_->check(params)) {
             trajectory_ptr = planner_ptr_->plan(params);
+        } else {
+            reachability_visualizer_->clear();
         }
 
         if (trajectory_ptr && trajectory_ptr->trajectory.size() > 1) {
@@ -170,8 +176,7 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     /// frame transformer for predicted obstacles
     fub_obstacle_tools::ObstacleTfTransformer tf_transformer_;
 
-    /// TODO: move to separate module
-    std::unique_ptr<geometry::CurvilinearCoordinateSystem> visualization_coordinate_system_;
+    std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_;
 
     std::mutex mutex_;
 };

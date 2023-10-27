@@ -17,6 +17,10 @@ class NullReachabilityVisualiser : public ReachabilityVisualiser {
         // Do nothing.
     }
 
+    virtual void clear() {
+        // Do nothing.
+    }
+
     virtual void setConfig(ReachabilityBasedPlannerConfig & config) {
         // Do nothing.
     }

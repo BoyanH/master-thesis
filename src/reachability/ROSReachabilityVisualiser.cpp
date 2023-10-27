@@ -2,9 +2,7 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry/curvilinear_coordinate_system.h>
 #include <geometry_msgs/PolygonStamped.h>
-#include <jsk_recognition_msgs/PolygonArray.h>
 #include <ros/node_handle.h>
-#include <visualization_msgs/MarkerArray.h>
 #include <reachset/data_structure/reach/reach_set.hpp>
 #include "ReachabilityAnalysis.h"
 
@@ -19,9 +17,24 @@ ROSReachabilityVisualiser::ROSReachabilityVisualiser(ros::NodeHandle& nh) {
 ROSReachabilityVisualiser::~ROSReachabilityVisualiser() = default;
 
 void ROSReachabilityVisualiser::visualise(const ReachabilityAnalysis & analysis) {
-
     visualiseReferencePath(*analysis.reference_path);
     visualizeReachableSets(analysis);
+
+    has_visualization_ = true;
+}
+
+void ROSReachabilityVisualiser::clear() {
+    // Avoid spamming empty messages.
+    if (!has_visualization_) {
+        return;
+    }
+    has_visualization_ = false;
+
+    auto empty_set = createReachableSetsMessage();
+    pub_reach_sets_.publish(empty_set);
+
+    auto empty_path = createReferencePathMessage();
+    pub_ref_path_.publish(empty_path);
 }
 
 void ROSReachabilityVisualiser::setConfig(ReachabilityBasedPlannerConfig & config) {
@@ -29,34 +42,18 @@ void ROSReachabilityVisualiser::setConfig(ReachabilityBasedPlannerConfig & confi
 }
 
 void ROSReachabilityVisualiser::visualiseReferencePath(const geometry::EigenPolyline& reference_path) {
-    auto markers = visualization_msgs::MarkerArray();
-
-    // TODO: might need params for frame_id and co
-    visualization_msgs::Marker line_strip;
-    line_strip.id = 0;
-    line_strip.header.frame_id = "map";
-    line_strip.action = visualization_msgs::Marker::ADD;
-    line_strip.pose.orientation.w = 1.0;
-    line_strip.type = visualization_msgs::Marker::POINTS;
-    line_strip.scale.x = 0.3;
-    line_strip.scale.y = 0.3;
-    line_strip.scale.z = 0.3;
-    line_strip.color.r = 0;
-    line_strip.color.g = 0;
-    line_strip.color.b = 1;
-    line_strip.color.a = 1;
+    auto msg = ROSReachabilityVisualiser::createReferencePathMessage();
+    auto & path = msg.markers.back();
 
     for (const auto& path_point : reference_path) {
         geometry_msgs::Point p;
         p.x = path_point[0];
         p.y = path_point[1];
         p.z = 0;
-        line_strip.points.push_back(p);
+        path.points.push_back(p);
     }
 
-    markers.markers.push_back(line_strip);
-
-    pub_ref_path_.publish(markers);
+    pub_ref_path_.publish(msg);
 }
 
 
@@ -105,7 +102,8 @@ void ROSReachabilityVisualiser::visualizeReachableSetsAtSteps(const Reachability
     // for a more computationally efficient visualization
     auto reference_path = analysis.reference_path.get();
     geometry::EigenPolyline visualization_reference_path;
-    for (int i = 0; i < reference_path->size() - 1; i += config_.visualization_compaction_factor) {
+    int effective_compaction_factor = static_cast<int>(fmin(config_.visualization_compaction_factor, reference_path->size() / 3));
+    for (int i = 0; i < reference_path->size() - 1; i += effective_compaction_factor) {
         visualization_reference_path.push_back(reference_path->at(i));
     }
     visualization_reference_path.push_back(reference_path->back());
@@ -131,9 +129,7 @@ void ROSReachabilityVisualiser::visualizeReachableSetsAtStepsInCoordinateSystem(
     const geometry::CurvilinearCoordinateSystem & coordinate_system) {
     // Create visualization message to be published,
     // i.e. the polygons of the reachable sets
-    jsk_recognition_msgs::PolygonArray reach_set_polygons;
-    // TODO: don't hard-code like that
-    reach_set_polygons.header.frame_id = "map";
+    jsk_recognition_msgs::PolygonArray reach_set_polygons = createReachableSetsMessage();
 
     // Transform reachable sets to polygons and
     // add them to the visualization message
@@ -186,4 +182,36 @@ geometry_msgs::PolygonStamped ROSReachabilityVisualiser::convertReachableSetInCo
     }
 
     return polygon;
+}
+
+visualization_msgs::MarkerArray ROSReachabilityVisualiser::createReferencePathMessage() {
+    auto msg = visualization_msgs::MarkerArray();
+
+    // TODO: might need params for frame_id and co
+    visualization_msgs::Marker line_strip;
+    line_strip.id = 0;
+    line_strip.header.frame_id = "map";
+    line_strip.action = visualization_msgs::Marker::ADD;
+    line_strip.pose.orientation.w = 1.0;
+    line_strip.type = visualization_msgs::Marker::POINTS;
+    line_strip.scale.x = 0.3;
+    line_strip.scale.y = 0.3;
+    line_strip.scale.z = 0.3;
+    line_strip.color.r = 0;
+    line_strip.color.g = 0;
+    line_strip.color.b = 1;
+    line_strip.color.a = 1;
+
+    msg.markers.push_back(line_strip);
+
+    return msg;
+}
+
+jsk_recognition_msgs::PolygonArray ROSReachabilityVisualiser::createReachableSetsMessage() {
+    jsk_recognition_msgs::PolygonArray msg;
+    // TODO: don't hard-code frame
+    msg.header.frame_id = "map";
+    msg.header.stamp = ros::Time::now();
+
+    return msg;
 }

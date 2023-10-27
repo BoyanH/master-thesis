@@ -3,7 +3,9 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry/util.h>
 #include <geometry_msgs/PolygonStamped.h>
+#include <jsk_recognition_msgs/PolygonArray.h>
 #include <ros/publisher.h>
+#include <visualization_msgs/MarkerArray.h>
 #include <reachset/data_structure/reach/reach_set.hpp>
 #include "ReachabilityVisualiser.h"
 
@@ -28,6 +30,8 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
     virtual ~ROSReachabilityVisualiser();
 
     void visualise(const ReachabilityAnalysis & analysis);
+
+    void clear();
 
     /** Sets the current dynamic configuration.
      **
@@ -69,11 +73,17 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
     static geometry_msgs::PolygonStamped convertReachableSetInCoordinateSystemToPolygon(
         const reach::ReachNode & node, const geometry::CurvilinearCoordinateSystem & coordinate_system);
 
+
+    visualization_msgs::MarkerArray createReferencePathMessage();
+    jsk_recognition_msgs::PolygonArray createReachableSetsMessage();
+
     /// Publishers
     ros::Publisher pub_ref_path_;
     ros::Publisher pub_reach_sets_;
 
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
+
+    bool has_visualization_ = false;
 };
 }  // namespace fub_reachability_based_planner::reachability

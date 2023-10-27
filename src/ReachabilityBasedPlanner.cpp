@@ -18,9 +18,9 @@
 
 using namespace fub_reachability_based_planner;
 
-ReachabilityBasedPlanner::ReachabilityBasedPlanner() : ReachabilityBasedPlanner(std::make_unique<reachability::NullReachabilityVisualiser>()) {}
+ReachabilityBasedPlanner::ReachabilityBasedPlanner() : ReachabilityBasedPlanner(std::make_shared<reachability::NullReachabilityVisualiser>()) {}
 
-ReachabilityBasedPlanner::ReachabilityBasedPlanner(std::unique_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_)
+ReachabilityBasedPlanner::ReachabilityBasedPlanner(std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_)
     : reachability_analyser(std::make_unique<reachability::ReachabilityAnalyser>()),
       reachability_visualizer(std::move(reachability_visualizer_))
 { }
