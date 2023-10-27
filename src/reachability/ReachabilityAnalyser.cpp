@@ -75,7 +75,7 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
     auto segments = std::vector(lane_route->segments.begin(), lane_route->segments.end());
 
     // In case the current_lane, where the vehicle is positioned, is not in the route,
-    // add a section for it.
+    // i.e. is the previous one, add a section for it.
     auto first_section = map->roadSection(segments.begin()->roadsection_id.data);
     if (first_section->uniqueId() != current_lane->roadSection()->uniqueId()) {
         autonomos_navigation_msgs::WeightedLane missingLane;
@@ -96,11 +96,17 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
         auto optimal_weighted_lane = min_element(segment_lanes.begin(), segment_lanes.end(),
                                                  [](auto a, auto b) { return a.start_weight < b.start_weight; });
         autonomos::atlas::ConstLanePtr optimal_lane = map->lane(optimal_weighted_lane->lane_id.data);
+        auto optimal_spline = optimal_lane->drive();
 
+        // Ensure we sample at least two points per section
+        auto effective_path_resolution = fmin(config_.reference_path_resolution * meters, optimal_spline->length() / 2);
+        // Or even 3 if we got only one section. This ensures the reference path always has at least 3 points.
+        if (segments.size() == 1) {
+            effective_path_resolution = fmin(config_.reference_path_resolution * meters, optimal_spline->length() / 3);
+        }
 
         // Sample the spline of driving on the lane as suggested by the global planner
-        auto optimal_spline = optimal_lane->drive();
-        auto optimal_trajectory = optimal_spline->sample(0*meters, optimal_spline->length(), config_.reference_path_resolution * meters);
+        auto optimal_trajectory = optimal_spline->sample(0*meters, optimal_spline->length(), effective_path_resolution);
 
         // Sample an equally sized trajectory of continuing on the current lane
         auto current_spline = current_lane->drive();
