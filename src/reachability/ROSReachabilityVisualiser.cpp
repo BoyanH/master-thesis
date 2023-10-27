@@ -109,15 +109,7 @@ void ROSReachabilityVisualiser::visualizeReachableSetsAtSteps(const Reachability
     visualization_reference_path.push_back(reference_path->back());
 
     // Do create the less detailed coordinate system
-    auto visualization_coordinate_system = geometry::CurvilinearCoordinateSystem(
-        visualization_reference_path,
-        // defaults...
-        20., 0.1,
-        // eps2
-        // Adds additional tiny segments in the beginning and end of the coordinate system.
-        // These result in visualization glitches, so don't.
-        0
-    );
+    auto visualization_coordinate_system = geometry::CurvilinearCoordinateSystem(visualization_reference_path);
 
     // Visualize the reachable sets in that system
     visualizeReachableSetsAtStepsInCoordinateSystem(*analysis.reachable_set, steps_to_visualize,
