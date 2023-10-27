@@ -1,4 +1,5 @@
 #include "ReachabilityAnalyser.h"
+#include <fub_reachability_based_planner/PlanningException.h>
 #include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
 #include <ros/package.h>
 #include <reachset/data_structure/configuration.hpp>
@@ -161,7 +162,18 @@ fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getInitialLane(
         possible_initial_lanes.insert(possible_initial_lanes.end(), previous_lanes->begin(), previous_lanes->end());
     }
 
-    return fub_atlas_tools::closestLane(initial_position, possible_initial_lanes, .1 * meters);
+    auto closest_lane = fub_atlas_tools::closestLane(initial_position, possible_initial_lanes, .1 * meters);
+
+    // Ensure that the vehicle is on the closest lane.
+    autonomos::atlas::Position rear_axle_atlas_position{rear_axle_position.x * meters, rear_axle_position.y * meters,
+                                                        rear_axle_position.z * meters};
+    auto distance_to_closest_lane = closest_lane->distance(rear_axle_atlas_position, 1 * meters);
+    auto closest_lane_width = closest_lane->width(rear_axle_atlas_position, 1 * meters).width;
+    if (distance_to_closest_lane > closest_lane_width) {
+        throw PlanningException("The closest lane on the global route is nowhere near the ego vehicle!");
+    }
+
+    return closest_lane;
 }
 
 void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometry,
@@ -170,13 +182,8 @@ void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometr
                                               const geometry::CurvilinearCoordinateSystem & coordinate_system) {
     // Set the position in curvilinear coordinates.
     Eigen::Vector2d position_in_cvln;
-    try {
-        position_in_cvln =
-            coordinate_system.convertToCurvilinearCoords(rear_axle_position.x, rear_axle_position.y);
-    } catch (std::invalid_argument e) {
-        ROS_ERROR("Eeee wtf!");
-        return;
-    }
+    position_in_cvln = coordinate_system.convertToCurvilinearCoords(rear_axle_position.x, rear_axle_position.y);
+
     reach_config.config_planning.p_lon_initial = position_in_cvln.x();
     reach_config.config_planning.p_lat_initial = position_in_cvln.y();
 
@@ -213,7 +220,7 @@ geometry_msgs::Point ReachabilityAnalyser::getRearAxlePosition(const nav_msgs::O
     }
     catch(tf::TransformException& ex){
         ROS_ERROR("Received an exception trying to retrieve transform from \"%s\" to \"%s\": %s", source_frame.data(), target_frame.data(), ex.what());
-        // Assume no translation...
+        // Assume no translation. The distance between the front and rear axle is not that big to matter so much.
     }
 
     auto translation_to_target = target_to_source_transformation.transform.translation;
