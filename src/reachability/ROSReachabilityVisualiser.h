@@ -60,6 +60,15 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
                                        const std::vector<int> & steps_to_visualize);
 
     /**
+     * When converting a reachable set rectangle from curvilinear to cartesian coordinates,
+     * two vertices are created for each segment in the reference path. This level of
+     * detail might not be needed for many (straight) scenarios. A subsampled
+     * coordinate system is hence used for visualization.
+     */
+    std::shared_ptr<geometry::CurvilinearCoordinateSystem> createVisualizationCoordinateSystem(
+        const ReachabilityAnalysis & analysis, int compaction_factor);
+
+    /**
      * Visualizes the reachable sets at the given steps
      * using the provided coordinate system to convert
      * them to polygons in the cartesian coordinate system.

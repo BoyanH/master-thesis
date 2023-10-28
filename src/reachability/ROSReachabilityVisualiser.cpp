@@ -96,24 +96,53 @@ std::vector<int> ROSReachabilityVisualiser::getReachableStepsToVisualize(int amo
 }
 
 void ROSReachabilityVisualiser::visualizeReachableSetsAtSteps(const ReachabilityAnalysis & analysis,
-                                                           const std::vector<int> & steps_to_visualize) {
-    // Subsample reference path in order to
-    // create a less detailed coordinate system
-    // for a more computationally efficient visualization
-    auto reference_path = analysis.reference_path.get();
-    geometry::EigenPolyline visualization_reference_path;
-    int effective_compaction_factor = static_cast<int>(fmin(config_.visualization_compaction_factor, reference_path->size() / 3));
-    for (int i = 0; i < reference_path->size() - 1; i += effective_compaction_factor) {
-        visualization_reference_path.push_back(reference_path->at(i));
+                                                              const std::vector<int> & steps_to_visualize) {
+    try {
+        auto visualization_coordinate_system =
+            createVisualizationCoordinateSystem(analysis, config_.visualization_compaction_factor);
+        visualizeReachableSetsAtStepsInCoordinateSystem(*analysis.reachable_set, steps_to_visualize,
+                                                        *visualization_coordinate_system);
+    } catch (std::exception & ex) {
+        ROS_WARN("Couldn't create subsampled visualization coordinate system: %s", ex.what());
+        ROS_WARN("Using the path planning coordinate system for visualization.");
+
+        visualizeReachableSetsAtStepsInCoordinateSystem(*analysis.reachable_set, steps_to_visualize,
+                                                        *analysis.coordinate_system);
     }
-    visualization_reference_path.push_back(reference_path->back());
+}
 
-    // Do create the less detailed coordinate system
-    auto visualization_coordinate_system = geometry::CurvilinearCoordinateSystem(visualization_reference_path);
+// TODO: This signature is bad!
+//       I want to fall back to the original coordinate system when something goes wrong,
+//       ideally without copying it. In fact, you can't copy a geometry::CurvilinearCoordinateSystem!
+//       So the only option is to reuse the shared_ptr of the original system, which forces me to create
+//       a shared_ptr for the visualization system which would otherwise be fine on the stack.
+std::shared_ptr<geometry::CurvilinearCoordinateSystem> ROSReachabilityVisualiser::createVisualizationCoordinateSystem(
+    const ReachabilityAnalysis & analysis, int compaction_factor) {
+    if (compaction_factor == 1) {
+        return analysis.coordinate_system;
+    }
 
-    // Visualize the reachable sets in that system
-    visualizeReachableSetsAtStepsInCoordinateSystem(*analysis.reachable_set, steps_to_visualize,
-                                                    visualization_coordinate_system);
+    const geometry::EigenPolyline & reference_path = *analysis.reference_path;
+    geometry::EigenPolyline visualization_reference_path;
+
+    // Ensure the subsampled reference path has at least 3 points
+    int effective_compaction_factor = static_cast<int>(fmin(compaction_factor, reference_path.size() / 3));
+
+    // Subsample the reference path
+    for (int i = 0; i < reference_path.size() - 1; i += effective_compaction_factor) {
+        visualization_reference_path.push_back(reference_path.at(i));
+    }
+    // Ensuring the last (and first) points are always sampled
+    visualization_reference_path.push_back(reference_path.back());
+
+    try {
+        return std::make_shared<geometry::CurvilinearCoordinateSystem>(visualization_reference_path);
+    } catch (std::exception & ex) {
+        ROS_WARN("Couldn't create subsampled visualization coordinate system: %s", ex.what());
+        ROS_WARN("Using the path planning coordinate system for visualization.");
+
+        return analysis.coordinate_system;
+    }
 }
 
 void ROSReachabilityVisualiser::visualizeReachableSetsAtStepsInCoordinateSystem(
@@ -161,9 +190,6 @@ geometry_msgs::PolygonStamped ROSReachabilityVisualiser::convertReachableSetInCo
     // The first point is also contained as last.
     // jsk_visualization doesn't expect this, remove it.
     polyline_rect.pop_back();
-
-    // TODO: If weird folds of reachable sets bother us too much in visualization,
-    //       I can apply an algorithm to retrieve only necessary polygon vertices.
 
     for (auto& polyline_point : polyline_rect) {
         geometry_msgs::Point32 point;
