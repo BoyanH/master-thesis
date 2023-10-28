@@ -97,18 +97,10 @@ std::vector<int> ROSReachabilityVisualiser::getReachableStepsToVisualize(int amo
 
 void ROSReachabilityVisualiser::visualizeReachableSetsAtSteps(const ReachabilityAnalysis & analysis,
                                                               const std::vector<int> & steps_to_visualize) {
-    try {
-        auto visualization_coordinate_system =
-            createVisualizationCoordinateSystem(analysis, config_.visualization_compaction_factor);
-        visualizeReachableSetsAtStepsInCoordinateSystem(*analysis.reachable_set, steps_to_visualize,
-                                                        *visualization_coordinate_system);
-    } catch (std::exception & ex) {
-        ROS_WARN("Couldn't create subsampled visualization coordinate system: %s", ex.what());
-        ROS_WARN("Using the path planning coordinate system for visualization.");
-
-        visualizeReachableSetsAtStepsInCoordinateSystem(*analysis.reachable_set, steps_to_visualize,
-                                                        *analysis.coordinate_system);
-    }
+    auto visualization_coordinate_system =
+        createVisualizationCoordinateSystem(analysis, config_.visualization_compaction_factor);
+    visualizeReachableSetsAtStepsInCoordinateSystem(*analysis.reachable_set, steps_to_visualize,
+                                                    *visualization_coordinate_system);
 }
 
 // TODO: This signature is bad!
@@ -181,8 +173,8 @@ geometry_msgs::PolygonStamped ROSReachabilityVisualiser::convertReachableSetInCo
 
     std::vector<geometry::EigenPolyline> triangle_mesh;
     auto polyline_rect = coordinate_system.convertRectangleToCartesianCoords(
-        fmax(node.p_lon_min(), 0.0),
-        fmin(node.p_lon_max(), coordinate_system.length()),
+        std::clamp(node.p_lon_min(), 0.0, coordinate_system.length()),
+        std::clamp(node.p_lon_max(), 0.0, coordinate_system.length()),
         node.p_lat_min(),
         node.p_lat_max(),
         triangle_mesh

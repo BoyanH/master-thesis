@@ -3,18 +3,21 @@
 #include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
 #include <ros/package.h>
 #include <reachset/data_structure/configuration.hpp>
-#include <reachset/utility/collision_checker.hpp>
 #include "ReachabilityAnalysis.h"
 
+#include <autonomos_atlas_lib/Atlas.h>
+#include <autonomos_atlas_lib/Boundary.h>
 #include <autonomos_atlas_lib/Lane.h>
 #include <autonomos_atlas_lib/Lanes.h>
 #include <autonomos_atlas_lib/RoadSection.h>
-#include <autonomos_atlas_lib/Spline.h>
+#include <autonomos_atlas_lib/Position.h>
+#include <autonomos_atlas_lib/Vector.h>
 #include <fub_atlas_tools/HelperFunctions.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry_msgs/TransformStamped.h>
 #include <tf/exceptions.h>
 #include <tf2/LinearMath/Quaternion.h>
+#include <collision/solvers/geometry_queries.h>
 
 using namespace fub_reachability_based_planner::reachability;
 
@@ -23,7 +26,7 @@ ReachabilityAnalyser::ReachabilityAnalyser() : tfListener(tfBuffer) {
     reach_config = reach::Configuration::load_configuration(config_file_path);
     reach_config->config_planning.reference_point = reach::ReferencePoint::REAR;
 }
-ReachabilityAnalyser::~ReachabilityAnalyser() {}
+ReachabilityAnalyser::~ReachabilityAnalyser() = default;
 
 void ReachabilityAnalyser::setConfig(ReachabilityBasedPlannerConfig & config) {
     config_ = config;
@@ -31,17 +34,24 @@ void ReachabilityAnalyser::setConfig(ReachabilityBasedPlannerConfig & config) {
 
 ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
     reachability::ReachabilityAnalysis analysis;
+
     geometry_msgs::Point rear_axle_position = getRearAxlePosition(*parameters.start);
+    auto initial_lane = getInitialLane(parameters, rear_axle_position);
+    auto route_segments = getRouteSegmentsIncludingInitialLane(parameters, initial_lane);
     // TODO: The computation of the reference path and coordinate system is expensive
     //       and can be done only once if no new lanes are found in the global route.
+
     analysis.reference_path = std::make_unique<geometry::EigenPolyline>(
-        computeReferencePath(parameters, rear_axle_position)
+        computeReferencePath(initial_lane, route_segments, parameters.map)
     );
     analysis.coordinate_system = std::make_shared<geometry::CurvilinearCoordinateSystem>(
         *analysis.reference_path
     );
+
+    auto road_boundaries = createRoadBoundaries(parameters, route_segments);
+
     auto collision_checker = reach::create_curvilinear_collision_checker(
-        std::vector<reach::Polyline>(),  // static obstacles
+        road_boundaries,  // static obstacles
         std::map<int, std::vector<reach::Polyline>>(),  // dynamic obstacles
         analysis.coordinate_system,
         reach_config->vehicle().ego.radius_inflation,
@@ -61,52 +71,31 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
 }
 
 geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
-    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters, const geometry_msgs::Point & rear_axle_position) const {
+    const autonomos::atlas::ConstLanePtr& initial_lane,
+    const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
+    const std::shared_ptr<autonomos::atlas::Atlas const>& map) const {
     geometry::EigenPolyline reference_path;
-    auto lane_route = parameters.laneroute;
-    auto map = parameters.map;
 
     // This always represents continuing to drive forward on the next lane
     // with no lane changes. Naturally, this is the initial lane the
     // ego vehicle is on at the beginning.
-    autonomos::atlas::ConstLanePtr current_lane = getInitialLane(parameters, rear_axle_position);
-
-    // The route segments to create a reference path for.
-    auto segments = std::vector(lane_route->segments.begin(), lane_route->segments.end());
-
-    // In case the current_lane, where the vehicle is positioned, is not in the route,
-    // i.e. is the previous one, add a section for it.
-    auto first_section = map->roadSection(segments.begin()->roadsection_id.data);
-    if (first_section->uniqueId() != current_lane->roadSection()->uniqueId()) {
-        autonomos_navigation_msgs::WeightedLane missingLane;
-        missingLane.roadsection_id.data = current_lane->roadSection()->uniqueId();
-        missingLane.lane_id.data = current_lane->uniqueId();
-
-        autonomos_navigation_msgs::RouteSegment missingFirstSegment;
-        missingFirstSegment.lanes.push_back(missingLane);
-        segments.insert(segments.begin(), missingFirstSegment);
-    }
+    autonomos::atlas::ConstLanePtr current_lane = initial_lane;
 
     // Create reference path by iteratively interpolating
     // between the current and next optimal lane.
     auto segment_iterator = segments.begin();
     while (segment_iterator != segments.end()) {
-        // Retrieve the optimal lane for the current segment
+        // Retrieve the optimal lane for the current segment and its spline
         auto segment_lanes = segment_iterator->lanes;
         auto optimal_weighted_lane = min_element(segment_lanes.begin(), segment_lanes.end(),
                                                  [](auto a, auto b) { return a.start_weight < b.start_weight; });
         autonomos::atlas::ConstLanePtr optimal_lane = map->lane(optimal_weighted_lane->lane_id.data);
         auto optimal_spline = optimal_lane->drive();
 
-        // Ensure we sample at least two points per section
-        auto effective_path_resolution = fmin(config_.reference_path_resolution * meters, optimal_spline->length() / 2);
-        // Or even 3 if we got only one section. This ensures the reference path always has at least 3 points.
-        if (segments.size() == 1) {
-            effective_path_resolution = fmin(config_.reference_path_resolution * meters, optimal_spline->length() / 3);
-        }
-
-        // Sample the spline of driving on the lane as suggested by the global planner
-        auto optimal_trajectory = optimal_spline->sample(0*meters, optimal_spline->length(), effective_path_resolution);
+        // Ensure we sample at least two points per section and 3 in total
+        int points_to_sample = segments.size() == 1 ? 3 : 2;
+        vector<autonomos::atlas::Position> optimal_trajectory = sampleAtLeastNPointsWithResolutionFrom(
+            points_to_sample, config_.reference_path_resolution * meters, optimal_spline);
 
         // Sample an equally sized trajectory of continuing on the current lane
         auto current_spline = current_lane->drive();
@@ -147,10 +136,6 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
     return reference_path;
 }
 
-/**
- * @returns the closest lane to the start position in the planning problem
- * in the same road section as the first segment of the global route.
- */
 fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getInitialLane(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const geometry_msgs::Point & rear_axle_position) {
@@ -214,8 +199,6 @@ void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometr
     reach_config.config_planning.v_lat_initial = velocity * sin_cvln_orientation;
 }
 
-
-
 geometry_msgs::Point ReachabilityAnalyser::getRearAxlePosition(const nav_msgs::Odometry & odometry) {
     string source_frame = odometry.child_frame_id;
     string target_frame = "rear_base_link";
@@ -245,4 +228,92 @@ geometry_msgs::Point ReachabilityAnalyser::getRearAxlePosition(const nav_msgs::O
     rear_axle_position.z = odom_position.z + vector_to_target.z();
 
     return rear_axle_position;
+}
+
+std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    const std::vector<autonomos_navigation_msgs::RouteSegment> & segments) const {
+    std::vector<reach::Polyline> boundary_obstacles;
+
+    for (const auto & segment : segments) {
+        auto road_section = parameters.map->roadSection(segment.roadsection_id.data);
+
+        // Atlas lanes should always be ordered right to left. So rightmost:
+        auto rightmost_lane = *road_section->lanes()->begin();
+        // And leftmost:
+        auto last_lane_iterator = road_section->lanes()->end();
+        --last_lane_iterator;
+        auto leftmost_lane = *last_lane_iterator;
+
+        // Construct road boundary obstacles from the two splines
+        auto left_boundary = leftmost_lane->leftBoundary()->spline();
+        auto right_boundary = rightmost_lane->rightBoundary()->spline();
+        for (const auto & boundary : {left_boundary, right_boundary}) {
+            auto boundary_points =
+                sampleAtLeastNPointsWithResolutionFrom(2, config_.road_boundary_resolution * meters, boundary);
+            addBoundaryObstaclesCommonRoad(boundary_points, config_.road_boundary_width, boundary_obstacles);
+        }
+    }
+
+    return boundary_obstacles;
+}
+
+void ReachabilityAnalyser::addBoundaryObstaclesCommonRoad(
+    const std::vector<autonomos::atlas::Position> & boundary_points, double boundary_width,
+    std::vector<reach::Polyline> & boundary_obstacles) {
+    for (auto point = boundary_points.begin(); point < boundary_points.end() - 1; point++) {
+        auto next_point = point + 1;
+        auto rear_point = convertPositionToVector(*point);
+        auto front_point = convertPositionToVector(*next_point);
+
+        Eigen::Vector2d vector_forward = front_point - rear_point;
+        Eigen::Vector2d normal_vector_left = Eigen::Vector2d(-vector_forward.y(), vector_forward.x()).normalized();
+        Eigen::Vector2d vector_left = normal_vector_left * boundary_width / 2;
+
+        // CommonRoad expects obstacles' vertices in counter-clockwise order with first and last repeated.
+        // For rectangles, this would be: lower-left, lower-right, upper-right, upper-left, lower-left
+        reach::Polyline boundary_obstacle;
+        boundary_obstacle.emplace_back(rear_point - vector_left);
+        boundary_obstacle.emplace_back(rear_point + vector_left);
+        boundary_obstacle.emplace_back(front_point + vector_left);
+        boundary_obstacle.emplace_back(front_point - vector_left);
+        boundary_obstacle.emplace_back(rear_point - vector_left);
+
+        boundary_obstacles.emplace_back(boundary_obstacle);
+    }
+}
+
+Eigen::Vector2d ReachabilityAnalyser::convertPositionToVector(const autonomos::atlas::Position & position) {
+    return {position[0].value(), position[1].value()};
+}
+
+std::vector<autonomos_navigation_msgs::RouteSegment> ReachabilityAnalyser::getRouteSegmentsIncludingInitialLane(
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    const autonomos::atlas::ConstLanePtr & initial_lane) {
+    auto & map = parameters.map;
+    auto & lane_route = parameters.laneroute;
+
+    std::vector<autonomos_navigation_msgs::RouteSegment> segments = std::vector(lane_route->segments.begin(), lane_route->segments.end());
+
+    // In case the current_lane, where the vehicle is positioned, is not in the route,
+    // i.e. is the previous one, add a section for it.
+    auto first_section = map->roadSection(segments.begin()->roadsection_id.data);
+    if (first_section->uniqueId() != initial_lane->roadSection()->uniqueId()) {
+        autonomos_navigation_msgs::WeightedLane missing_lane;
+        missing_lane.roadsection_id.data = initial_lane->roadSection()->uniqueId();
+        missing_lane.lane_id.data = initial_lane->uniqueId();
+
+        autonomos_navigation_msgs::RouteSegment missing_first_segment;
+        missing_first_segment.roadsection_id.data = initial_lane->roadSection()->uniqueId();
+        missing_first_segment.lanes.push_back(missing_lane);
+        segments.insert(segments.begin(), missing_first_segment);
+    }
+
+    return segments;
+}
+
+std::vector<autonomos::atlas::Position> ReachabilityAnalyser::sampleAtLeastNPointsWithResolutionFrom(
+    int n, const Meter & resolution, const autonomos::atlas::ConstSplinePtr & optimal_spline) {
+    auto effective_resolution = fmin(resolution, optimal_spline->length() / n);
+    return optimal_spline->sample(0 * meters, optimal_spline->length(), effective_resolution);
 }

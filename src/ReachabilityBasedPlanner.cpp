@@ -101,13 +101,13 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
-    try {
+//    try {
         reachability_analysis =
             std::make_unique<reachability::ReachabilityAnalysis>(reachability_analyser->compute(parameters));
         reachability_visualizer->visualise(*reachability_analysis);
-    } catch (std::exception & ex) {
-        ROS_ERROR("Path planning failed: %s", ex.what());
-    }
+//    } catch (std::exception & ex) {
+//        ROS_ERROR("Path planning failed: %s", ex.what());
+//    }
 
     return {};
 }
