@@ -5,3 +5,7 @@ reachable_set:
   # if mode_inflation == 3
   # we need to load the lut_lon_enlargement
   mode_inflation: 1
+
+vehicle:
+  ego:
+    v_lon_min: 0

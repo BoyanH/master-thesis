@@ -64,7 +64,7 @@ vehicle:
     v_lat_max: 4.0
     v_lat_min: -4.0
     v_lon_max: 50.8
-    v_lon_min: -13.9
+    v_lon_min: 0
     v_max: 30.0
     wb_front_axle: 1.1561957064
     wb_rear_axle: 1.4227170936
