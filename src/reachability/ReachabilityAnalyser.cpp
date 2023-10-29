@@ -251,10 +251,20 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
         for (const auto & boundary : {left_boundary, right_boundary}) {
             auto boundary_points =
                 sampleAtLeastNPointsWithResolutionFrom(2, config_.road_boundary_resolution * meters, boundary);
-            addBoundaryObstaclesCommonRoad(boundary_points, config_.road_boundary_width, boundary_obstacles);
+
+            if (config_.boundary_creation_method == ReachabilityBasedPlanner_commonroad_obb) {
+                addBoundaryObstaclesCommonRoad(boundary_points, config_.road_boundary_width, boundary_obstacles);
+            }
+            else if (config_.boundary_creation_method == ReachabilityBasedPlanner_monolithic) {
+                addBoundaryObstaclesMonolithic(boundary_points, config_.road_boundary_width, boundary_obstacles);
+            }
+            else {
+                throw PlanningException("Unknown boundary_creation_method provided.");
+            }
         }
     }
 
+    ROS_INFO("#Road boundary obstacles: %zu", boundary_obstacles.size());
     return boundary_obstacles;
 }
 
@@ -281,6 +291,43 @@ void ReachabilityAnalyser::addBoundaryObstaclesCommonRoad(
 
         boundary_obstacles.emplace_back(boundary_obstacle);
     }
+}
+
+void ReachabilityAnalyser::addBoundaryObstaclesMonolithic(const std::vector<autonomos::atlas::Position> & boundary_points,
+                                                          double boundary_width,
+                                                          std::vector<reach::Polyline> & boundary_obstacles) {
+    // TODO: This implementation is quite similar to the one for CommonRoad, but I don't see an
+    //       obvious way to extract the common functionality without causing a lot of copies in
+    //       a loop. Stephan?
+    reach::Polyline left_border;
+    reach::Polyline right_border;
+
+    for (auto point = boundary_points.begin(); point < boundary_points.end() - 1; point++) {
+        auto next_point = point + 1;
+        auto rear_point = convertPositionToVector(*point);
+        auto front_point = convertPositionToVector(*next_point);
+
+        Eigen::Vector2d vector_forward = front_point - rear_point;
+        Eigen::Vector2d normal_vector_left = Eigen::Vector2d(-vector_forward.y(), vector_forward.x()).normalized();
+        Eigen::Vector2d vector_left = normal_vector_left * boundary_width / 2;
+
+        left_border.emplace_back(rear_point - vector_left);
+        right_border.emplace_back(rear_point + vector_left);
+
+        if (next_point + 1 == boundary_points.end()) {
+            left_border.emplace_back(front_point - vector_left);
+            right_border.emplace_back(front_point + vector_left);
+        }
+    }
+
+    // CommonRoad expects obstacles' vertices in counter-clockwise order with first and last repeated.
+    // See ReachabilityAnalyser::addBoundaryObstaclesCommonRoad
+    reach::Polyline obstacle_border;
+    obstacle_border.emplace_back(*left_border.begin());
+    obstacle_border.insert(obstacle_border.end(), right_border.begin(), right_border.end());
+    obstacle_border.insert(obstacle_border.end(), left_border.rbegin(), left_border.rend());
+
+    boundary_obstacles.emplace_back(obstacle_border);
 }
 
 Eigen::Vector2d ReachabilityAnalyser::convertPositionToVector(const autonomos::atlas::Position & position) {

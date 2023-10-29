@@ -96,6 +96,18 @@ class ReachabilityAnalyser {
                                                double boundary_width,
                                                std::vector<reach::Polyline> & boundary_obstacles);
 
+    /**
+     * Creates monolithic road boundary obstacles, i.e. two obstacles for each
+     * road section, from the left and right road section boundary.
+     * See addBoundaryObstaclesCommonRoad.
+     *
+     * @todo Investigate this w.r.t the CommonRoad approach.
+     * @see https://git.imp.fu-berlin.de/autoauto/masterarbeit-boyan-hristov/-/issues/14#note_120995
+     */
+    static void addBoundaryObstaclesMonolithic(const std::vector<autonomos::atlas::Position> & boundary_points,
+                                               double boundary_width,
+                                               std::vector<reach::Polyline> & boundary_obstacles);
+
     static Eigen::Vector2d convertPositionToVector(const autonomos::atlas::Position & position);
 
     static std::vector<autonomos_navigation_msgs::RouteSegment> getRouteSegmentsIncludingInitialLane(
