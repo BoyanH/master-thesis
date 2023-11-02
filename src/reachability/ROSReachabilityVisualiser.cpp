@@ -80,6 +80,11 @@ std::vector<int> ROSReachabilityVisualiser::getReachableStepsToVisualize(int amo
     int steps_in_range_amount = last_step_index - first_step_index + 1;
     // #steps to visualize
     int reach_step_amount = std::min(config_.reach_step_amount, steps_in_range_amount);
+
+    if (reach_step_amount == 1) {
+        return {first_step_index};
+    }
+
     // #steps between each two visualized steps
     int intermediate_steps = (steps_in_range_amount-1) / (reach_step_amount-1);
 
