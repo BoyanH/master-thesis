@@ -6,6 +6,9 @@ reachable_set:
   # we need to load the lut_lon_enlargement
   mode_inflation: 1
 
+planning:
+  reference_point: REAR
+
 vehicle:
   ego:
     a_lon_max: 6
