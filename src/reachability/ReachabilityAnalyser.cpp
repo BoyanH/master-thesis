@@ -121,7 +121,7 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
             Eigen::Vector2d reference_path_point;
             reference_path_point[0] = trajectory_position[0].value();
             reference_path_point[1] = trajectory_position[1].value();
-            reference_path.push_back(reference_path_point);
+            reference_path.emplace_back(reference_path_point);
         }
 
         // If we didn't reach the last segment,
@@ -147,7 +147,7 @@ fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getInitialLane(
     auto initial_section = parameters.map->roadSection(parameters.laneroute->segments.begin()->roadsection_id.data);
     std::vector<fub_atlas_tools::ConstLanePtr> possible_initial_lanes;
     for (auto lane : *initial_section->lanes()) {
-        possible_initial_lanes.push_back(lane);
+        possible_initial_lanes.emplace_back(lane);
 
         auto previous_lanes = lane->incomingConnections();
         possible_initial_lanes.insert(possible_initial_lanes.end(), previous_lanes->begin(), previous_lanes->end());
@@ -352,7 +352,7 @@ std::vector<autonomos_navigation_msgs::RouteSegment> ReachabilityAnalyser::getRo
 
         autonomos_navigation_msgs::RouteSegment missing_first_segment;
         missing_first_segment.roadsection_id.data = initial_lane->roadSection()->uniqueId();
-        missing_first_segment.lanes.push_back(missing_lane);
+        missing_first_segment.lanes.emplace_back(missing_lane);
         segments.insert(segments.begin(), missing_first_segment);
     }
 

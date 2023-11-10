@@ -49,7 +49,7 @@ void ROSReachabilityVisualiser::visualiseReferencePath(const geometry::EigenPoly
         p.x = path_point[0];
         p.y = path_point[1];
         p.z = 0;
-        path.points.push_back(p);
+        path.points.emplace_back(p);
     }
 
     pub_ref_path_.publish(msg);
@@ -126,10 +126,10 @@ std::shared_ptr<geometry::CurvilinearCoordinateSystem> ROSReachabilityVisualiser
 
     // Subsample the reference path
     for (int i = 0; i < reference_path.size() - 1; i += effective_compaction_factor) {
-        visualization_reference_path.push_back(reference_path.at(i));
+        visualization_reference_path.emplace_back(reference_path.at(i));
     }
     // Ensuring the last (and first) points are always sampled
-    visualization_reference_path.push_back(reference_path.back());
+    visualization_reference_path.emplace_back(reference_path.back());
 
     try {
         return std::make_shared<geometry::CurvilinearCoordinateSystem>(visualization_reference_path);
@@ -156,7 +156,7 @@ void ROSReachabilityVisualiser::visualizeReachableSetsAtStepsInCoordinateSystem(
 
         for (const auto & reachable_set : reachableSets) {
             auto polygon = convertReachableSetInCoordinateSystemToPolygon(*reachable_set, coordinate_system);
-            reach_set_polygons.polygons.push_back(polygon);
+            reach_set_polygons.polygons.emplace_back(polygon);
 
             // for visualization
             // label=step
@@ -192,7 +192,7 @@ geometry_msgs::PolygonStamped ROSReachabilityVisualiser::convertReachableSetInCo
         point.x = (float) polyline_point.x();
         point.y = (float) polyline_point.y();
         point.z = 0.;
-        polygon.polygon.points.push_back(point);
+        polygon.polygon.points.emplace_back(point);
     }
 
     return polygon;
@@ -216,7 +216,7 @@ visualization_msgs::MarkerArray ROSReachabilityVisualiser::createReferencePathMe
     line_strip.color.b = 1;
     line_strip.color.a = 1;
 
-    msg.markers.push_back(line_strip);
+    msg.markers.emplace_back(line_strip);
 
     return msg;
 }
