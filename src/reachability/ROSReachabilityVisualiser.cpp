@@ -122,7 +122,7 @@ std::shared_ptr<geometry::CurvilinearCoordinateSystem> ROSReachabilityVisualiser
     geometry::EigenPolyline visualization_reference_path;
 
     // Ensure the subsampled reference path has at least 3 points
-    int effective_compaction_factor = static_cast<int>(fmin(compaction_factor, reference_path.size() / 3));
+    int effective_compaction_factor = static_cast<int>(std::fmin(compaction_factor, reference_path.size() / 3));
 
     // Subsample the reference path
     for (int i = 0; i < reference_path.size() - 1; i += effective_compaction_factor) {

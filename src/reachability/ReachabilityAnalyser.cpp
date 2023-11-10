@@ -87,7 +87,7 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
     while (segment_iterator != segments.end()) {
         // Retrieve the optimal lane for the current segment and its spline
         auto segment_lanes = segment_iterator->lanes;
-        auto optimal_weighted_lane = min_element(segment_lanes.begin(), segment_lanes.end(),
+        auto optimal_weighted_lane = std::min_element(segment_lanes.begin(), segment_lanes.end(),
                                                  [](auto a, auto b) { return a.start_weight < b.start_weight; });
         autonomos::atlas::ConstLanePtr optimal_lane = map->lane(optimal_weighted_lane->lane_id.data);
         auto optimal_spline = optimal_lane->drive();
