@@ -15,10 +15,16 @@
 #include <fub_trajectory_planner/TrajectoryPlanner.h>
 #include <visualization_msgs/MarkerArray.h>
 #include <reachset/data_structure/reach/reach_set.hpp>
-#include "reachability/ReachabilityAnalyser.h"
-#include "reachability/ReachabilityVisualiser.h"
 
 namespace fub_reachability_based_planner {
+
+// Forward declarations
+// TODO: Create headers for these?
+namespace reachability {
+class ReachabilityAnalyser;
+class ReachabilityAnalysis;
+class ReachabilityVisualiser;
+}
 
 /** ReachabilityBasedPlanner class. Contains the general functionality of this package.
  **
