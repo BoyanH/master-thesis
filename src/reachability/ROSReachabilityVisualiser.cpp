@@ -13,7 +13,6 @@ ROSReachabilityVisualiser::ROSReachabilityVisualiser(ros::NodeHandle& nh) {
     pub_ref_path_ = nh.advertise<visualization_msgs::MarkerArray>("reference_path", 1);
 }
 
-
 ROSReachabilityVisualiser::~ROSReachabilityVisualiser() = default;
 
 void ROSReachabilityVisualiser::visualise(const ReachabilityAnalysis & analysis) {

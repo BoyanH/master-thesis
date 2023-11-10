@@ -11,7 +11,7 @@ namespace fub_reachability_based_planner::reachability {
  */
 class NullReachabilityVisualiser : public ReachabilityVisualiser {
    public:
-    ~NullReachabilityVisualiser() {}
+    ~NullReachabilityVisualiser() = default;
 
     void visualise(const ReachabilityAnalysis & analysis) {
         // Do nothing.

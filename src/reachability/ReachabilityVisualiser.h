@@ -10,7 +10,7 @@ struct ReachabilityAnalysis;
 
 class ReachabilityVisualiser {
    public:
-    virtual ~ReachabilityVisualiser();
+    virtual ~ReachabilityVisualiser() = default;
 
     virtual void visualise(const ReachabilityAnalysis & analysis) = 0;
 
