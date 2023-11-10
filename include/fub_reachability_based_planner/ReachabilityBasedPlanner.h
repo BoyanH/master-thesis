@@ -1,5 +1,8 @@
 #pragma once
 
+// TODO: Clean up includes here and in the implementation.
+//       These are leftovers from the initial quick&dirty implementation.
+
 // CommonRoad Drivability Checker:
 // Definition of EigenPolyline, the type representing a reference path
 #include <geometry/util.h>
@@ -49,13 +52,6 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
 
     fub_trajectory_msgs::TrajectoryPtr plan(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
-
-    std::shared_ptr<visualization_msgs::MarkerArray> getLastReferencePathVisualization();
-
-    // store the last reachable set interface for later visualization
-    std::shared_ptr<reach::ReachableSet> last_reach_set_;
-    std::shared_ptr<geometry::CurvilinearCoordinateSystem> _last_coordinate_system;
-    std::shared_ptr<geometry::EigenPolyline> last_reference_path_;
 
    private:
     /// pointer to dynamic reconfigure service
