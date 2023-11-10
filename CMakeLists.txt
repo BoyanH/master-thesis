@@ -115,7 +115,6 @@ include_directories(SYSTEM
 add_library(${PROJECT_NAME}_lib
     src/ReachabilityBasedPlanner.cpp
     src/reachability/ReachabilityAnalyser.cpp
-    src/reachability/ReachabilityVisualiser.cpp
     src/reachability/NullReachabilityVisualiser.h
 )
 
