@@ -245,6 +245,47 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
         --last_lane_iterator;
         auto leftmost_lane = *last_lane_iterator;
 
+        // However, neighbouring Atlas lanes must always share a boundary!
+        // Therefore, in certain situations, there is a left/right neighbouring
+        // lane, which is unfortunately not in the same section.
+        // If configured, search for these with the added computational effort.
+
+        // TODO: Doesn't work, only searches within section
+//        auto orientation = leftmost_lane->drive()->front() - leftmost_lane->drive()->back();
+//        autonomos::atlas::Vector<double, 3> orientationVector;
+//        orientationVector[0] = orientation[0].value();
+//        orientationVector[1] = orientation[1].value();
+//        orientationVector[2] = orientation[2].value();
+//        auto neighbor = leftmost_lane->leftNeighbor(leftmost_lane->drive()->front(), orientationVector);
+//        if (neighbor != nullptr && neighbor->uniqueId() != leftmost_lane->uniqueId()) {
+//            std::cout << "lala";
+//        }
+        // TODO: Perhaps extract functionality for retrieving left point
+        //       Surely extract functionality for retrieving left and right most lanes
+        auto center = leftmost_lane->drive()->length() / 2;
+        auto rear_position = leftmost_lane->leftBoundary()->spline()->interpolate(center);
+        auto front_position = leftmost_lane->leftBoundary()->spline()->interpolate(center + 0.1 * meters);
+        auto rear = convertPositionToVector(rear_position);
+        auto front = convertPositionToVector(front_position);
+        Eigen::Vector2d forwards = front - rear;
+        Eigen::Vector2d left = Eigen::Vector2d(-forwards.y(), forwards.x()).normalized();
+        Eigen::Vector2d left_point = rear + left;
+        autonomos::atlas::Position left_position;
+        left_position[0] = left_point.x() * meters;
+        left_position[1] = left_point.y() * meters;
+        left_position[1] = rear_position[1];
+        auto another_left_neighbor = parameters.map->closestLane(left_position, 0.1*meters);
+
+        // TODO: That's just for debugging, works thus far
+        if (another_left_neighbor != nullptr && another_left_neighbor->uniqueId() != leftmost_lane->uniqueId()) {
+            Eigen::Vector2d current_left_first = convertPositionToVector(leftmost_lane->drive()->interpolate(0.1 * meters));
+            Eigen::Vector2d another_left_first = convertPositionToVector(another_left_neighbor->drive()->interpolate(0.1 * meters));
+            leftmost_lane = another_left_neighbor;
+        }
+        Eigen::Vector2d left_first = convertPositionToVector(leftmost_lane->drive()->interpolate(0.1 * meters));
+        Eigen::Vector2d right_first = convertPositionToVector(rightmost_lane->drive()->interpolate(0.1 * meters));
+
+
         // Construct road boundary obstacles from the two splines
         auto left_boundary = leftmost_lane->leftBoundary()->spline();
         auto right_boundary = rightmost_lane->rightBoundary()->spline();
