@@ -130,6 +130,22 @@ target_link_libraries(${PROJECT_NAME}_lib
     crreach  # TODO: add wherever necessary; used here just for testing
 )
 
+## Fail build on warnings
+target_compile_options(${PROJECT_NAME}_lib PRIVATE
+        # Default set of warn-about-everything flags
+        -Werror -Wall -Wextra -pedantic-errors -Wconversion -Wsign-conversion
+        # Some flags disabled from fub_cmake, which I do want for now
+        -Wunused-variable
+        -Wunused-function
+        -Wunused-parameter
+        -Wunused-local-typedefs
+        -Wsign-compare
+        -Wlong-long
+        -Wmissing-field-initializers
+        -Wdeprecated-declarations
+)
+set_property(TARGET ${PROJECT_NAME}_lib PROPERTY COMPILE_WARNING_AS_ERROR ON)
+
 ##################
 ## Build plugin ##
 ##################
