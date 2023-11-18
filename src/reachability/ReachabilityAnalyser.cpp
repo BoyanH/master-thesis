@@ -107,11 +107,11 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
         // first point on the current are essentially the same.
         // Having two points very close to one another
         // breaks the curvilinear system due to numerical issues, so don't.
-        int first_trajectory_index = reference_path.empty() ? 0 : 1;
+        unsigned int first_trajectory_index = reference_path.empty() ? 0 : 1;
 
         // Linearly interpolate between two trajectories, so that
         // the path is representing a lane change for the duration of the entire lane
-        for (int i = first_trajectory_index; i < optimal_trajectory.size(); i++) {
+        for (unsigned int i = first_trajectory_index; i < optimal_trajectory.size(); i++) {
             // we want to start on the current and end on the optimal trajectory, linearly
             double weight_of_optimal = (i + 1) / static_cast<double>(optimal_trajectory.size());
             autonomos::atlas::Position trajectory_position =

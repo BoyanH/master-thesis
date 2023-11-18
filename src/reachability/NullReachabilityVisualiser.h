@@ -13,7 +13,7 @@ class NullReachabilityVisualiser : public ReachabilityVisualiser {
    public:
     ~NullReachabilityVisualiser() = default;
 
-    void visualise(const ReachabilityAnalysis & analysis) {
+    void visualise(const ReachabilityAnalysis & /* analysis */) {
         // Do nothing.
     }
 
@@ -21,7 +21,7 @@ class NullReachabilityVisualiser : public ReachabilityVisualiser {
         // Do nothing.
     }
 
-    virtual void setConfig(ReachabilityBasedPlannerConfig & config) {
+    virtual void setConfig(ReachabilityBasedPlannerConfig & /* config */) {
         // Do nothing.
     }
 };
