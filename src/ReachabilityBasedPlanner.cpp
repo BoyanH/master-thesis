@@ -61,7 +61,8 @@ void ReachabilityBasedPlanner::setConfig(fub_reachability_based_planner::Reachab
 /**
  * Dynamic reconfigure callback. Used when planner is started as a fub_navigation plugin.
  */
-void ReachabilityBasedPlanner::onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig &config, uint32_t level) {
+void ReachabilityBasedPlanner::onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
+                                           uint32_t /*level*/) {
     setConfig(config);
 }
 
@@ -95,7 +96,7 @@ bool ReachabilityBasedPlanner::check(const fub_trajectory_planner::TrajectoryPla
     return true;
 }
 
-void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
+void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPlannerParameters & /* parameters */) {
     // This is part of the interface, but I don't see why we need it.
 }
 

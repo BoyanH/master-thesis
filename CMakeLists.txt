@@ -1,8 +1,6 @@
-# Tested with cmake 3.27.6,
-# but fails if this is set as minimum version
-# due to caktin not supporting latest policies
-# See #13 and commonroad-reach#3
-cmake_minimum_required(VERSION 3.18)
+# Tested with cmake 3.27.6
+# See #13, commonroad-reach#3, #16
+cmake_minimum_required(VERSION 3.25)
 project(fub_reachability_based_planner)
 
 # TODO: Here? Make explicit
@@ -131,6 +129,22 @@ target_link_libraries(${PROJECT_NAME}_lib
     ${catkin_LIBRARIES}
     crreach  # TODO: add wherever necessary; used here just for testing
 )
+
+## Fail build on warnings
+target_compile_options(${PROJECT_NAME}_lib PRIVATE
+        # Default set of warn-about-everything flags
+        -Werror -Wall -Wextra -pedantic-errors -Wconversion -Wsign-conversion
+        # Some flags disabled from fub_cmake, which I do want for now
+        -Wunused-variable
+        -Wunused-function
+        -Wunused-parameter
+        -Wunused-local-typedefs
+        -Wsign-compare
+        -Wlong-long
+        -Wmissing-field-initializers
+        -Wdeprecated-declarations
+)
+set_property(TARGET ${PROJECT_NAME}_lib PROPERTY COMPILE_WARNING_AS_ERROR ON)
 
 ##################
 ## Build plugin ##
