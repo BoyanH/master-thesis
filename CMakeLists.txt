@@ -1,8 +1,6 @@
-# Tested with cmake 3.27.6,
-# but fails if this is set as minimum version
-# due to caktin not supporting latest policies
-# See #13 and commonroad-reach#3
-cmake_minimum_required(VERSION 3.18)
+# Tested with cmake 3.27.6
+# See #13, commonroad-reach#3, #16
+cmake_minimum_required(VERSION 3.25)
 project(fub_reachability_based_planner)
 
 # TODO: Here? Make explicit
