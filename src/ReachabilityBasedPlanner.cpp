@@ -16,7 +16,7 @@
 #include "reachability/ReachabilityVisualiser.h"
 #include "reachability/NullReachabilityVisualiser.h"
 
-using namespace fub_reachability_based_planner;
+namespace fub_reachability_based_planner {
 
 ReachabilityBasedPlanner::ReachabilityBasedPlanner() : ReachabilityBasedPlanner(std::make_shared<reachability::NullReachabilityVisualiser>()) {}
 
@@ -111,3 +111,4 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
 
     return {};
 }
+}  // namespace fub_reachability_based_planner

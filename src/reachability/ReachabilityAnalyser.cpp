@@ -19,7 +19,7 @@
 #include <tf2/LinearMath/Quaternion.h>
 #include <collision/solvers/geometry_queries.h>
 
-using namespace fub_reachability_based_planner::reachability;
+namespace fub_reachability_based_planner::reachability {
 
 ReachabilityAnalyser::ReachabilityAnalyser() : tfListener(tfBuffer) {
     std::string config_file_path = ros::package::getPath("fub_reachability_based_planner") + "/params/commonroad/config.yml";
@@ -418,3 +418,4 @@ std::vector<autonomos::atlas::Position> ReachabilityAnalyser::sampleAtLeastNPoin
     auto effective_resolution = fmin(resolution, optimal_spline->length() / n);
     return optimal_spline->sample(0 * meters, optimal_spline->length(), effective_resolution);
 }
+}  // namespace fub_reachability_based_planner::reachability

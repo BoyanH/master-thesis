@@ -180,7 +180,7 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
 
     std::mutex mutex_;
 };
-}
+}  // namespace fub_reachability_based_planner
 
 #include <pluginlib/class_list_macros.h>
 PLUGINLIB_EXPORT_CLASS(fub_reachability_based_planner::ReachabilityBasedPlannerNodelet, nodelet::Nodelet);

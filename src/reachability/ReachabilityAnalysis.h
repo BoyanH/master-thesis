@@ -10,4 +10,4 @@ struct ReachabilityAnalysis {
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> coordinate_system;
     std::unique_ptr<reach::ReachableSet> reachable_set;
 };
-}
+}  // namespace fub_reachability_based_planner::reachability

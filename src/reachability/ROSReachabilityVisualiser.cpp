@@ -6,7 +6,7 @@
 #include <reachset/data_structure/reach/reach_set.hpp>
 #include "ReachabilityAnalysis.h"
 
-using namespace fub_reachability_based_planner::reachability;
+namespace fub_reachability_based_planner::reachability {
 
 ROSReachabilityVisualiser::ROSReachabilityVisualiser(ros::NodeHandle& nh) {
     pub_reach_sets_ = nh.advertise<jsk_recognition_msgs::PolygonArray>("reachable_sets", 1);
@@ -229,3 +229,5 @@ jsk_recognition_msgs::PolygonArray ROSReachabilityVisualiser::createReachableSet
 
     return msg;
 }
+
+}  // namespace fub_reachability_based_planner::reachability
