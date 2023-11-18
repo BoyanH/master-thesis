@@ -108,6 +108,44 @@ class ReachabilityAnalyser {
                                                double boundary_width,
                                                std::vector<reach::Polyline> & boundary_obstacles);
 
+    /**
+     * @returns the splines of the left and right boundaries corresponding to the given segment.
+     */
+    static std::tuple<autonomos::atlas::ConstSplinePtr, autonomos::atlas::ConstSplinePtr> getLeftRightBoundary(
+        const autonomos_navigation_msgs::RouteSegment & segment,
+        const std::shared_ptr<autonomos::atlas::Atlas const> & map);
+
+    /**
+     * @return a triple of <rear, front, left> vectors. These are vectors with the x and y coordinates of the
+     * rear and front positions, as well as the normalized rotated vector from rear to front,
+     * i.e. a vector facing left.
+     */
+    static std::tuple<Eigen::Vector2d, Eigen::Vector2d, Eigen::Vector2d> getRearFrontLeftVectors(
+        const autonomos::atlas::Position & rear_position, const autonomos::atlas::Position & front_position);
+
+    /**
+     * @return the closest lane left of the given lane in the map
+     */
+    static autonomos::atlas::ConstLanePtr getLeftNeighbourBeyondSection(
+        const autonomos::atlas::ConstLanePtr & lane, const std::shared_ptr<autonomos::atlas::Atlas const> & map);
+
+    /**
+     * @return the closest lane right of the given lane in the map
+     */
+    static autonomos::atlas::ConstLanePtr getRightNeighbourBeyondSection(
+        const autonomos::atlas::ConstLanePtr & lane, const std::shared_ptr<autonomos::atlas::Atlas const> & map);
+
+    /**
+     * Don't use directly, prefer using getLeftNeighbourBeyondSection
+     * and getRightNeighbourBeyondSection respectively.
+     *
+     * @return a lane's neighbour beyond a given boundary, i.e. the closest
+     * lane either left (when is_left) or right of the given boundary.
+     */
+    static autonomos::atlas::ConstLanePtr getNeighbourBeyondBoundary(
+        const autonomos::atlas::ConstSplinePtr & spline, bool is_left,
+        const std::shared_ptr<autonomos::atlas::Atlas const> & map);
+
     static Eigen::Vector2d convertPositionToVector(const autonomos::atlas::Position & position);
 
     static std::vector<autonomos_navigation_msgs::RouteSegment> getRouteSegmentsIncludingInitialLane(

@@ -230,76 +230,89 @@ geometry_msgs::Point ReachabilityAnalyser::getRearAxlePosition(const nav_msgs::O
     return rear_axle_position;
 }
 
+fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getLeftNeighbourBeyondSection(
+    const fub_atlas_tools::ConstLanePtr & lane, const std::shared_ptr<autonomos::atlas::Atlas const> & map) {
+    return getNeighbourBeyondBoundary(lane->leftBoundary()->spline(), true, map);
+}
+
+fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getRightNeighbourBeyondSection(
+    const fub_atlas_tools::ConstLanePtr & lane, const std::shared_ptr<autonomos::atlas::Atlas const> & map) {
+    return getNeighbourBeyondBoundary(lane->rightBoundary()->spline(), false, map);
+}
+
+autonomos::atlas::ConstLanePtr ReachabilityAnalyser::getNeighbourBeyondBoundary(
+    const autonomos::atlas::ConstSplinePtr & boundary, bool is_left,
+    const shared_ptr<const autonomos::atlas::Atlas> & map) {
+    auto center = boundary->length() / 2;
+    auto rear_position = boundary->interpolate(center);
+    auto front_position = boundary->interpolate(center + 0.1 * meters);
+    auto [rear, front, left] = getRearFrontLeftVectors(rear_position, front_position);
+
+    auto search_direction = is_left ? 1 : -1;
+    auto search_point = rear + search_direction * left;
+    autonomos::atlas::Position search_position;
+    search_position[0] = search_point.x() * meters;
+    search_position[1] = search_point.y() * meters;
+    search_position[1] = rear_position[1];
+
+    return map->closestLane(search_position, 0.1 * meters);
+}
+
+std::tuple<Eigen::Vector2d, Eigen::Vector2d, Eigen::Vector2d> ReachabilityAnalyser::getRearFrontLeftVectors(
+    const autonomos::atlas::Position & rear_position, const autonomos::atlas::Position & front_position) {
+    auto vector_rear = convertPositionToVector(rear_position);
+    auto vector_front = convertPositionToVector(front_position);
+
+    auto vector_forwards = vector_front - vector_rear;
+    auto vector_left = Eigen::Vector2d(-vector_forwards.y(), vector_forwards.x()).normalized();
+
+    return {vector_rear, vector_front, vector_left};
+}
+
+std::tuple<autonomos::atlas::ConstSplinePtr, autonomos::atlas::ConstSplinePtr>
+ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::RouteSegment & segment,
+                                           const std::shared_ptr<autonomos::atlas::Atlas const> & map) {
+    auto road_section = map->roadSection(segment.roadsection_id.data);
+
+    // Atlas lanes should always be ordered right to left. So rightmost:
+    auto rightmost_lane = *road_section->lanes()->begin();
+    // And leftmost:
+    auto last_lane_iterator = road_section->lanes()->end();
+    --last_lane_iterator;
+    auto leftmost_lane = *last_lane_iterator;
+
+    // However, neighbouring Atlas lanes must always share a boundary!
+    // Therefore, in certain situations, there is a left/right neighbouring
+    // lane, which is unfortunately not in the same section.
+    // If configured, search for these with the added computational effort.
+    auto leftmost_lane_beyond_section = getLeftNeighbourBeyondSection(leftmost_lane, map);
+    if (leftmost_lane_beyond_section != nullptr) {
+        leftmost_lane = leftmost_lane_beyond_section;
+    }
+    auto rightmost_lane_beyond_section = getRightNeighbourBeyondSection(rightmost_lane, map);
+    if (rightmost_lane_beyond_section != nullptr) {
+        rightmost_lane = rightmost_lane_beyond_section;
+    }
+
+    return {leftmost_lane->leftBoundary()->spline(), rightmost_lane->rightBoundary()->spline()};
+}
+
 std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const std::vector<autonomos_navigation_msgs::RouteSegment> & segments) const {
     std::vector<reach::Polyline> boundary_obstacles;
 
     for (const auto & segment : segments) {
-        auto road_section = parameters.map->roadSection(segment.roadsection_id.data);
-
-        // Atlas lanes should always be ordered right to left. So rightmost:
-        auto rightmost_lane = *road_section->lanes()->begin();
-        // And leftmost:
-        auto last_lane_iterator = road_section->lanes()->end();
-        --last_lane_iterator;
-        auto leftmost_lane = *last_lane_iterator;
-
-        // However, neighbouring Atlas lanes must always share a boundary!
-        // Therefore, in certain situations, there is a left/right neighbouring
-        // lane, which is unfortunately not in the same section.
-        // If configured, search for these with the added computational effort.
-
-        // TODO: Doesn't work, only searches within section
-//        auto orientation = leftmost_lane->drive()->front() - leftmost_lane->drive()->back();
-//        autonomos::atlas::Vector<double, 3> orientationVector;
-//        orientationVector[0] = orientation[0].value();
-//        orientationVector[1] = orientation[1].value();
-//        orientationVector[2] = orientation[2].value();
-//        auto neighbor = leftmost_lane->leftNeighbor(leftmost_lane->drive()->front(), orientationVector);
-//        if (neighbor != nullptr && neighbor->uniqueId() != leftmost_lane->uniqueId()) {
-//            std::cout << "lala";
-//        }
-        // TODO: Perhaps extract functionality for retrieving left point
-        //       Surely extract functionality for retrieving left and right most lanes
-        auto center = leftmost_lane->drive()->length() / 2;
-        auto rear_position = leftmost_lane->leftBoundary()->spline()->interpolate(center);
-        auto front_position = leftmost_lane->leftBoundary()->spline()->interpolate(center + 0.1 * meters);
-        auto rear = convertPositionToVector(rear_position);
-        auto front = convertPositionToVector(front_position);
-        Eigen::Vector2d forwards = front - rear;
-        Eigen::Vector2d left = Eigen::Vector2d(-forwards.y(), forwards.x()).normalized();
-        Eigen::Vector2d left_point = rear + left;
-        autonomos::atlas::Position left_position;
-        left_position[0] = left_point.x() * meters;
-        left_position[1] = left_point.y() * meters;
-        left_position[1] = rear_position[1];
-        auto another_left_neighbor = parameters.map->closestLane(left_position, 0.1*meters);
-
-        // TODO: That's just for debugging, works thus far
-        if (another_left_neighbor != nullptr && another_left_neighbor->uniqueId() != leftmost_lane->uniqueId()) {
-            Eigen::Vector2d current_left_first = convertPositionToVector(leftmost_lane->drive()->interpolate(0.1 * meters));
-            Eigen::Vector2d another_left_first = convertPositionToVector(another_left_neighbor->drive()->interpolate(0.1 * meters));
-            leftmost_lane = another_left_neighbor;
-        }
-        Eigen::Vector2d left_first = convertPositionToVector(leftmost_lane->drive()->interpolate(0.1 * meters));
-        Eigen::Vector2d right_first = convertPositionToVector(rightmost_lane->drive()->interpolate(0.1 * meters));
-
-
-        // Construct road boundary obstacles from the two splines
-        auto left_boundary = leftmost_lane->leftBoundary()->spline();
-        auto right_boundary = rightmost_lane->rightBoundary()->spline();
+        auto [left_boundary, right_boundary] = getLeftRightBoundary(segment, parameters.map);
         for (const auto & boundary : {left_boundary, right_boundary}) {
             auto boundary_points =
                 sampleAtLeastNPointsWithResolutionFrom(2, config_.road_boundary_resolution * meters, boundary);
 
             if (config_.boundary_creation_method == ReachabilityBasedPlanner_commonroad_obb) {
                 addBoundaryObstaclesCommonRoad(boundary_points, config_.road_boundary_width, boundary_obstacles);
-            }
-            else if (config_.boundary_creation_method == ReachabilityBasedPlanner_monolithic) {
+            } else if (config_.boundary_creation_method == ReachabilityBasedPlanner_monolithic) {
                 addBoundaryObstaclesMonolithic(boundary_points, config_.road_boundary_width, boundary_obstacles);
-            }
-            else {
+            } else {
                 throw PlanningException("Unknown boundary_creation_method provided.");
             }
         }
