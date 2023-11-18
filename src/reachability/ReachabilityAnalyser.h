@@ -74,9 +74,17 @@ class ReachabilityAnalyser {
      */
     geometry_msgs::Point getRearAxlePosition(const nav_msgs::Odometry & odometry);
 
+    /**
+     * @param search_for_boundaries_beyond_section whether to search for road boundaries beyond each road section
+     * corresponding to a route segment. This comes at an extra computational cost, but is required for some scenarios
+     * such as 04-merge.
+     * @return the road boundaries created from the given segments, in the
+     *         format expected by CommonRoad, i.e. a vector of polylines.
+     */
     std::vector<reach::Polyline> createRoadBoundaries(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-        const std::vector<autonomos_navigation_msgs::RouteSegment> & segments) const;
+        const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
+        bool search_for_boundaries_beyond_section) const;
 
     /**
      * Creates road boundary obstacles from the given boundary,
@@ -109,11 +117,14 @@ class ReachabilityAnalyser {
                                                std::vector<reach::Polyline> & boundary_obstacles);
 
     /**
+     * @param beyond_section whether to search for boundaries beyond the road section corresponding
+     * to the given route segment. Comes at an extra computational cost but is required for some
+     * scenarios such as 04-merge.
      * @returns the splines of the left and right boundaries corresponding to the given segment.
      */
     static std::tuple<autonomos::atlas::ConstSplinePtr, autonomos::atlas::ConstSplinePtr> getLeftRightBoundary(
         const autonomos_navigation_msgs::RouteSegment & segment,
-        const std::shared_ptr<autonomos::atlas::Atlas const> & map);
+        const std::shared_ptr<autonomos::atlas::Atlas const> & map, bool beyond_section);
 
     /**
      * @return a triple of <rear, front, left> vectors. These are vectors with the x and y coordinates of the

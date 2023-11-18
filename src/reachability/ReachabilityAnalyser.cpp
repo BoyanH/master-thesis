@@ -48,7 +48,7 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
         *analysis.reference_path
     );
 
-    auto road_boundaries = createRoadBoundaries(parameters, route_segments);
+    auto road_boundaries = createRoadBoundaries(parameters, route_segments, config_.search_for_boundaries_beyond_section);
 
     auto collision_checker = reach::create_curvilinear_collision_checker(
         road_boundaries,  // static obstacles
@@ -271,7 +271,8 @@ std::tuple<Eigen::Vector2d, Eigen::Vector2d, Eigen::Vector2d> ReachabilityAnalys
 
 std::tuple<autonomos::atlas::ConstSplinePtr, autonomos::atlas::ConstSplinePtr>
 ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::RouteSegment & segment,
-                                           const std::shared_ptr<autonomos::atlas::Atlas const> & map) {
+                                           const std::shared_ptr<autonomos::atlas::Atlas const> & map,
+                                           bool beyond_section) {
     auto road_section = map->roadSection(segment.roadsection_id.data);
 
     // Atlas lanes should always be ordered right to left. So rightmost:
@@ -285,13 +286,15 @@ ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::Rout
     // Therefore, in certain situations, there is a left/right neighbouring
     // lane, which is unfortunately not in the same section.
     // If configured, search for these with the added computational effort.
-    auto leftmost_lane_beyond_section = getLeftNeighbourBeyondSection(leftmost_lane, map);
-    if (leftmost_lane_beyond_section != nullptr) {
-        leftmost_lane = leftmost_lane_beyond_section;
-    }
-    auto rightmost_lane_beyond_section = getRightNeighbourBeyondSection(rightmost_lane, map);
-    if (rightmost_lane_beyond_section != nullptr) {
-        rightmost_lane = rightmost_lane_beyond_section;
+    if (beyond_section) {
+        auto leftmost_lane_beyond_section = getLeftNeighbourBeyondSection(leftmost_lane, map);
+        if (leftmost_lane_beyond_section != nullptr) {
+            leftmost_lane = leftmost_lane_beyond_section;
+        }
+        auto rightmost_lane_beyond_section = getRightNeighbourBeyondSection(rightmost_lane, map);
+        if (rightmost_lane_beyond_section != nullptr) {
+            rightmost_lane = rightmost_lane_beyond_section;
+        }
     }
 
     return {leftmost_lane->leftBoundary()->spline(), rightmost_lane->rightBoundary()->spline()};
@@ -299,11 +302,13 @@ ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::Rout
 
 std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-    const std::vector<autonomos_navigation_msgs::RouteSegment> & segments) const {
+    const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
+    bool search_for_boundaries_beyond_section) const {
     std::vector<reach::Polyline> boundary_obstacles;
 
     for (const auto & segment : segments) {
-        auto [left_boundary, right_boundary] = getLeftRightBoundary(segment, parameters.map);
+        auto [left_boundary, right_boundary] =
+            getLeftRightBoundary(segment, parameters.map, search_for_boundaries_beyond_section);
         for (const auto & boundary : {left_boundary, right_boundary}) {
             auto boundary_points =
                 sampleAtLeastNPointsWithResolutionFrom(2, config_.road_boundary_resolution * meters, boundary);
