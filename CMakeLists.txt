@@ -5,6 +5,9 @@
 cmake_minimum_required(VERSION 3.18)
 project(fub_reachability_based_planner)
 
+# TODO: Here? Make explicit
+set(CMAKE_CXX_STANDARD 17)
+
 # Using the planner as plugin in fub_navigation
 # requires us to build shared libraries
 option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
