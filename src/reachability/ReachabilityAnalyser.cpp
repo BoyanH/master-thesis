@@ -424,19 +424,58 @@ std::vector<autonomos_navigation_msgs::RouteSegment> ReachabilityAnalyser::getRo
 
     std::vector<autonomos_navigation_msgs::RouteSegment> segments = std::vector(lane_route->segments.begin(), lane_route->segments.end());
 
-    // In case the current_lane, where the vehicle is positioned, is not in the route,
-    // i.e. is the previous one, add a section for it.
+    // In case the current_lane, where the vehicle is positioned, is in the route,
+    // there is nothing to be done.
     auto first_section = map->roadSection(segments.begin()->roadsection_id.data);
-    if (first_section->uniqueId() != initial_lane->roadSection()->uniqueId()) {
-        autonomos_navigation_msgs::WeightedLane missing_lane;
-        missing_lane.roadsection_id.data = initial_lane->roadSection()->uniqueId();
-        missing_lane.lane_id.data = initial_lane->uniqueId();
-
-        autonomos_navigation_msgs::RouteSegment missing_first_segment;
-        missing_first_segment.roadsection_id.data = initial_lane->roadSection()->uniqueId();
-        missing_first_segment.lanes.emplace_back(missing_lane);
-        segments.insert(segments.begin(), missing_first_segment);
+    if (first_section->uniqueId() == initial_lane->roadSection()->uniqueId()) {
+        return segments;
     }
+
+    // Otherwise, we need to add the missing section.
+    // Beginning with the missing initial lane
+    autonomos_navigation_msgs::WeightedLane missing_lane;
+    missing_lane.roadsection_id.data = initial_lane->roadSection()->uniqueId();
+    missing_lane.lane_id.data = initial_lane->uniqueId();
+
+    // Ensuring its successor is in the next section
+    auto & next_segment = *segments.begin();
+    auto next_section = map->roadSection(next_segment.roadsection_id.data);
+    // First find the initial lane's successor (next lane) in the next section
+    autonomos::atlas::ConstLanePtr next_lane;
+    for (const auto & lane : *initial_lane->outgoingConnections()) {
+        if (lane->roadSection()->uniqueId() == next_section->uniqueId()) {
+            next_lane = lane;
+            break;
+        }
+    }
+    // If that didn't work, then the lane the vehicle is initially on
+    // is on another section not part of the global plan. That's bad!
+    if (next_lane == nullptr) {
+        // As a fallback, use any successor lane, we can't really do better.
+        ROS_WARN("Initial lane's section is not in the global plan!");
+        next_lane = *initial_lane->outgoingConnections()->begin();
+    }
+    // See if the next lane readily exists in the first section of the global plan.
+    bool successor_lane_in_first_section = false;
+    for (const auto & lane : next_segment.lanes) {
+        if (next_lane->uniqueId() == lane.lane_id.data) {
+            successor_lane_in_first_section = true;
+            break;
+        }
+    }
+    // If that's not the case, add it
+    if (!successor_lane_in_first_section) {
+        autonomos_navigation_msgs::WeightedLane missing_successor_lane;
+        missing_successor_lane.roadsection_id.data = next_section->uniqueId();
+        missing_successor_lane.lane_id.data = next_lane->uniqueId();
+        next_segment.lanes.emplace_back(missing_successor_lane);
+    }
+
+    // And finally, add the new segment
+    autonomos_navigation_msgs::RouteSegment missing_first_segment;
+    missing_first_segment.roadsection_id.data = initial_lane->roadSection()->uniqueId();
+    missing_first_segment.lanes.emplace_back(missing_lane);
+    segments.insert(segments.begin(), missing_first_segment);
 
     return segments;
 }

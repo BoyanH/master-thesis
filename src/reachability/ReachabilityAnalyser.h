@@ -172,6 +172,13 @@ class ReachabilityAnalyser {
 
     static Eigen::Vector2d convertPositionToVector(const autonomos::atlas::Position & position);
 
+    /**
+     * The global route starts from the next closest lane. It often does not include the lane the vehicle
+     * is currently on. This is problematic, as the curvilinear coordinate system
+     * created from such a reference path would not be able to represent the vehicles position,
+     * it would be beyond its projection domain.
+     * @return new segments containing the initial lane, as well as its successor.
+     */
     static std::vector<autonomos_navigation_msgs::RouteSegment> getRouteSegmentsIncludingInitialLane(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         const autonomos::atlas::ConstLanePtr & initial_lane);
