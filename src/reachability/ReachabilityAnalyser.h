@@ -6,6 +6,7 @@
 #include <autonomos_atlas_lib/RoadSectionFwd.h>
 #include <autonomos_navigation_msgs/RouteSegment.h>
 #include <autonomos_common_types/Units.h>
+#include <autonomos_obstacle_msgs/PredictedObstacles.h>
 #include <reachset/utility/collision_checker.hpp>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <nav_msgs/Odometry.h>
@@ -74,6 +75,11 @@ class ReachabilityAnalyser {
      * @return the pose of the rear_base_link frame
      */
     geometry_msgs::Point getRearAxlePosition(const nav_msgs::Odometry & odometry);
+
+    /**
+     * @return the static obstacles as expected by CommonRoad, created from the given obstacles_msg
+     */
+    static std::vector<reach::Polyline> createStaticObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg);
 
     /**
      * @param search_for_boundaries_beyond_section whether to search for road boundaries beyond each road section

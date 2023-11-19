@@ -2,6 +2,7 @@
 #include <fub_reachability_based_planner/PlanningException.h>
 #include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
 #include <ros/package.h>
+#include <algorithm>
 #include <reachset/data_structure/configuration.hpp>
 #include "ReachabilityAnalysis.h"
 
@@ -46,10 +47,15 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
         *analysis.reference_path
     );
 
+    auto static_obstacles = createStaticObstacles(parameters.predicted_obstacles);
+
     auto road_boundaries = createRoadBoundaries(parameters, route_segments, config_.search_for_boundaries_beyond_section);
+    // road_boundaries are treated as static obstacles. Move them!
+    static_obstacles.reserve(static_obstacles.size() + road_boundaries.size());
+    std::move(road_boundaries.begin(), road_boundaries.end(), std::back_inserter(static_obstacles));
 
     auto collision_checker = reach::create_curvilinear_collision_checker(
-        road_boundaries,  // static obstacles
+        static_obstacles,  // static obstacles
         std::map<int, std::vector<reach::Polyline>>(),  // dynamic obstacles
         analysis.coordinate_system,
         reach_config->vehicle().ego.radius_inflation,
@@ -324,6 +330,10 @@ ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::Rout
     }
 
     return {leftmost_lane->leftBoundary()->spline(), rightmost_lane->rightBoundary()->spline()};
+}
+
+std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & /* obstacles_msg */) {
+    return {};
 }
 
 std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
