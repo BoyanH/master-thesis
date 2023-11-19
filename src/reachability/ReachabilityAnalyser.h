@@ -3,6 +3,7 @@
 #include <autonomos_atlas_lib/LaneFwd.h>
 #include <autonomos_atlas_lib/Spline.h>
 #include <autonomos_atlas_lib/SplineFwd.h>
+#include <autonomos_atlas_lib/RoadSectionFwd.h>
 #include <autonomos_navigation_msgs/RouteSegment.h>
 #include <autonomos_common_types/Units.h>
 #include <reachset/utility/collision_checker.hpp>
@@ -133,6 +134,18 @@ class ReachabilityAnalyser {
      */
     static std::tuple<Eigen::Vector2d, Eigen::Vector2d, Eigen::Vector2d> getRearFrontLeftVectors(
         const autonomos::atlas::Position & rear_position, const autonomos::atlas::Position & front_position);
+
+    /**
+     * @return the leftmost lane in the given Atlas road section
+     */
+    static autonomos::atlas::ConstLanePtr getLeftmostLaneInSection(
+        const autonomos::atlas::ConstRoadSectionPtr & section);
+
+    /**
+     * @return the rightmost lane in the given Atlas road section
+     */
+    static autonomos::atlas::ConstLanePtr getRightmostLaneInSection(
+        const autonomos::atlas::ConstRoadSectionPtr & section);
 
     /**
      * @return the closest lane left of the given lane in the map

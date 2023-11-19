@@ -230,6 +230,20 @@ geometry_msgs::Point ReachabilityAnalyser::getRearAxlePosition(const nav_msgs::O
     return rear_axle_position;
 }
 
+autonomos::atlas::ConstLanePtr ReachabilityAnalyser::getLeftmostLaneInSection(
+    const autonomos::atlas::ConstRoadSectionPtr & section) {
+    // Atlas lanes are always ordered right to left.
+    // Therefore, just take the last one.
+    return *(--section->lanes()->end());
+}
+
+autonomos::atlas::ConstLanePtr ReachabilityAnalyser::getRightmostLaneInSection(
+    const autonomos::atlas::ConstRoadSectionPtr & section) {
+    // Atlas lanes are always ordered right to left.
+    // Therefore, just take the first one.
+    return *section->lanes()->begin();
+}
+
 fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getLeftNeighbourBeyondSection(
     const fub_atlas_tools::ConstLanePtr & lane, const std::shared_ptr<autonomos::atlas::Atlas const> & map) {
     return getNeighbourBeyondBoundary(lane->leftBoundary()->spline(), true, map);
@@ -274,26 +288,40 @@ ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::Rout
                                            const std::shared_ptr<autonomos::atlas::Atlas const> & map,
                                            bool beyond_section) {
     auto road_section = map->roadSection(segment.roadsection_id.data);
+    auto rightmost_lane = getRightmostLaneInSection(road_section);
+    auto leftmost_lane = getLeftmostLaneInSection(road_section);
 
-    // Atlas lanes should always be ordered right to left. So rightmost:
-    auto rightmost_lane = *road_section->lanes()->begin();
-    // And leftmost:
-    auto last_lane_iterator = road_section->lanes()->end();
-    --last_lane_iterator;
-    auto leftmost_lane = *last_lane_iterator;
-
-    // However, neighbouring Atlas lanes must always share a boundary!
+    // Neighbouring Atlas lanes must always share a boundary!
     // Therefore, in certain situations, there is a left/right neighbouring
     // lane, which is unfortunately not in the same section.
     // If configured, search for these with the added computational effort.
     if (beyond_section) {
+        // NOTE: That's a HACK to be able to solve the 04-merge scenario.
+        //       A proper boundary creation is much more complex,
+        //       see https://git.imp.fu-berlin.de/autoauto/masterarbeit-boyan-hristov/-/issues/14#note_120254
+        //       In CommonRoad, the boundaries are created from the edges of the union of all lanes as polygons.
+        //       This is unfortunately out of scope for this thesis.
+
+        // Find a new section to the left of the leftmost lane.
         auto leftmost_lane_beyond_section = getLeftNeighbourBeyondSection(leftmost_lane, map);
         if (leftmost_lane_beyond_section != nullptr) {
-            leftmost_lane = leftmost_lane_beyond_section;
+            auto new_left_section = leftmost_lane_beyond_section->roadSection();
+
+            // If this is a new section, retrieve its leftmost lane as the new leftmost lane
+            if (new_left_section->uniqueId() != road_section->uniqueId()) {
+                leftmost_lane = getLeftmostLaneInSection(new_left_section);
+            }
         }
+
+        // Find a new section to the right of the rightmost lane.
         auto rightmost_lane_beyond_section = getRightNeighbourBeyondSection(rightmost_lane, map);
         if (rightmost_lane_beyond_section != nullptr) {
-            rightmost_lane = rightmost_lane_beyond_section;
+            auto new_right_section = rightmost_lane_beyond_section->roadSection();
+
+            // If this is a new section, retrieve its rightmost lane as the new rightmost lane
+            if (new_right_section->uniqueId() != road_section->uniqueId()) {
+                rightmost_lane = getRightmostLaneInSection(new_right_section);
+            }
         }
     }
 
