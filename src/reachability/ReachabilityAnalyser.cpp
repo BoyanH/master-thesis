@@ -38,8 +38,6 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     geometry_msgs::Point rear_axle_position = getRearAxlePosition(*parameters.start);
     auto initial_lane = getInitialLane(parameters, rear_axle_position);
     auto route_segments = getRouteSegmentsIncludingInitialLane(parameters, initial_lane);
-    // TODO: The computation of the reference path and coordinate system is expensive
-    //       and can be done only once if no new lanes are found in the global route.
 
     analysis.reference_path = std::make_unique<geometry::EigenPolyline>(
         computeReferencePath(initial_lane, route_segments, parameters.map)
