@@ -360,11 +360,11 @@ void ReachabilityAnalyser::addBoundaryObstaclesCommonRoad(
     std::vector<reach::Polyline> & boundary_obstacles) {
     for (auto point = boundary_points.begin(); point < boundary_points.end() - 1; point++) {
         auto next_point = point + 1;
-        auto rear_point = convertPositionToVector(*point);
-        auto front_point = convertPositionToVector(*next_point);
-
-        Eigen::Vector2d vector_forward = front_point - rear_point;
-        Eigen::Vector2d normal_vector_left = Eigen::Vector2d(-vector_forward.y(), vector_forward.x()).normalized();
+        auto [
+            rear_point,
+            front_point,
+            normal_vector_left
+        ] = getRearFrontLeftVectors(*point, *next_point);
         Eigen::Vector2d vector_left = normal_vector_left * boundary_width / 2;
 
         // CommonRoad expects obstacles' vertices in counter-clockwise order with first and last repeated.
@@ -383,19 +383,16 @@ void ReachabilityAnalyser::addBoundaryObstaclesCommonRoad(
 void ReachabilityAnalyser::addBoundaryObstaclesMonolithic(const std::vector<autonomos::atlas::Position> & boundary_points,
                                                           double boundary_width,
                                                           std::vector<reach::Polyline> & boundary_obstacles) {
-    // TODO: This implementation is quite similar to the one for CommonRoad, but I don't see an
-    //       obvious way to extract the common functionality without causing a lot of copies in
-    //       a loop. Stephan?
     reach::Polyline left_border;
     reach::Polyline right_border;
 
     for (auto point = boundary_points.begin(); point < boundary_points.end() - 1; point++) {
         auto next_point = point + 1;
-        auto rear_point = convertPositionToVector(*point);
-        auto front_point = convertPositionToVector(*next_point);
-
-        Eigen::Vector2d vector_forward = front_point - rear_point;
-        Eigen::Vector2d normal_vector_left = Eigen::Vector2d(-vector_forward.y(), vector_forward.x()).normalized();
+        auto [
+            rear_point,
+            front_point,
+            normal_vector_left
+        ] = getRearFrontLeftVectors(*point, *next_point);
         Eigen::Vector2d vector_left = normal_vector_left * boundary_width / 2;
 
         left_border.emplace_back(rear_point - vector_left);
