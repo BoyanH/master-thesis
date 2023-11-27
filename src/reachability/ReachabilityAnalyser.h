@@ -82,6 +82,11 @@ class ReachabilityAnalyser {
     static std::vector<reach::Polyline> createStaticObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg);
 
     /**
+     * @return the dynamic obstacles as expected by CommonRoad, created from the given obstacles_msg
+     */
+    std::map<int, std::vector<reach::Polyline>> createDynamicObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount);
+
+    /**
      * @param search_for_boundaries_beyond_section whether to search for road boundaries beyond each road section
      * corresponding to a route segment. This comes at an extra computational cost, but is required for some scenarios
      * such as 04-merge.

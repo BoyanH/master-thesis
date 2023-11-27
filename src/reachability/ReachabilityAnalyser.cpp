@@ -55,9 +55,11 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     static_obstacles.reserve(static_obstacles.size() + road_boundaries.size());
     std::move(road_boundaries.begin(), road_boundaries.end(), std::back_inserter(static_obstacles));
 
+    auto dynamic_obstacles = createDynamicObstacles(parameters.predicted_obstacles, reach_config->planning().dt, reach_config->planning().steps_computation);
+
     auto collision_checker = reach::create_curvilinear_collision_checker(
-        static_obstacles,  // static obstacles
-        std::map<int, std::vector<reach::Polyline>>(),  // dynamic obstacles
+        static_obstacles,
+        dynamic_obstacles,
         analysis.coordinate_system,
         reach_config->vehicle().ego.radius_inflation,
         reach_config->reachable_set().num_threads,
@@ -66,11 +68,10 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     );
 
     setInitialPosition(*parameters.start, rear_axle_position, *reach_config, *analysis.coordinate_system);
-    // TODO: might set planning.dt as well
 
     analysis.reachable_set = std::make_unique<reach::ReachableSet>(reach_config, collision_checker);
 
-    analysis.reachable_set->compute(0, 30);
+    analysis.reachable_set->compute(reach_config->planning().step_start, reach_config->planning().steps_computation);
 
     return analysis;
 }
@@ -373,6 +374,10 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(const a
     }
 
     return obstacles;
+}
+
+std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount){
+    return {};
 }
 
 std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
