@@ -84,7 +84,34 @@ class ReachabilityAnalyser {
     /**
      * @return the dynamic obstacles as expected by CommonRoad, created from the given obstacles_msg
      */
-    std::map<int, std::vector<reach::Polyline>> createDynamicObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount);
+    static std::map<int, std::vector<reach::Polyline>> createDynamicObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount);
+
+    /**
+     *
+     * @param trajectory
+     * @param step_size
+     * @param max_step
+     * @return the poses of a new trajectory with discrete time step of step_size, from 0th up to max_step step.
+     */
+    static std::vector<geometry_msgs::Pose> resampleTrajectory(
+        const std::vector<fub_trajectory_msgs::TrajectoryPoint> & trajectory, const ros::Duration & step_size,
+        const ros::Duration & max_step);
+
+    /**
+     * @return a pose that is the result of linearly interpolating from from to to point.
+     *         It uses the times of the two points and the desired duration at to compute the
+     *         interpolation ratio in 0..1.
+     */
+    static geometry_msgs::Pose interpolatePose(const fub_trajectory_msgs::TrajectoryPoint & from,
+                                               const fub_trajectory_msgs::TrajectoryPoint & to,
+                                               const ros::Duration & at);
+
+    /**
+     * @return a pose that is the result of linearly interpolating from from to to,
+     *         at ratio alpha. If alpha=0, the result is from, if alpha=1, the result is to.
+     */
+    static geometry_msgs::Pose interpolatePose(const geometry_msgs::Pose & from, const geometry_msgs::Pose & to,
+                                               double alpha);
 
     /**
      * @param search_for_boundaries_beyond_section whether to search for road boundaries beyond each road section

@@ -10,16 +10,17 @@
 #include <autonomos_atlas_lib/Boundary.h>
 #include <autonomos_atlas_lib/Lane.h>
 #include <autonomos_atlas_lib/Lanes.h>
-#include <autonomos_atlas_lib/RoadSection.h>
 #include <autonomos_atlas_lib/Position.h>
+#include <autonomos_atlas_lib/RoadSection.h>
 #include <autonomos_atlas_lib/Vector.h>
 #include <autonomos_obstacle_msgs/PredictedObstacle.h>
+#include <collision/solvers/geometry_queries.h>
 #include <fub_atlas_tools/HelperFunctions.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry_msgs/TransformStamped.h>
 #include <tf/exceptions.h>
 #include <tf2/LinearMath/Quaternion.h>
-#include <collision/solvers/geometry_queries.h>
+#include <tf2_eigen/tf2_eigen.h>
 
 namespace fub_reachability_based_planner::reachability {
 
@@ -376,8 +377,98 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(const a
     return obstacles;
 }
 
-std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount){
+std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicObstacles(
+    const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount) {
+    std::vector<reach::Polyline> obstacles;
+
+    for (const auto & autonomos_obstacle : obstacles_msg->obstacles) {
+        // We are only interested in non-static obstacles
+        if (autonomos_obstacle.obstacle.motion_type == autonomos_obstacle_msgs::Obstacle::MT_STATIONARY) {
+            continue;
+        }
+
+        auto trajectory = resampleTrajectory(autonomos_obstacle.trajectories[0].trajectory, ros::Duration(step_size),
+                                             ros::Duration(step_size * steps_amount));
+        ROS_INFO("Resampled trajectory");
+    }
+
     return {};
+}
+
+std::vector<geometry_msgs::Pose> ReachabilityAnalyser::resampleTrajectory(
+    const std::vector<fub_trajectory_msgs::TrajectoryPoint> & trajectory, const ros::Duration & step_size,
+    const ros::Duration & max_step) {
+    std::vector<geometry_msgs::Pose> resampled_trajectory;
+    auto current_time_step = ros::Duration(0);
+    auto current_point = trajectory.begin();
+
+    // Defines all side effects when a new interpolated trajectory point is computed
+    auto addPoint = [&resampled_trajectory, &current_time_step, &current_point,
+                     &step_size](const geometry_msgs::Pose & new_point) {
+        // Naturally, it's added to the list
+        resampled_trajectory.emplace_back(new_point);
+        // There might be other resampled points in current boundary
+        // Don't advance trajectory point pointer
+        current_point--;
+        // But advance time step
+        current_time_step += step_size;
+    };
+
+    // Traverse all sampling intervals, i.e.
+    // all pairs of trajectory points.
+    // Interpolate between them to find resampled trajectory points.
+    for (; current_point < trajectory.end() - 1; current_point++) {
+        auto next_point = current_point + 1;
+
+        if (current_point->time_from_start == current_time_step) {
+            addPoint(current_point->pose);
+        } else if (next_point->time_from_start == current_time_step) {
+            addPoint(next_point->pose);
+        } else if (current_point->time_from_start < current_time_step &&
+                   current_time_step < next_point->time_from_start) {
+            auto interpolated_pose = interpolatePose(*current_point, *next_point, current_time_step);
+            addPoint(interpolated_pose);
+        }
+
+        if (current_time_step > max_step) {
+            break;
+        }
+    }
+
+    return resampled_trajectory;
+}
+
+geometry_msgs::Pose ReachabilityAnalyser::interpolatePose(const fub_trajectory_msgs::TrajectoryPoint & from,
+                                                          const fub_trajectory_msgs::TrajectoryPoint & to,
+                                                          const ros::Duration & at) {
+    auto totalDuration = (to.time_from_start - from.time_from_start).toSec();
+    auto desiredDuration = (at - from.time_from_start).toSec();
+    auto durationFraction = desiredDuration / totalDuration;
+
+    return interpolatePose(from.pose, to.pose, durationFraction);
+}
+
+geometry_msgs::Pose ReachabilityAnalyser::interpolatePose(const geometry_msgs::Pose & from,
+                                                          const geometry_msgs::Pose & to, double alpha) {
+    // See https://answers.ros.org/question/299691/interpolation-for-between-two-poses/
+
+    // Transform poses to Eigen
+    Eigen::Affine3d affine_from, affine_to;
+    tf2::fromMsg(from, affine_from);
+    tf2::fromMsg(to, affine_to);
+
+    // Get rotation and translation components
+    Eigen::Quaternion<double> rot_from(affine_from.linear());
+    Eigen::Quaternion<double> rot_to(affine_to.linear());
+    Eigen::Vector3d trans_from = affine_from.translation();
+    Eigen::Vector3d trans_to = affine_to.translation();
+
+    // Interpolate rotation and translation components separately
+    Eigen::Affine3d result;
+    result.translation() = (1.0 - alpha) * trans_from + alpha * trans_to;
+    result.linear() = rot_from.slerp(alpha, rot_to).toRotationMatrix();
+
+    return tf2::toMsg(result);
 }
 
 std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
