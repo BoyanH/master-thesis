@@ -335,7 +335,8 @@ ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::Rout
     return {leftmost_lane->leftBoundary()->spline(), rightmost_lane->rightBoundary()->spline()};
 }
 
-std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg) {
+std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(
+    const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg) {
     std::vector<reach::Polyline> obstacles;
 
     for (const auto & autonomos_obstacle : obstacles_msg->obstacles) {
@@ -344,33 +345,8 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(const a
             continue;
         }
 
-        // TODO: That functionality can perhaps be completely reused for dynamic obstacles, on every discrete time step.
-
-        // just aliases for the main attributes
         const auto & bounding_box = autonomos_obstacle.obstacle.bounding_box;
-        const auto & size = bounding_box.size;
-        const auto & position = bounding_box.center_pose.position;
-        const auto & orientation = bounding_box.center_pose.orientation;
-
-        // create vectors from center to full obstacle size in "x" and "y" directions,
-        // rotated to match obstacle orientation. Note that we don't care about z-coordinates.
-        tf2::Quaternion orientation_quaternion {orientation.x, orientation.y, orientation.z, orientation.w};
-        auto vector_x_3d = tf2::quatRotate(orientation_quaternion, {size.x / 2, 0, 0});
-        auto vector_y_3d = tf2::quatRotate(orientation_quaternion, {0, size.y / 2, 0});
-
-        // create Eigen::Vector2d vectors from tf2::Vector3 instances
-        Eigen::Vector2d vector_x{vector_x_3d.x(), vector_x_3d.y()};
-        Eigen::Vector2d vector_y{vector_y_3d.x(), vector_y_3d.y()};
-        Eigen::Vector2d center {position.x, position.y};
-
-        // And finally the CommonRoad obstacle as polyline
-        reach::Polyline obstacle;
-        obstacle.emplace_back(center - vector_x - vector_y);
-        obstacle.emplace_back(center + vector_x - vector_y);
-        obstacle.emplace_back(center + vector_x + vector_y);
-        obstacle.emplace_back(center - vector_x + vector_y);
-        obstacle.emplace_back(center - vector_x - vector_y);
-
+        auto obstacle = createObstacle(bounding_box, bounding_box.center_pose);
         obstacles.emplace_back(obstacle);
     }
 
@@ -379,7 +355,7 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(const a
 
 std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicObstacles(
     const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount) {
-    std::vector<reach::Polyline> obstacles;
+    std::map<int, std::vector<reach::Polyline>> dynamic_obstacles;
 
     for (const auto & autonomos_obstacle : obstacles_msg->obstacles) {
         // We are only interested in non-static obstacles
@@ -387,12 +363,47 @@ std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicO
             continue;
         }
 
+        auto bounding_box = autonomos_obstacle.obstacle.bounding_box;
         auto trajectory = resampleTrajectory(autonomos_obstacle.trajectories[0].trajectory, ros::Duration(step_size),
                                              ros::Duration(step_size * steps_amount));
-        ROS_INFO("Resampled trajectory");
+
+        for (auto pose = trajectory.begin(); pose < trajectory.end(); pose++) {
+            int index = static_cast<int>(pose - trajectory.begin());
+            auto obstacle = createObstacle(bounding_box, *pose);
+            dynamic_obstacles[index].emplace_back(obstacle);
+        }
     }
 
-    return {};
+    return dynamic_obstacles;
+}
+
+reach::Polyline ReachabilityAnalyser::createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
+                                                     const geometry_msgs::Pose & pose) {
+    // just aliases for the main attributes
+    const auto & size = bounding_box.size;
+    const auto & position = pose.position;
+    const auto & orientation = pose.orientation;
+
+    // create vectors from center to full obstacle size in "x" and "y" directions,
+    // rotated to match obstacle orientation. Note that we don't care about z-coordinates.
+    tf2::Quaternion orientation_quaternion{orientation.x, orientation.y, orientation.z, orientation.w};
+    auto vector_x_3d = tf2::quatRotate(orientation_quaternion, {size.x / 2, 0, 0});
+    auto vector_y_3d = tf2::quatRotate(orientation_quaternion, {0, size.y / 2, 0});
+
+    // create Eigen::Vector2d vectors from tf2::Vector3 instances
+    Eigen::Vector2d vector_x{vector_x_3d.x(), vector_x_3d.y()};
+    Eigen::Vector2d vector_y{vector_y_3d.x(), vector_y_3d.y()};
+    Eigen::Vector2d center{position.x, position.y};
+
+    // And finally the CommonRoad obstacle as polyline
+    reach::Polyline obstacle;
+    obstacle.emplace_back(center - vector_x - vector_y);
+    obstacle.emplace_back(center + vector_x - vector_y);
+    obstacle.emplace_back(center + vector_x + vector_y);
+    obstacle.emplace_back(center - vector_x + vector_y);
+    obstacle.emplace_back(center - vector_x - vector_y);
+
+    return obstacle;
 }
 
 std::vector<geometry_msgs::Pose> ReachabilityAnalyser::resampleTrajectory(

@@ -79,12 +79,20 @@ class ReachabilityAnalyser {
     /**
      * @return the static obstacles as expected by CommonRoad, created from the given obstacles_msg
      */
-    static std::vector<reach::Polyline> createStaticObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg);
+    static std::vector<reach::Polyline> createStaticObstacles(
+        const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg);
 
     /**
      * @return the dynamic obstacles as expected by CommonRoad, created from the given obstacles_msg
      */
-    static std::map<int, std::vector<reach::Polyline>> createDynamicObstacles(const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount);
+    static std::map<int, std::vector<reach::Polyline>> createDynamicObstacles(
+        const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount);
+
+    /**
+     * @return an obstacle, as expected by CommonRoad, created from the given bounding_box and pose.
+     */
+    static reach::Polyline createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
+                                          const geometry_msgs::Pose & pose);
 
     /**
      *
