@@ -27,7 +27,6 @@ namespace fub_reachability_based_planner::reachability {
 ReachabilityAnalyser::ReachabilityAnalyser() : tfListener(tfBuffer) {
     std::string config_file_path = ros::package::getPath("fub_reachability_based_planner") + "/params/commonroad/config.yml";
     reach_config = reach::Configuration::load_configuration(config_file_path);
-    reach_config->config_planning.reference_point = reach::ReferencePoint::REAR;
 }
 ReachabilityAnalyser::~ReachabilityAnalyser() = default;
 
