@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from contextlib import contextmanager
 from dataclasses import dataclass
+from urllib.request import urlretrieve
 
 
 """
@@ -23,6 +24,11 @@ The script requires commonroad-reach. In order not to create yet another environ
 assuming this script would be used infrequently, it just states this dependency and
 fails gracefully when it is missing. See the `Dependencies` class.
 """
+
+LOOKUP_TABLE_URL_TEMPLATE = (
+    'https://gitlab.lrz.de/tum-cps/commonroad-reach/-/raw/main/external/matlab/'
+    'lut_ref_rear_wheelbase_{}.txt'
+)
 
 
 def main():
@@ -76,6 +82,25 @@ def _store(config: 'Configuration'):
         )
         out.write(serialized_config)
 
+    lookup_table_required = config.reachable_set.mode_inflation == 3
+    lookup_table_file = _get_lookup_table_file()
+    if lookup_table_required:
+        _store_lookup_table(config, lookup_table_file)
+    else:
+        lookup_table_file.unlink(missing_ok=True)
+
+
+def _store_lookup_table(config: 'Configuration', file: Path):
+    # See https://gitlab.lrz.de/tum-cps/commonroad-reach/-/blob/main/commonroad_reach/utility/configuration.py?ref_type=heads#L224
+    # and https://gitlab.lrz.de/tum-cps/commonroad-reach/-/raw/main/external/matlab/lut_ref_rear_wheelbase_35.txt
+    lookup_table_key = str(int(config.vehicle.ego.circle_distance * 10))
+    lookup_table_url = LOOKUP_TABLE_URL_TEMPLATE.format(lookup_table_key)
+
+    try:
+        urlretrieve(lookup_table_url, file)
+    except Exception as e:
+        cli_error('Failed retrieving lookup table', e)
+
 
 def _load_custom_config(d: 'Dependencies'):
     """
@@ -100,6 +125,14 @@ def _get_generated_config_file() -> Path:
     Retrieves the path to the generated configuration (config.yml)
     """
     return _get_current_dir() / 'config.yml'
+
+
+def _get_lookup_table_file() -> Path:
+    """
+    Retrieves the path to the downloaded lookup table
+    lut_lon_enlargement.txt
+    """
+    return _get_current_dir() / 'lut_lon_enlargement.csv'
 
 
 def _get_current_dir() -> Path:
