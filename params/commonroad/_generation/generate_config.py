@@ -66,6 +66,15 @@ def _store(config: 'Configuration'):
     Stores the given configuration in config.yml,
     together with a header discouraging direct edits of the file.
     """
+    lookup_table_required = config.reachable_set.mode_inflation == 3
+    lookup_table_file = _get_lookup_table_file()
+    if lookup_table_required:
+        _store_lookup_table(config, lookup_table_file)
+        config.reachable_set.path_to_lut = './lut_lon_enlargement.csv'
+    else:
+        lookup_table_file.unlink(missing_ok=True)
+        config.reachable_set.path_to_lut = ''
+
     config.save('.', 'generated')
 
     generated_config_path = Path('generated.yml')
@@ -81,13 +90,6 @@ def _store(config: 'Configuration'):
             '\n'
         )
         out.write(serialized_config)
-
-    lookup_table_required = config.reachable_set.mode_inflation == 3
-    lookup_table_file = _get_lookup_table_file()
-    if lookup_table_required:
-        _store_lookup_table(config, lookup_table_file)
-    else:
-        lookup_table_file.unlink(missing_ok=True)
 
 
 def _store_lookup_table(config: 'Configuration', file: Path):
