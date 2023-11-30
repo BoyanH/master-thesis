@@ -2,9 +2,7 @@
 #       Most notably vehicle dimensions, acceleration and velocity
 
 reachable_set:
-  # if mode_inflation == 3
-  # we need to load the lut_lon_enlargement
-  mode_inflation: 1
+  mode_inflation: 3
 
 planning:
   reference_point: REAR

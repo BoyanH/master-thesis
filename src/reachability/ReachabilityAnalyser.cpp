@@ -47,6 +47,9 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     analysis.coordinate_system = std::make_shared<geometry::CurvilinearCoordinateSystem>(
         *analysis.reference_path
     );
+    // Needed for longitudinal enlargement
+    analysis.coordinate_system->computeAndSetCurvature();
+    reach_config->planning().CLCS = analysis.coordinate_system;
 
     auto static_obstacles = createStaticObstacles(parameters.predicted_obstacles);
 
