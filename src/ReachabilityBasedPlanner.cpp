@@ -92,6 +92,7 @@ bool ReachabilityBasedPlanner::check(const fub_trajectory_planner::TrajectoryPla
     //     ROS_ERROR_THROTTLE(1, "ReachabilityBasedPlanner::check: Got no obstacles!");
     //     return false;
     // }
+    // TODO: really! Then remove null pointer checks in ReachabilityAnalyser.cpp
 
     return true;
 }
