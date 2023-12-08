@@ -130,7 +130,7 @@ add_dependencies(${PROJECT_NAME}_lib
 ## Specify libraries to link a library or executable target against
 target_link_libraries(${PROJECT_NAME}_lib
     ${catkin_LIBRARIES}
-    crreach  # TODO: add wherever necessary; used here just for testing
+    crreach
 )
 
 ## Fail build on warnings
@@ -247,7 +247,6 @@ install(DIRECTORY include/${PROJECT_NAME}/
 
 ## Mark other files for installation (e.g. launch and bag files, etc.)
 install(
-    # TODO: params also need to be installed; investigated other related files required at runtime
     DIRECTORY launch params rviz scenarios
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
