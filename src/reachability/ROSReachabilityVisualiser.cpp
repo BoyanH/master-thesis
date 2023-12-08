@@ -1,10 +1,9 @@
 #include "ROSReachabilityVisualiser.h"
-#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry/curvilinear_coordinate_system.h>
-#include <geometry_msgs/PolygonStamped.h>
 #include <ros/node_handle.h>
 #include <reachset/data_structure/reach/reach_set.hpp>
 #include "ReachabilityAnalysis.h"
+#include "reachset/data_structure/reach/reach_node.hpp"
 
 namespace fub_reachability_based_planner::reachability {
 

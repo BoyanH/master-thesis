@@ -7,39 +7,30 @@
 #include <autonomos_navigation_msgs/RouteSegment.h>
 #include <autonomos_common_types/Units.h>
 #include <autonomos_obstacle_msgs/PredictedObstacles.h>
-#include <reachset/utility/collision_checker.hpp>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <nav_msgs/Odometry.h>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
-#include <memory>
-#include <reachset/data_structure/reach/reach_set.hpp>
+// Common forward declarations
+#include "fwd/crdcGeometry.h"
+#include "fwd/creach.h"
 
 // forward declarations
-// TODO: Ask Stephan whether this is better than just including what I need...
 namespace autonomos::atlas {
 class Atlas;
 class Position;
-}
-namespace geometry {
-class CurvilinearCoordinateSystem;
-}
+}  // namespace autonomos::atlas
 namespace reach {
 class Configuration;
 }
 namespace fub_trajectory_planner {
 struct TrajectoryPlannerParameters;
 }
-// TODO
-// Can't forward declare typedef like that...
-//namespace geometry {
-//typedef EigenPolyline;
-//}
+namespace fub_reachability_based_planner::reachability {
+struct ReachabilityAnalysis;
+}
 
 namespace fub_reachability_based_planner::reachability {
-
-// forward declarations
-struct ReachabilityAnalysis;
 
 class ReachabilityAnalyser {
    public:

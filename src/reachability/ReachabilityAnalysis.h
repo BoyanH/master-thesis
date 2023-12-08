@@ -1,11 +1,15 @@
 #pragma once
 
-#include <collision/collision_checker.h>
-#include <reachset/data_structure/configuration.hpp>
-#include <reachset/data_structure/reach/reach_set.hpp>
+#include "fwd/crdcGeometry.h"
+#include "fwd/creach.h"
 
 namespace fub_reachability_based_planner::reachability {
 struct ReachabilityAnalysis {
+    ReachabilityAnalysis();
+    ~ReachabilityAnalysis();
+    ReachabilityAnalysis(ReachabilityAnalysis &&) noexcept;
+    ReachabilityAnalysis & operator=(ReachabilityAnalysis &&) noexcept;
+
     std::unique_ptr<geometry::EigenPolyline> reference_path;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> coordinate_system;
     std::unique_ptr<reach::ReachableSet> reachable_set;

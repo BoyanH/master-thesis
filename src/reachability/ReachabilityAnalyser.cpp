@@ -14,13 +14,13 @@
 #include <autonomos_atlas_lib/RoadSection.h>
 #include <autonomos_atlas_lib/Vector.h>
 #include <autonomos_obstacle_msgs/PredictedObstacle.h>
-#include <collision/solvers/geometry_queries.h>
 #include <fub_atlas_tools/HelperFunctions.h>
-#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <geometry_msgs/TransformStamped.h>
 #include <tf/exceptions.h>
 #include <tf2/LinearMath/Quaternion.h>
 #include <tf2_eigen/tf2_eigen.h>
+#include <reachset/data_structure/reach/reach_set.hpp>
+#include <reachset/utility/collision_checker.hpp>
 
 namespace fub_reachability_based_planner::reachability {
 

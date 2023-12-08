@@ -1,20 +1,9 @@
-#include <ros/package.h>
-
-#include <autonomos_atlas_lib/Lane.h>
-#include <autonomos_atlas_lib/LaneId.h>
-#include <autonomos_atlas_lib/Lanes.h>
-#include <autonomos_atlas_lib/RoadSection.h>
-#include <autonomos_atlas_lib/RoadSections.h>
-#include <autonomos_atlas_lib/Spline.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
-#include <visualization_msgs/MarkerArray.h>
-
-#include <reachset/utility/collision_checker.hpp>
-
+#include <ros/package.h>
+#include "reachability/NullReachabilityVisualiser.h"
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "reachability/ReachabilityVisualiser.h"
-#include "reachability/NullReachabilityVisualiser.h"
 
 namespace fub_reachability_based_planner {
 

@@ -1,25 +1,12 @@
 #pragma once
 
-// TODO: Clean up includes here and in the implementation.
-//       These are leftovers from the initial quick&dirty implementation.
-
-// CommonRoad Drivability Checker:
-// Definition of EigenPolyline, the type representing a reference path
-#include <geometry/util.h>
-// Curvilinear (Frenet) coordinate system
-#include <geometry/curvilinear_coordinate_system.h>
-
-#include <autonomos_atlas_lib/Position.h>
-#include <autonomos_navigation_msgs/Route.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_trajectory_planner/TrajectoryPlanner.h>
-#include <visualization_msgs/MarkerArray.h>
-#include <reachset/data_structure/reach/reach_set.hpp>
+
 
 namespace fub_reachability_based_planner {
 
 // Forward declarations
-// TODO: Create headers for these?
 namespace reachability {
 class ReachabilityAnalyser;
 class ReachabilityAnalysis;

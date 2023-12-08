@@ -1,29 +1,29 @@
 #pragma once
 
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
-#include <geometry/util.h>
 #include <geometry_msgs/PolygonStamped.h>
 #include <jsk_recognition_msgs/PolygonArray.h>
 #include <ros/publisher.h>
 #include <visualization_msgs/MarkerArray.h>
-#include <reachset/data_structure/reach/reach_set.hpp>
+#include <vector>
 #include "ReachabilityVisualiser.h"
+// Common forward declarations
+#include "fwd/crdcGeometry.h"
+#include "fwd/creach.h"
 
 // forward declarations
 namespace ros {
 class NodeHandle;
 }
-namespace reach {
-class ReachNode;
-}
-namespace geometry {
-class CurvilinearCoordinateSystem;
+namespace fub_reachability_based_planner::reachability {
+struct ReachabilityAnalysis;
 }
 
 namespace fub_reachability_based_planner::reachability {
-// forward declarations
-struct ReachabilityAnalysis;
 
+/**
+ * Visualizes the reachability analysis in ROS (rviz)
+ */
 class ROSReachabilityVisualiser : public ReachabilityVisualiser {
    public:
     ROSReachabilityVisualiser(ros::NodeHandle & nh);
@@ -81,7 +81,6 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
 
     static geometry_msgs::PolygonStamped convertReachableSetInCoordinateSystemToPolygon(
         const reach::ReachNode & node, const geometry::CurvilinearCoordinateSystem & coordinate_system);
-
 
     visualization_msgs::MarkerArray createReferencePathMessage();
     jsk_recognition_msgs::PolygonArray createReachableSetsMessage();
