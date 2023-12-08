@@ -40,13 +40,17 @@ find_package(catkin REQUIRED COMPONENTS
 find_package(fub_cmake REQUIRED)
 include(FUB)
 
-# TODO: document
+# Python package for scenario conversion between CommonRoad and Atlas
+# Must be called before generate_dynamic_reconfigure_options
+# See https://docs.ros.org/en/jade/api/catkin/html/user_guide/setup_dot_py.html
 catkin_python_setup()
 
 #######################################
 ## dynamic_reconfigure configuration ##
 #######################################
 
+# Note that these scripts can't use the virtual environment,
+# so the dependencies in requirements.txt are not available.
 generate_dynamic_reconfigure_options(
     cfg/ReachabilityBasedPlanner.cfg
     cfg/Scenario.cfg
