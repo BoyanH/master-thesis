@@ -45,10 +45,10 @@ class ReachabilityAnalyser {
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
      */
-    geometry::EigenPolyline computeReferencePath(
-        const autonomos::atlas::ConstLanePtr& initial_lane,
+    static geometry::EigenPolyline createReferencePath(
+        const autonomos::atlas::ConstLanePtr & initial_lane,
         const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
-        const std::shared_ptr<autonomos::atlas::Atlas const>& map)  const;
+        const std::shared_ptr<autonomos::atlas::Atlas const> & map, double resolution);
 
     /**
      * @return the closest lane to the start position in the planning problem
@@ -119,10 +119,10 @@ class ReachabilityAnalyser {
      * @return the road boundaries created from the given segments, in the
      *         format expected by CommonRoad, i.e. a vector of polylines.
      */
-    std::vector<reach::Polyline> createRoadBoundaries(
+    static std::vector<reach::Polyline> createRoadBoundaries(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
-        bool search_for_boundaries_beyond_section) const;
+        const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config);
 
     /**
      * Creates road boundary obstacles from the given boundary,

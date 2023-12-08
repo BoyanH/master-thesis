@@ -42,8 +42,7 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     auto route_segments = getRouteSegmentsIncludingInitialLane(parameters, initial_lane);
 
     analysis.reference_path = std::make_unique<geometry::EigenPolyline>(
-        computeReferencePath(initial_lane, route_segments, parameters.map)
-    );
+        createReferencePath(initial_lane, route_segments, parameters.map, config_.reference_path_resolution));
     analysis.coordinate_system = std::make_shared<geometry::CurvilinearCoordinateSystem>(
         *analysis.reference_path
     );
@@ -53,7 +52,7 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
 
     auto static_obstacles = createStaticObstacles(parameters.predicted_obstacles);
 
-    auto road_boundaries = createRoadBoundaries(parameters, route_segments, config_.search_for_boundaries_beyond_section);
+    auto road_boundaries = createRoadBoundaries(parameters, route_segments, config_);
     // road_boundaries are treated as static obstacles. Move them!
     static_obstacles.reserve(static_obstacles.size() + road_boundaries.size());
     std::move(road_boundaries.begin(), road_boundaries.end(), std::back_inserter(static_obstacles));
@@ -79,10 +78,10 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     return analysis;
 }
 
-geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
-    const autonomos::atlas::ConstLanePtr& initial_lane,
+geometry::EigenPolyline ReachabilityAnalyser::createReferencePath(
+    const autonomos::atlas::ConstLanePtr & initial_lane,
     const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
-    const std::shared_ptr<autonomos::atlas::Atlas const>& map) const {
+    const std::shared_ptr<autonomos::atlas::Atlas const> & map, double resolution) {
     geometry::EigenPolyline reference_path;
 
     // This always represents continuing to drive forward on the next lane
@@ -104,7 +103,7 @@ geometry::EigenPolyline ReachabilityAnalyser::computeReferencePath(
         // Ensure we sample at least two points per section and 3 in total
         int points_to_sample = segments.size() == 1 ? 3 : 2;
         vector<autonomos::atlas::Position> optimal_trajectory = sampleAtLeastNPointsWithResolutionFrom(
-            points_to_sample, config_.reference_path_resolution * meters, optimal_spline);
+            points_to_sample, resolution * meters, optimal_spline);
 
         // Sample an equally sized trajectory of continuing on the current lane
         auto current_spline = current_lane->drive();
@@ -495,20 +494,20 @@ geometry_msgs::Pose ReachabilityAnalyser::interpolatePose(const geometry_msgs::P
 std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
-    bool search_for_boundaries_beyond_section) const {
+    const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config) {
     std::vector<reach::Polyline> boundary_obstacles;
 
     for (const auto & segment : segments) {
         auto [left_boundary, right_boundary] =
-            getLeftRightBoundary(segment, parameters.map, search_for_boundaries_beyond_section);
+            getLeftRightBoundary(segment, parameters.map, config.search_for_boundaries_beyond_section);
         for (const auto & boundary : {left_boundary, right_boundary}) {
             auto boundary_points =
-                sampleAtLeastNPointsWithResolutionFrom(2, config_.road_boundary_resolution * meters, boundary);
+                sampleAtLeastNPointsWithResolutionFrom(2, config.road_boundary_resolution * meters, boundary);
 
-            if (config_.boundary_creation_method == ReachabilityBasedPlanner_commonroad_obb) {
-                addBoundaryObstaclesCommonRoad(boundary_points, config_.road_boundary_width, boundary_obstacles);
-            } else if (config_.boundary_creation_method == ReachabilityBasedPlanner_monolithic) {
-                addBoundaryObstaclesMonolithic(boundary_points, config_.road_boundary_width, boundary_obstacles);
+            if (config.boundary_creation_method == ReachabilityBasedPlanner_commonroad_obb) {
+                addBoundaryObstaclesCommonRoad(boundary_points, config.road_boundary_width, boundary_obstacles);
+            } else if (config.boundary_creation_method == ReachabilityBasedPlanner_monolithic) {
+                addBoundaryObstaclesMonolithic(boundary_points, config.road_boundary_width, boundary_obstacles);
             } else {
                 throw PlanningException("Unknown boundary_creation_method provided.");
             }
