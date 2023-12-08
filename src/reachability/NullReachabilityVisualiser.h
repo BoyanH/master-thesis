@@ -11,17 +11,17 @@ namespace fub_reachability_based_planner::reachability {
  */
 class NullReachabilityVisualiser : public ReachabilityVisualiser {
    public:
-    ~NullReachabilityVisualiser() = default;
+    ~NullReachabilityVisualiser() override = default;
 
-    void visualise(const ReachabilityAnalysis & /* analysis */) {
+    void visualise(const ReachabilityAnalysis & /* analysis */) override {
         // Do nothing.
     }
 
-    virtual void clear() {
+    void clear() override {
         // Do nothing.
     }
 
-    virtual void setConfig(ReachabilityBasedPlannerConfig & /* config */) {
+    void setConfig(ReachabilityBasedPlannerConfig & /* config */) override {
         // Do nothing.
     }
 };

@@ -26,18 +26,18 @@ namespace fub_reachability_based_planner::reachability {
  */
 class ROSReachabilityVisualiser : public ReachabilityVisualiser {
    public:
-    ROSReachabilityVisualiser(ros::NodeHandle & nh);
-    virtual ~ROSReachabilityVisualiser();
+    explicit ROSReachabilityVisualiser(ros::NodeHandle & nh);
+    ~ROSReachabilityVisualiser() override;
 
-    void visualise(const ReachabilityAnalysis & analysis);
+    void visualise(const ReachabilityAnalysis & analysis) override;
 
-    void clear();
+    void clear() override;
 
     /** Sets the current dynamic configuration.
      **
      ** @param config
      */
-    void setConfig(ReachabilityBasedPlannerConfig & config);
+    void setConfig(ReachabilityBasedPlannerConfig & config) override;
 
    private:
     /**
@@ -65,7 +65,7 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
      * detail might not be needed for many (straight) scenarios. A subsampled
      * coordinate system is hence used for visualization.
      */
-    std::shared_ptr<geometry::CurvilinearCoordinateSystem> createVisualizationCoordinateSystem(
+    static std::shared_ptr<geometry::CurvilinearCoordinateSystem> createVisualizationCoordinateSystem(
         const ReachabilityAnalysis & analysis, int compaction_factor);
 
     /**
@@ -82,8 +82,8 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
     static geometry_msgs::PolygonStamped convertReachableSetInCoordinateSystemToPolygon(
         const reach::ReachNode & node, const geometry::CurvilinearCoordinateSystem & coordinate_system);
 
-    visualization_msgs::MarkerArray createReferencePathMessage();
-    jsk_recognition_msgs::PolygonArray createReachableSetsMessage();
+    static visualization_msgs::MarkerArray createReferencePathMessage();
+    static jsk_recognition_msgs::PolygonArray createReachableSetsMessage();
 
     /// Publishers
     ros::Publisher pub_ref_path_;
