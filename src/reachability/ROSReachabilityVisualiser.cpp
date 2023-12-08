@@ -106,11 +106,6 @@ void ROSReachabilityVisualiser::visualizeReachableSetsAtSteps(const Reachability
                                                     *visualization_coordinate_system);
 }
 
-// TODO: This signature is bad!
-//       I want to fall back to the original coordinate system when something goes wrong,
-//       ideally without copying it. In fact, you can't copy a geometry::CurvilinearCoordinateSystem!
-//       So the only option is to reuse the shared_ptr of the original system, which forces me to create
-//       a shared_ptr for the visualization system which would otherwise be fine on the stack.
 std::shared_ptr<geometry::CurvilinearCoordinateSystem> ROSReachabilityVisualiser::createVisualizationCoordinateSystem(
     const ReachabilityAnalysis & analysis, int compaction_factor) {
     if (compaction_factor == 1) {
