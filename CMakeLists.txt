@@ -2,8 +2,6 @@
 # See #13, commonroad-reach#3, #16
 cmake_minimum_required(VERSION 3.25)
 project(fub_reachability_based_planner)
-
-# TODO: Here? Make explicit
 set(CMAKE_CXX_STANDARD 17)
 
 # Using the planner as plugin in fub_navigation
