@@ -16,9 +16,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
    public:
     void onInit() override {
         ros::NodeHandle nh = getNodeHandle();
-        // TODO: what do we need the private handle for?
-        //       Does this not allow other nodes to subscribe to so published topics?
-        ros::NodeHandle pnh = getPrivateNodeHandle();
+
+        /// Initialize pImpls
         reachability_visualizer_ = std::make_shared<reachability::ROSReachabilityVisualiser>(nh);
         planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>(reachability_visualizer_);
 
@@ -52,6 +51,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         );
 
         /// init dynamic config (this will start the timer)
+        // private handle used so that config is specific to this nodelet's namespace
+        ros::NodeHandle pnh = getPrivateNodeHandle();
         config_server_ = boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> >(pnh);
         dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>::CallbackType
             reconfigure_callback;
@@ -126,7 +127,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
      */
     void onObstaclesPredicted(autonomos_obstacle_msgs::PredictedObstaclesPtr const & msg) {
         std::unique_lock<std::mutex> lock(mutex_);
-        // TODO: should I make another pointer like in AtlasRoadFollowerNodelet? Why?!?
         predicted_obstacles_msg_ = msg;
     }
 
