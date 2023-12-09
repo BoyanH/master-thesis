@@ -514,7 +514,6 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createRoadBoundaries(
         }
     }
 
-    ROS_INFO("#Road boundary obstacles: %zu", boundary_obstacles.size());
     return boundary_obstacles;
 }
 
