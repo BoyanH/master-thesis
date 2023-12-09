@@ -2,7 +2,7 @@
 #       Most notably vehicle dimensions, acceleration and velocity
 
 reachable_set:
-  mode_inflation: 3
+  mode_inflation: 1
 
 planning:
   reference_point: REAR
