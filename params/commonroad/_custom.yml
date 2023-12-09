@@ -1,0 +1,19 @@
+# TODO: customize for Mig
+#       Most notably vehicle dimensions, acceleration and velocity
+
+reachable_set:
+  mode_inflation: 1
+
+planning:
+  reference_point: REAR
+
+vehicle:
+  ego:
+    a_lon_max: 6
+    a_lon_min: -6
+    a_max: 8.0      # Default
+    v_lat_max: 4.0  # Default
+    v_lat_min: -4.0 # Default
+    v_lon_max: 20.0
+    v_lon_min: 0.0
+    v_max: 30.0     # Default

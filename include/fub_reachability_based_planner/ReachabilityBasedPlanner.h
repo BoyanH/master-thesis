@@ -1,10 +1,17 @@
 #pragma once
 
-#include <autonomos_navigation_msgs/Route.h>
-#include <fub_trajectory_planner/TrajectoryPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
+#include <fub_trajectory_planner/TrajectoryPlanner.h>
+
 
 namespace fub_reachability_based_planner {
+
+// Forward declarations
+namespace reachability {
+class ReachabilityAnalyser;
+class ReachabilityAnalysis;
+class ReachabilityVisualiser;
+}
 
 /** ReachabilityBasedPlanner class. Contains the general functionality of this package.
  **
@@ -15,6 +22,8 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
     /** Constructor.
      */
     ReachabilityBasedPlanner();
+
+    ReachabilityBasedPlanner(std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_);
 
     /** Destructor.
      */
@@ -28,6 +37,8 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
 
     // TrajectoryPlanner interface
 
+    void initialize(ros::NodeHandle &node_handle, ros::NodeHandle &private_node_handle) override;
+
     bool check(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
     void update(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
@@ -36,7 +47,22 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
    private:
+    /// pointer to dynamic reconfigure service
+    boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>> config_server_;
+
+    /// dnyamic reconfigure callback
+    void onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig &config, uint32_t level);
+
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
+
+    /// pointers to algorithm implementations
+    std::unique_ptr<reachability::ReachabilityAnalyser> reachability_analyser;
+
+    /// pointers to algorithm results
+    std::unique_ptr<reachability::ReachabilityAnalysis> reachability_analysis;
+
+    /// pointers to visualization implementations
+    std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer;
 };
-}
+}  // namespace fub_reachability_based_planner

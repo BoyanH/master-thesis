@@ -1,9 +1,8 @@
-# Tested with cmake 3.27.6,
-# but fails if this is set as minimum version
-# due to caktin not supporting latest policies
-# See #13 and commonroad-reach#3
-cmake_minimum_required(VERSION 3.18)
+# Tested with cmake 3.27.6
+# See #13, commonroad-reach#3, #16
+cmake_minimum_required(VERSION 3.25)
 project(fub_reachability_based_planner)
+set(CMAKE_CXX_STANDARD 17)
 
 # Using the planner as plugin in fub_navigation
 # requires us to build shared libraries
@@ -23,12 +22,15 @@ find_package(catkin REQUIRED COMPONENTS
     dynamic_reconfigure
     nodelet
     roscpp
+    tf2
     catkin_virtualenv
+    jsk_recognition_msgs
     autonomos_atlas_ros
     autonomos_common_types
     autonomos_obstacle_msgs
     fub_trajectory_planner
     fub_obstacle_tools
+    fub_atlas_tools
 )
 
 ################################
@@ -38,13 +40,17 @@ find_package(catkin REQUIRED COMPONENTS
 find_package(fub_cmake REQUIRED)
 include(FUB)
 
-# TODO: document
+# Python package for scenario conversion between CommonRoad and Atlas
+# Must be called before generate_dynamic_reconfigure_options
+# See https://docs.ros.org/en/jade/api/catkin/html/user_guide/setup_dot_py.html
 catkin_python_setup()
 
 #######################################
 ## dynamic_reconfigure configuration ##
 #######################################
 
+# Note that these scripts can't use the virtual environment,
+# so the dependencies in requirements.txt are not available.
 generate_dynamic_reconfigure_options(
     cfg/ReachabilityBasedPlanner.cfg
     cfg/Scenario.cfg
@@ -75,11 +81,13 @@ catkin_package(
 #    ${PROJECT_NAME}_msgs
         dynamic_reconfigure
         nodelet
+        jsk_recognition_msgs
         autonomos_atlas_ros
         autonomos_common_types
         autonomos_obstacle_msgs
         fub_trajectory_planner
         fub_obstacle_tools
+        fub_atlas_tools
 #    DEPENDS ... (e.g. eigen opencv)
 )
 
@@ -107,6 +115,9 @@ include_directories(SYSTEM
 ## Declare a cpp library
 add_library(${PROJECT_NAME}_lib
     src/ReachabilityBasedPlanner.cpp
+    src/reachability/ReachabilityAnalysis.cpp
+    src/reachability/ReachabilityAnalyser.cpp
+    src/reachability/NullReachabilityVisualiser.h
 )
 
 ## Add cmake target dependencies of the executable/library
@@ -119,8 +130,24 @@ add_dependencies(${PROJECT_NAME}_lib
 ## Specify libraries to link a library or executable target against
 target_link_libraries(${PROJECT_NAME}_lib
     ${catkin_LIBRARIES}
-    crreach  # TODO: add wherever necessary; used here just for testing
+    crreach
 )
+
+## Fail build on warnings
+target_compile_options(${PROJECT_NAME}_lib PRIVATE
+        # Default set of warn-about-everything flags
+        -Werror -Wall -Wextra -pedantic-errors -Wconversion -Wsign-conversion
+        # Some flags disabled from fub_cmake, which I do want for now
+        -Wunused-variable
+        -Wunused-function
+        -Wunused-parameter
+        -Wunused-local-typedefs
+        -Wsign-compare
+        -Wlong-long
+        -Wmissing-field-initializers
+        -Wdeprecated-declarations
+)
+set_property(TARGET ${PROJECT_NAME}_lib PROPERTY COMPILE_WARNING_AS_ERROR ON)
 
 ##################
 ## Build plugin ##
@@ -143,6 +170,7 @@ target_link_libraries(${PROJECT_NAME}_plugin
 ## the library path in nodelet_plugins.xml refers to this file
 add_library(${PROJECT_NAME}_nodelet
     src/ReachabilityBasedPlannerNodelet.cpp
+    src/reachability/ROSReachabilityVisualiser.cpp
 )
 
 add_dependencies(${PROJECT_NAME}_nodelet
@@ -219,7 +247,7 @@ install(DIRECTORY include/${PROJECT_NAME}/
 
 ## Mark other files for installation (e.g. launch and bag files, etc.)
 install(
-    DIRECTORY launch
+    DIRECTORY launch params rviz scenarios
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
 

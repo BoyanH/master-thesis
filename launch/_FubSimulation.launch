@@ -92,6 +92,12 @@
             <arg name="nodelet_manager"    value="/$(arg nodelet_manager)" />
             <arg name="obstacles_topic"    value="obstacles" />
             <arg name="predicted_obstacles_topic"    value="predicted_obstacles" />
+            <!-- Use same step size as simulation -->
+            <!--
+                WARNING: Doesn't work! See autoauto/fub_obstacle_prediction#1
+                Handled via ReachabilityAnalyser::resampleTrajectory()
+            -->
+            <arg name="prediction_stepsize"          value="0.1"/>
         </include>
 
         <group>

@@ -1,14 +1,14 @@
 #include <nodelet/nodelet.h>
 #include <ros/ros.h>
 
-#include <dynamic_reconfigure/server.h>
 #include <autonomos_atlas_ros/AtlasReceiver.h>
-#include <autonomos_navigation_msgs/Route.h>
 #include <autonomos_obstacle_msgs/PredictedObstacles.h>
+#include <dynamic_reconfigure/server.h>
 #include <fub_obstacle_tools/TfTransformation.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
+#include "reachability/ROSReachabilityVisualiser.h"
 
 namespace fub_reachability_based_planner {
 
@@ -16,11 +16,10 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
    public:
     void onInit() override {
         ros::NodeHandle nh = getNodeHandle();
-        // TODO: what do we need the private handle for?
-        //       Does this not allow other nodes to subscribe to so published topics?
-        ros::NodeHandle pnh = getPrivateNodeHandle();
 
-        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>();
+        /// Initialize pImpls
+        reachability_visualizer_ = std::make_shared<reachability::ROSReachabilityVisualiser>(nh);
+        planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>(reachability_visualizer_);
 
         /// Publisher
         pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
@@ -52,6 +51,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         );
 
         /// init dynamic config (this will start the timer)
+        // private handle used so that config is specific to this nodelet's namespace
+        ros::NodeHandle pnh = getPrivateNodeHandle();
         config_server_ = boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> >(pnh);
         dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>::CallbackType
             reconfigure_callback;
@@ -80,10 +81,16 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         params.map_annotations = annotations_;
         params.laneroute = planned_route_;
 
+        // Have already copied everything required,
+        // allow for new messages to be received while planning
+        lock.unlock();
+
         // call planner
         fub_trajectory_msgs::TrajectoryPtr trajectory_ptr = nullptr;
         if (planner_ptr_->check(params)) {
             trajectory_ptr = planner_ptr_->plan(params);
+        } else {
+            reachability_visualizer_->clear();
         }
 
         if (trajectory_ptr && trajectory_ptr->trajectory.size() > 1) {
@@ -120,7 +127,6 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
      */
     void onObstaclesPredicted(autonomos_obstacle_msgs::PredictedObstaclesPtr const & msg) {
         std::unique_lock<std::mutex> lock(mutex_);
-        // TODO: should I make another pointer like in AtlasRoadFollowerNodelet? Why?!?
         predicted_obstacles_msg_ = msg;
     }
 
@@ -137,8 +143,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         std::shared_ptr<autonomos::atlas::annotation::Annotations> annotations
     ) {
         std::unique_lock<std::mutex> lock(mutex_);
-        atlas_ = map;
-        annotations_ = annotations;
+        atlas_ = std::move(map);
+        annotations_ = std::move(annotations);
     }
 
     /// timer triggering our execution
@@ -170,9 +176,11 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     /// frame transformer for predicted obstacles
     fub_obstacle_tools::ObstacleTfTransformer tf_transformer_;
 
+    std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_;
+
     std::mutex mutex_;
 };
-}
+}  // namespace fub_reachability_based_planner
 
 #include <pluginlib/class_list_macros.h>
 PLUGINLIB_EXPORT_CLASS(fub_reachability_based_planner::ReachabilityBasedPlannerNodelet, nodelet::Nodelet);
