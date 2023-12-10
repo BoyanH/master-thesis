@@ -338,10 +338,6 @@ ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::Rout
 
 std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(
     const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg) {
-    if (obstacles_msg == nullptr) {
-        return {};
-    }
-
     std::vector<reach::Polyline> obstacles;
 
     for (const auto & autonomos_obstacle : obstacles_msg->obstacles) {
@@ -360,10 +356,6 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(
 
 std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicObstacles(
     const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount) {
-    if (obstacles_msg == nullptr) {
-        return {};
-    }
-
     std::map<int, std::vector<reach::Polyline>> dynamic_obstacles;
 
     for (const auto & autonomos_obstacle : obstacles_msg->obstacles) {
