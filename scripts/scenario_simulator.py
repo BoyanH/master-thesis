@@ -298,8 +298,7 @@ class ScenarioSimulator(rospy.SubscribeListener):
         for the current simulation step.
         """
         obstacles_at_step = self.scenario.obstacles_at(step)
-        if obstacles_at_step.obstacles:
-            self.obstacle_publisher.publish(obstacles_at_step)
+        self.obstacle_publisher.publish(obstacles_at_step)
 
         traffic_lights_states_at_step = self.scenario.traffic_light_states_at(step)
         if traffic_lights_states_at_step:

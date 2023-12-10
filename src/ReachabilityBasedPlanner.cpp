@@ -73,15 +73,12 @@ bool ReachabilityBasedPlanner::check(const fub_trajectory_planner::TrajectoryPla
         return false;
     }
 
-    // TODO: The simulation does not publish empty obstacle messages.
-    //       This should be resolved with #9
-    // if (parameters.predicted_obstacles == nullptr) {
-    //     // NOTE: it is okay if the message contains no obstacles,
-    //     // but a missing message is a red flag!
-    //     ROS_ERROR_THROTTLE(1, "ReachabilityBasedPlanner::check: Got no obstacles!");
-    //     return false;
-    // }
-    // TODO: really! Then remove null pointer checks in ReachabilityAnalyser.cpp
+    if (parameters.predicted_obstacles == nullptr) {
+        // NOTE: it is okay if the message contains no obstacles,
+        // but a missing message is a red flag!
+        ROS_ERROR_THROTTLE(1, "ReachabilityBasedPlanner::check: Got no obstacles!");
+        return false;
+    }
 
     return true;
 }
