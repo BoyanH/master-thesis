@@ -40,6 +40,8 @@ void rangeSimple(std::function<void(const int &)> yield, int n) {
  * that can be iterated.
  *
  * TODO: why does the argument to generator have to be a function pointer (via signature) and not a std::function
+ * TODO: We should be able to extract this functionality in a Generator class, providing a virtual method
+ *       instead of wrapping a function with another (which is more of a thing in Python but as evident ugly in C++)
  */
 template<typename R, typename ...Args>
 std::function<typename boost::coroutines2::coroutine<R>::pull_type(Args...)> generator(void(*function)(std::function<void(const R &)>, Args...)) {
@@ -101,27 +103,30 @@ TEST(BoostCoroutine, IteratingCoroutines) {
         n++;
     }
 
-    EXPECT_EQ(n, 10) << "range(10) produces 10 elements.";
+    EXPECT_EQ(n, 10) << "range(10).size() == 10";
     EXPECT_FALSE(rangeTen) << "range(10) exhausted after iteration";
 }
 
 TEST(BoostCoroutine, SimplifiedGeneratorInterface) {
     int n = 0;
+    // yeah, range(10) seems nice, but check definition - it's hard-coded
     for (auto & i : range(10)) {
         n++;
     }
 
-    EXPECT_EQ(n, 10) << "range(10) produces 10 elements.";
+    EXPECT_EQ(n, 10) << "range(10).size() == 10";
 }
 
 TEST(BoostCoroutine, BoostIndependentImplementationWithSimpleInterface) {
     int n = 0;
     int last;
-    for (auto & i : generator(rangeSimple)(15)) {
+    // that really is somewhat nicer, but return value is again pull_type
+    auto range = generator(rangeSimple);
+    for (auto & i : range(15)) {
         n++;
         last = i;
     }
 
-    EXPECT_EQ(n, 15);
-    EXPECT_EQ(last, 14);
+    EXPECT_EQ(n, 15) << "range(15).size() == 15";
+    EXPECT_EQ(last, 14) << "range(15)[14] == 15";
 }
