@@ -260,11 +260,19 @@ install(
 ## Testing ##
 #############
 
-## Add gtest based cpp test target and link libraries
-# catkin_add_gtest(${PROJECT_NAME}-test test/test_example.cpp)
-# if(TARGET ${PROJECT_NAME}-test)
-#   target_link_libraries(${PROJECT_NAME}-test ${PROJECT_NAME})
-# endif()
+if(CATKIN_ENABLE_TESTING)
+    include_directories(src)
+
+    catkin_add_gtest(${PROJECT_NAME}-test
+            test/exploratory/testGTest.cpp
+    )
+
+    target_link_libraries(${PROJECT_NAME}-test
+        ${PROJECT_NAME}_lib
+        ${catkin_LIBRARIES}
+        ${GTEST_BOTH_LIBRARIES}
+    )
+endif()
 
 ## Add folders to be run by python nosetests
 # catkin_add_nosetests(test)
