@@ -48,12 +48,12 @@ class Generator {
    public:
     Generator(std::unique_ptr<pull_type> pull) { _pull = std::move(pull); };
 
-    iterator begin() {
+    iterator begin() const {
         auto it = boost::coroutines2::detail::begin(*_pull);
         return iterator(it);
     }
 
-    iterator end() {
+    iterator end() const {
         auto it = boost::coroutines2::detail::end(*_pull);
         return iterator(it);
     }
@@ -63,7 +63,7 @@ template <typename R>
 using Yield = std::function<void(const R &)>;
 
 template <typename R>
-using YieldFrom = std::function<void(Generator<R>)>;
+using YieldFrom = std::function<void(const Generator<R> &)>;
 
 template <typename R, typename... Args>
 class GeneratorFunction {
@@ -74,26 +74,43 @@ class GeneratorFunction {
     using boost_iterator = typename pull_coroutine::iterator;
 
    public:
-    using Fn = void (*)(Yield<R>, YieldFrom<R>, Args...);
+    using FnY = void (*)(Yield<R>, Args...);
+    using FnYF = void (*)(YieldFrom<R>, Args...);
+    using FnYYF = void (*)(Yield<R>, YieldFrom<R>, Args...);
 
-    GeneratorFunction(Fn fn) { _fn = fn; }
+    GeneratorFunction(FnY fny) { _fny = fny; }
+
+    GeneratorFunction(FnYF fnyf) { _fnyf = fnyf; }
+
+    GeneratorFunction(FnYYF fnyyf) { _fnyyf = fnyyf; }
 
     Generator<R> operator()(Args... args) {
-        Fn fn = _fn;
-        std::unique_ptr<pull_type> pull = std::make_unique<pull_type>([&fn, &args...](push_type & sink) {
-            auto delegateSingleValueToSink = [&sink](const R & r) { sink(r); };
-            auto delegateGeneratorToSink = [&sink](Generator<R> generator) {
+        std::unique_ptr<pull_type> pull = std::make_unique<pull_type>([this, &args...](push_type & sink) {
+            auto yield = [&sink](const R & r) { sink(r); };
+            auto yield_from = [&sink](const Generator<R> & generator) {
                 for (auto & value : generator) {
                     sink(value);
                 }
             };
-            fn(delegateSingleValueToSink, delegateGeneratorToSink, args...);
+
+            if (this->_fny.has_value()) {
+                _fny.value()(yield, args...);
+            }
+            else if (this->_fnyf.has_value()) {
+                _fnyf.value()(yield_from, args...);
+            }
+            else if (this->_fnyyf.has_value()) {
+                _fnyyf.value()(yield, yield_from, args...);
+            }
         });
 
         return Generator<R>(std::move(pull));
     }
 
    private:
-    Fn _fn;
+    std::optional<FnY> _fny;
+    std::optional<FnYF> _fnyf;
+    std::optional<FnYYF> _fnyyf;
+
 };
 }  // namespace fub_reachability_based_planner::coroutine
