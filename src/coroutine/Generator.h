@@ -20,13 +20,13 @@ class Generator {
         iterator(boost_iterator it) { _it = it; };
 
         // type traits for an iterator
-        typedef std::input_iterator_tag iterator_category;
-        typedef typename std::remove_reference<R>::type value_type;
-        typedef std::ptrdiff_t difference_type;
-        typedef value_type * pointer;
-        typedef value_type & reference;
-        typedef pointer pointer_t;
-        typedef reference reference_t;
+        using iterator_category = std::input_iterator_tag;
+        using value_type = typename std::remove_reference<R>::type;
+        using difference_type = std::ptrdiff_t;
+        using pointer = value_type *;
+        using reference = value_type &;
+        using pointer_t = pointer;
+        using reference_t = reference;
 
         bool operator==(iterator const & other) const noexcept { return other._it == _it; }
 
