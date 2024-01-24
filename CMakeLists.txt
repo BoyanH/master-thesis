@@ -13,7 +13,6 @@ option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
 ######################################
 include(external/commonroad_reach.cmake)
 
-# TODO: research COMPONENTS ... REQUIRED vs REQUIRED COMPONENTS
 set(BOOST_MIN_VERSION "1.66.0")
 find_package(Boost ${BOOST_MIN_VERSION} COMPONENTS context coroutine date_time thread system program_options regex REQUIRED)
 
@@ -134,7 +133,6 @@ add_dependencies(${PROJECT_NAME}_lib
 
 ## Specify libraries to link a library or executable target against
 target_link_libraries(${PROJECT_NAME}_lib
-        # TODO: PUBLIC/PRIVATE?
     ${catkin_LIBRARIES}
     ${Boost_LIBRARIES}
     crreach
