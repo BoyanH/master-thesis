@@ -28,7 +28,7 @@ class Generator {
         boost_iterator _it;
 
        public:
-        iterator(boost_iterator it) { _it = it; };
+        explicit iterator(boost_iterator it) { _it = it; };
 
         // type traits for an iterator
         using iterator_category = std::input_iterator_tag;
@@ -48,7 +48,7 @@ class Generator {
             return *this;
         }
 
-        void operator++(int i) { _it++; }
+        void operator++(int) { _it++; }
 
         reference_t operator*() const noexcept { return _it.operator*(); }
 
@@ -56,7 +56,7 @@ class Generator {
     };
 
    public:
-    Generator(std::unique_ptr<pull_type> pull) { _pull = std::move(pull); };
+    explicit Generator(std::unique_ptr<pull_type> pull) { _pull = std::move(pull); };
 
     iterator begin() const {
         auto it = boost::coroutines2::detail::begin(*_pull);

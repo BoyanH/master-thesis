@@ -7,10 +7,10 @@
 namespace fub_reachability_based_planner::coroutine {
 
 template <typename R>
-using Yield = std::function<void(const R &)>;
+using Yield = const std::function<void(const R &)> &;
 
 template <typename R>
-using YieldFrom = std::function<void(const Generator<R> &)>;
+using YieldFrom = const std::function<void(const Generator<R> &)> &;
 
 /**
  * A generator function, similar to the implementation in Python.
@@ -42,8 +42,6 @@ class GeneratorFunction {
    private:
     using pull_type = typename boost::coroutines2::coroutine<R>::pull_type;
     using push_type = typename boost::coroutines2::coroutine<R>::push_type;
-    using pull_coroutine = typename boost::coroutines2::detail::pull_coroutine<R>;
-    using boost_iterator = typename pull_coroutine::iterator;
 
    public:
     /*
@@ -56,11 +54,11 @@ class GeneratorFunction {
     using FnYF = void (*)(YieldFrom<R>, Args...);
     using FnYYF = void (*)(Yield<R>, YieldFrom<R>, Args...);
 
-    GeneratorFunction(FnY fny) { _fny = fny; }
+    explicit GeneratorFunction(FnY fny) { _fny = fny; }
 
-    GeneratorFunction(FnYF fnyf) { _fnyf = fnyf; }
+    explicit GeneratorFunction(FnYF fnyf) { _fnyf = fnyf; }
 
-    GeneratorFunction(FnYYF fnyyf) { _fnyyf = fnyyf; }
+    explicit GeneratorFunction(FnYYF fnyyf) { _fnyyf = fnyyf; }
 
     Generator<R> operator()(Args... args) {
         std::unique_ptr<pull_type> pull = std::make_unique<pull_type>([this, &args...](push_type & sink) {
