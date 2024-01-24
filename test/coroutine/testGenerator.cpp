@@ -16,8 +16,15 @@ void rangeImplementation(Yield<int> yield, int n) {
 
 GeneratorFunction<int, int> range(rangeImplementation);
 
+/**
+ * Simply delegates to range(n) using yield_from.
+ */
 void delegatingGeneratorImplementation(YieldFrom<int> yield_from, int n) { yield_from(range(n)); }
 
+/**
+ * Yields 0..yield_from_inner_after_idx. Then yields 0..inner_range_len-1
+ * by delegating to range via yield_from. Then yields yield_from_inner_after_idx+1..outer_range_len-1.
+ */
 void nestedGeneratorImplementation(Yield<int> yield, YieldFrom<int> yield_from, int outer_range_len,
                                    int inner_range_len, int yield_from_inner_after_idx) {
     for (int i : range(outer_range_len)) {
@@ -29,6 +36,10 @@ void nestedGeneratorImplementation(Yield<int> yield, YieldFrom<int> yield_from, 
     }
 }
 
+/**
+ * Collects entire generator output as string.
+ * No characters are inserted between stringified generator results.
+ */
 std::string collectAsString(Generator<int> & generator) {
     std::string result;
     for (int i : generator) {

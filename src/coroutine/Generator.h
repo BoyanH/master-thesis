@@ -4,8 +4,19 @@
 
 namespace fub_reachability_based_planner::coroutine {
 
+/**
+ * Can be iterated to retrieve values of type R until exhausted.
+ * @tparam R return type of generated (yielded) values
+ */
 template <typename R>
 class Generator {
+    /*
+     * This implementation simply delegates to the given
+     * boost::coroutines2::coroutine<R>::pull_type instance.
+     * The only reason this class exists is to allow an easier change to a
+     * different implementation, independent of boost/coroutine2.
+     */
+
    private:
     using pull_type = typename boost::coroutines2::coroutine<R>::pull_type;
     std::unique_ptr<pull_type> _pull;
