@@ -50,9 +50,9 @@ class GeneratorFunction {
      * or Yield and YieldFrom as first and second arguments respectively.
      * A variable amount of remaining function specific arguments can follow.
      */
-    using FnY = void (*)(Yield<R>, Args...);
-    using FnYF = void (*)(YieldFrom<R>, Args...);
-    using FnYYF = void (*)(Yield<R>, YieldFrom<R>, Args...);
+    using FnY = std::function<void(Yield<R>, Args...)>;
+    using FnYF = std::function<void(YieldFrom<R>, Args...)>;
+    using FnYYF = std::function<void(Yield<R>, YieldFrom<R>, Args...)>;
 
     explicit GeneratorFunction(FnY fny) { _fny = fny; }
 
