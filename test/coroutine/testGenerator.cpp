@@ -1,25 +1,25 @@
 #include <gtest/gtest.h>
 #include "coroutine/Generator.h"
+#include "coroutine/GeneratorFunction.h"
+
+namespace fub_reachability_based_planner::coroutine {
 
 /**
  * The closest alternative to a Python `range`
  * implementation with Python generators (i.e. yield).
  */
-void rangeImplementation(fub_reachability_based_planner::coroutine::Yield<int> yield, int n) {
+void rangeImplementation(Yield<int> yield, int n) {
     for (int i = 0; i < n; i++) {
         yield(i);
     }
 }
 
-fub_reachability_based_planner::coroutine::GeneratorFunction<int, int> range(rangeImplementation);
+GeneratorFunction<int, int> range(rangeImplementation);
 
-void delegatingGeneratorImplementation(fub_reachability_based_planner::coroutine::YieldFrom<int> yield_from, int n) {
-    yield_from(range(n));
-}
+void delegatingGeneratorImplementation(YieldFrom<int> yield_from, int n) { yield_from(range(n)); }
 
-void nestedGeneratorImplementation(fub_reachability_based_planner::coroutine::Yield<int> yield,
-                                   fub_reachability_based_planner::coroutine::YieldFrom<int> yield_from,
-                                   int outer_range_len, int inner_range_len, int yield_from_inner_after_idx) {
+void nestedGeneratorImplementation(Yield<int> yield, YieldFrom<int> yield_from, int outer_range_len,
+                                   int inner_range_len, int yield_from_inner_after_idx) {
     for (int i : range(outer_range_len)) {
         yield(i);
 
@@ -29,7 +29,7 @@ void nestedGeneratorImplementation(fub_reachability_based_planner::coroutine::Yi
     }
 }
 
-std::string collectAsString(fub_reachability_based_planner::coroutine::Generator<int> & generator) {
+std::string collectAsString(Generator<int> & generator) {
     std::string result;
     for (int i : generator) {
         result.append(std::to_string(i));
@@ -48,7 +48,7 @@ TEST(GeneratorTest, DemoUsage) {
 }
 
 TEST(GeneratorTest, SupportsYield) {
-    fub_reachability_based_planner::coroutine::Generator<int> generator = range(5);
+    Generator<int> generator = range(5);
     std::string expected = "01234";
     std::string result = collectAsString(generator);
 
@@ -56,9 +56,8 @@ TEST(GeneratorTest, SupportsYield) {
 }
 
 TEST(GeneratorTest, SupportsYieldFrom) {
-    fub_reachability_based_planner::coroutine::GeneratorFunction<int, int> delegating_generator(
-        delegatingGeneratorImplementation);
-    fub_reachability_based_planner::coroutine::Generator<int> generator = range(5);
+    GeneratorFunction<int, int> delegating_generator(delegatingGeneratorImplementation);
+    Generator<int> generator = range(5);
 
     std::string expected = "01234";
     std::string result = collectAsString(generator);
@@ -67,8 +66,7 @@ TEST(GeneratorTest, SupportsYieldFrom) {
 }
 
 TEST(GeneratorTest, SupportsBothYieldAndYieldFrom) {
-    fub_reachability_based_planner::coroutine::GeneratorFunction<int, int, int, int> nestedGenerator(
-        nestedGeneratorImplementation);
+    GeneratorFunction<int, int, int, int> nestedGenerator(nestedGeneratorImplementation);
 
     int outer_range_len = 5;
     int inner_range_len = 2;
@@ -78,8 +76,8 @@ TEST(GeneratorTest, SupportsBothYieldAndYieldFrom) {
     std::string expected = "0101234";
     std::string result = collectAsString(generator);
 
-
     ASSERT_EQ(result, expected);
 }
 
 // TODO: catkin test reports way more tests (total amount) than we really have.
+}  // namespace fub_reachability_based_planner::coroutine
