@@ -122,6 +122,7 @@ add_library(${PROJECT_NAME}_lib
     src/reachability/ReachabilityAnalysis.cpp
     src/reachability/ReachabilityAnalyser.cpp
     src/reachability/NullReachabilityVisualiser.h
+    src/geometry/geometry.cpp
 )
 
 ## Add cmake target dependencies of the executable/library
@@ -272,6 +273,7 @@ if(CATKIN_ENABLE_TESTING)
             test/exploratory/testGTest.cpp
             test/exploratory/testBoostCoroutines.cpp
             test/coroutine/testGenerator.cpp
+            test/geometry/testGeometry.cpp
     )
 
     target_link_libraries(${PROJECT_NAME}-test
