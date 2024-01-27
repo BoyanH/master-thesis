@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 #include <reachset/data_structure/reach/reach_node.hpp>
-#include "driving_corridor/CCGraphNode.h"
+#include "driving_corridor/LonCCGraphNode.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
 reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double yh) {
@@ -50,7 +50,7 @@ TEST(DCGraph, MetaTest_ParentNodesCanBeRetrieved) {
 
 TEST(DCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
     auto child = givenChildWithTwoConnectedParents();
-    auto child_graph_node = CCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
+    auto child_graph_node = LonCCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
 
     EXPECT_TRUE(child_graph_node->isRoot());
     EXPECT_FALSE(child_graph_node->isLeaf());
@@ -59,26 +59,26 @@ TEST(DCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
 
     ASSERT_EQ(edges.size(), 1);
 
-    auto graph_successor = *edges.at(0).target;
-    EXPECT_TRUE(graph_successor.isLeaf());
-    EXPECT_FALSE(graph_successor.isRoot());
-    EXPECT_EQ(graph_successor.getReachableNodes(), child->vec_nodes_parent());
+    auto graph_successor = edges.at(0).target;
+    EXPECT_TRUE(graph_successor->isLeaf());
+    EXPECT_FALSE(graph_successor->isRoot());
+    EXPECT_EQ(graph_successor->getReachableNodes(), child->vec_nodes_parent());
 }
 
 TEST(DCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
     auto child = givenChildWithTwoDisconnectedParents();
-    auto child_graph_node = CCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
+    auto child_graph_node = LonCCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
     auto edges = child_graph_node->getOutgoingEdges();
 
     ASSERT_EQ(edges.size(), 2);
 
-    auto first_successor = *edges.at(0).target;
+    auto first_successor = edges.at(0).target;
     auto first_parent_node_vec = std::vector<reach::ReachNodePtr>({child->vec_nodes_parent().at(0)});
-    EXPECT_EQ(first_successor.getReachableNodes(), first_parent_node_vec);
+    EXPECT_EQ(first_successor->getReachableNodes(), first_parent_node_vec);
 
-    auto second_successor = *edges.at(1).target;
+    auto second_successor = edges.at(1).target;
     auto second_parent_node_vec = std::vector<reach::ReachNodePtr>({child->vec_nodes_parent().at(1)});
-    EXPECT_EQ(second_successor.getReachableNodes(), second_parent_node_vec);
+    EXPECT_EQ(second_successor->getReachableNodes(), second_parent_node_vec);
 }
 
 TEST(DCGraph, ParentNodesAvailableAfterDestruction) {
@@ -88,7 +88,7 @@ TEST(DCGraph, ParentNodesAvailableAfterDestruction) {
 
     // Make a scope so that child_grap_node is destroyed
     do {
-        auto child_graph_node = CCGraphNode::root(child_reach_nodes);
+        auto child_graph_node = LonCCGraphNode::root(child_reach_nodes);
 
         auto edges = child_graph_node->getOutgoingEdges();
         graph_successor = edges.at(0).target;

@@ -17,10 +17,16 @@ namespace fub_reachability_based_planner::driving_corridor {
  * can be retrieved dynamically (i.e. computed) via `getOutgoingEdges()`.
  */
 class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
-    struct Private{};
+   protected:
+    struct Private {};
+    using ReachNodePtr = std::shared_ptr<reach::ReachNode>;
+    using ReachNodeList = std::vector<ReachNodePtr>;
+
    public:
-    explicit CCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>>, Private);
-    CCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>>, const std::shared_ptr<CCGraphNode> &, Private);
+    explicit CCGraphNode(ReachNodeList, Private);
+    CCGraphNode(ReachNodeList, const std::shared_ptr<CCGraphNode> &, Private);
+
+    virtual ~CCGraphNode() = default;
 
     /**
      * A weighted edge in the implicit driving corridor graph.
@@ -30,19 +36,20 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
         std::shared_ptr<CCGraphNode> target;
     };
 
-    static std::shared_ptr<CCGraphNode> root(std::vector<std::shared_ptr<reach::ReachNode>>);
-
-    // TODO: Should we introduce some generic constraints here on the child ReachNodes here, so that
-    //       the lateral driving corridor extraction can use them?
     std::vector<Edge> getOutgoingEdges();
 
     std::shared_ptr<CCGraphNode> getParentNode();
 
-    std::vector<std::shared_ptr<reach::ReachNode>> getReachableNodes();
+    ReachNodeList getReachableNodes();
 
     bool isRoot() const;
 
     bool isLeaf() const;
+
+   protected:
+    virtual ReachNodeList getPredecessorReachNodes();
+    virtual double getCCWeight(const ReachNodeList & component) = 0;
+    virtual Edge makeEdge(const ReachNodeList & component, double weight) = 0;
 
    private:
     std::vector<std::shared_ptr<reach::ReachNode>> _nodes;
@@ -51,4 +58,4 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
     // TODO: this isn't intuitive, comment why it was done that way.
     std::shared_ptr<CCGraphNode> _parent;
 };
-}
+}  // namespace fub_reachability_based_planner::driving_corridor
