@@ -28,4 +28,6 @@ std::vector<std::vector<int>> getConnectedComponents(const std::vector<std::shar
  */
 std::map<int, std::set<int>> getNodeOverlap(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
 
+double getArea(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
+
 }  // namespace fub_reachability_based_planner::geometry

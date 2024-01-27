@@ -110,4 +110,22 @@ TEST(GeometryConnectedComponents, ThreeNodesWithTwoOverlapsFormASingleConnectedC
     ASSERT_EQ(connected_components.size(), 1);
     EXPECT_EQ(connected_components.at(0), std::vector<int>({0, 1, 2}));
 }
+
+TEST(GeometryGetArea, AreaIsDeterminedFromExtrema) {
+    auto node = createReachableNode(0, 0, 2, 3);
+    double area = getArea(std::vector<reach::ReachNodePtr>({node}));
+
+    EXPECT_EQ(area, 6);
+}
+
+TEST(GeometryArea, AreaIsSumOfIndividualAreas) {
+    std::vector<reach::ReachNodePtr> reachable_nodes;
+    // Note that these sets are equal
+    reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 3));
+    reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 3));
+
+    // The area is simply the sum of the individual areas!
+    double area = getArea(reachable_nodes);
+    EXPECT_EQ(area, 12);
+}
 }  // namespace fub_reachability_based_planner::geometry

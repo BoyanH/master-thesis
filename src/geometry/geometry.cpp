@@ -67,4 +67,14 @@ std::map<int, std::set<int>> getNodeOverlap(const std::vector<std::shared_ptr<re
 
     return overlap;
 }
+
+double getArea(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes) {
+    double area = 0;
+
+    for (auto & node : nodes) {
+        area += (node->p_lon_max() - node->p_lon_min()) * (node->p_lat_max() - node->p_lat_min());
+    }
+
+    return area;
+}
 }
