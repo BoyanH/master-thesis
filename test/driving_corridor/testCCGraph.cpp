@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 #include <reachset/data_structure/reach/reach_node.hpp>
-#include "driving_corridor/DCGraphNode.h"
+#include "driving_corridor/CCGraphNode.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
 reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double yh) {
@@ -50,7 +50,7 @@ TEST(DCGraph, MetaTest_ParentNodesCanBeRetrieved) {
 
 TEST(DCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
     auto child = givenChildWithTwoConnectedParents();
-    auto child_graph_node = DCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
+    auto child_graph_node = CCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
 
     EXPECT_TRUE(child_graph_node->isRoot());
     EXPECT_FALSE(child_graph_node->isLeaf());
@@ -67,7 +67,7 @@ TEST(DCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
 
 TEST(DCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
     auto child = givenChildWithTwoDisconnectedParents();
-    auto child_graph_node = DCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
+    auto child_graph_node = CCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
     auto edges = child_graph_node->getOutgoingEdges();
 
     ASSERT_EQ(edges.size(), 2);
@@ -84,11 +84,11 @@ TEST(DCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
 TEST(DCGraph, ParentNodesAvailableAfterDestruction) {
     auto child = givenChildWithTwoConnectedParents();
     auto child_reach_nodes = std::vector<reach::ReachNodePtr>({child});
-    std::shared_ptr<DCGraphNode> graph_successor;
+    std::shared_ptr<CCGraphNode> graph_successor;
 
     // Make a scope so that child_grap_node is destroyed
     do {
-        auto child_graph_node = DCGraphNode::root(child_reach_nodes);
+        auto child_graph_node = CCGraphNode::root(child_reach_nodes);
 
         auto edges = child_graph_node->getOutgoingEdges();
         graph_successor = edges.at(0).target;
