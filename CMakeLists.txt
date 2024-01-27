@@ -125,6 +125,7 @@ add_library(${PROJECT_NAME}_lib
     src/geometry/geometry.cpp
     src/driving_corridor/CCGraphNode.cpp
     src/driving_corridor/LonCCGraphNode.cpp
+    src/driving_corridor/DrivingCorridorExtractor.cpp
 )
 
 ## Add cmake target dependencies of the executable/library
@@ -277,12 +278,21 @@ if(CATKIN_ENABLE_TESTING)
             test/coroutine/testGenerator.cpp
             test/geometry/testGeometry.cpp
             test/driving_corridor/testCCGraph.cpp
+            test/driving_corridor/testDCExtraction.cpp
     )
 
-    target_link_libraries(${PROJECT_NAME}-test
+    # TODO: Is this the right way to add test helpers?
+    add_library(${PROJECT_NAME}--test-helpers
+            test/driving_corridor/utils.cpp
+    )
+    target_link_libraries(${PROJECT_NAME}--test-helpers
         ${PROJECT_NAME}_lib
         ${catkin_LIBRARIES}
         ${GTEST_BOTH_LIBRARIES}
+    )
+
+    target_link_libraries(${PROJECT_NAME}-test
+        ${PROJECT_NAME}--test-helpers
     )
 endif()
 
