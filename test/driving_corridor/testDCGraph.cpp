@@ -81,4 +81,25 @@ TEST(DCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
     EXPECT_EQ(second_successor.getReachableNodes(), second_parent_node_vec);
 }
 
-}  // namespace fub_reachability_based_planner::geometry
+TEST(DCGraph, ParentNodesAvailableAfterDestruction) {
+    auto child = givenChildWithTwoConnectedParents();
+    auto child_reach_nodes = std::vector<reach::ReachNodePtr>({child});
+    std::shared_ptr<DCGraphNode> graph_successor;
+
+    // Make a scope so that child_grap_node is destroyed
+    do {
+        auto child_graph_node = DCGraphNode::root(child_reach_nodes);
+
+        auto edges = child_graph_node->getOutgoingEdges();
+        graph_successor = edges.at(0).target;
+
+        // parent relationship is correct
+        ASSERT_EQ(graph_successor->getParentNode(), child_graph_node);
+    } while (false);
+
+    // Ensure child_graph_node can be retrieved from node's parent relationship
+    auto child_graph_node = graph_successor->getParentNode();
+    ASSERT_TRUE(child_graph_node);
+    ASSERT_EQ(child_graph_node->getReachableNodes(), child_reach_nodes);
+}
+}  // namespace fub_reachability_based_planner::driving_corridor
