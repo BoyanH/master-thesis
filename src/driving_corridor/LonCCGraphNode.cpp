@@ -1,14 +1,15 @@
 #include "LonCCGraphNode.h"
-#include "iostream"
+
+#include <utility>
 
 namespace fub_reachability_based_planner::driving_corridor {
 
 LonCCGraphNode::LonCCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>> nodes, CCGraphNode::Private a_private)
-    : CCGraphNode(nodes, a_private) {}
+    : CCGraphNode(std::move(nodes), a_private) {}
 
 LonCCGraphNode::LonCCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>> nodes,
                                const std::shared_ptr<CCGraphNode> & parent, CCGraphNode::Private a_private)
-    : CCGraphNode(nodes, parent, a_private) {}
+    : CCGraphNode(std::move(nodes), parent, a_private) {}
 
 std::shared_ptr<LonCCGraphNode> LonCCGraphNode::root(std::vector<std::shared_ptr<reach::ReachNode>> nodes) {
     return std::make_shared<LonCCGraphNode>(std::move(nodes), Private());
