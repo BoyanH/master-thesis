@@ -16,14 +16,18 @@ namespace fub_reachability_based_planner::driving_corridor {
  * i.e. the edges to its children,
  * can be retrieved dynamically (i.e. computed) via `getOutgoingEdges()`.
  */
-class DCGraphNode {
+class DCGraphNode : public std::enable_shared_from_this<DCGraphNode> {
+    struct Private{};
    public:
+    explicit DCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>>, Private);
+    DCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>>, const std::shared_ptr<DCGraphNode> &, Private);
+
     /**
      * A weighted edge in the implicit driving corridor graph.
      */
     struct Edge {
         double weight;
-        std::unique_ptr<DCGraphNode> target;
+        std::shared_ptr<DCGraphNode> target;
     };
 
     static std::shared_ptr<DCGraphNode> root(std::vector<std::shared_ptr<reach::ReachNode>>);
@@ -41,13 +45,10 @@ class DCGraphNode {
     bool isLeaf() const;
 
    private:
-    explicit DCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>>, const std::shared_ptr<DCGraphNode> &);
-
     std::vector<std::shared_ptr<reach::ReachNode>> _nodes;
     int _step;
 
     // TODO: this isn't intuitive, comment why it was done that way.
     std::shared_ptr<DCGraphNode> _parent;
-    std::shared_ptr<DCGraphNode> _this;
 };
 }

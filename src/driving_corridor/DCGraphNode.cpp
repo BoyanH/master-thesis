@@ -5,16 +5,22 @@
 
 namespace fub_reachability_based_planner::driving_corridor {
 
-DCGraphNode::DCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>> nodes,
-                         const std::shared_ptr<DCGraphNode> & parent)
-    : _nodes(std::move(nodes)), _parent(parent) {
+DCGraphNode::DCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>> nodes, Private) : _nodes(std::move(nodes)) {
+    if (_nodes.empty()) {
+        throw std::runtime_error("DCGraphNode expects a non-empty connected component of reachable nodes");
+    }
+
     _step = _nodes.at(0)->step;
 }
 
+DCGraphNode::DCGraphNode(std::vector<std::shared_ptr<reach::ReachNode>> nodes,
+                         const std::shared_ptr<DCGraphNode> & parent, Private a_private)
+    : DCGraphNode(std::move(nodes), a_private) {
+    _parent = parent;
+}
+
 std::shared_ptr<DCGraphNode> DCGraphNode::root(std::vector<std::shared_ptr<reach::ReachNode>> nodes) {
-    std::shared_ptr<DCGraphNode> null_parent;
-    std::shared_ptr<DCGraphNode> root_node(new DCGraphNode(std::move(nodes), null_parent));
-    return root_node;
+    return std::make_shared<DCGraphNode>(std::move(nodes), Private());
 }
 
 std::vector<DCGraphNode::Edge> DCGraphNode::getOutgoingEdges() {
@@ -36,7 +42,7 @@ std::vector<DCGraphNode::Edge> DCGraphNode::getOutgoingEdges() {
         }
 
         DCGraphNode::Edge edge;
-        edge.target = std::make_unique<DCGraphNode>(DCGraphNode(nodes, _this));
+        edge.target = std::make_shared<DCGraphNode>(DCGraphNode(nodes, shared_from_this(), Private()));
         edge.weight = 0;  // TODO
 
         edges.emplace_back(std::move(edge));
@@ -49,7 +55,7 @@ std::shared_ptr<DCGraphNode> DCGraphNode::getParentNode() { return _parent; }
 
 std::vector<std::shared_ptr<reach::ReachNode>> DCGraphNode::getReachableNodes() { return _nodes; }
 
-bool DCGraphNode::isRoot() const { return _parent == nullptr; }
+bool DCGraphNode::isRoot() const { return !_parent; }
 
 bool DCGraphNode::isLeaf() const { return _step == 0; }
 

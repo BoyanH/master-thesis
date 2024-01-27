@@ -52,6 +52,7 @@ TEST(DCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
     auto child = givenChildWithTwoConnectedParents();
     auto child_graph_node = DCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
 
+    EXPECT_TRUE(child_graph_node->isRoot());
     EXPECT_FALSE(child_graph_node->isLeaf());
 
     auto edges = child_graph_node->getOutgoingEdges();
@@ -60,6 +61,7 @@ TEST(DCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
 
     auto graph_successor = *edges.at(0).target;
     EXPECT_TRUE(graph_successor.isLeaf());
+    EXPECT_FALSE(graph_successor.isRoot());
     EXPECT_EQ(graph_successor.getReachableNodes(), child->vec_nodes_parent());
 }
 
