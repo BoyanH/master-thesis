@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include "coroutine/Generator.h"
 #include "coroutine/GeneratorFunction.h"
+#include "coroutine/collectors.h"
 
 namespace fub_reachability_based_planner::coroutine {
 
@@ -56,6 +57,12 @@ TEST(GeneratorTest, DemoUsage) {
     }
 
     EXPECT_EQ(n, 5);
+}
+
+TEST(GeneratorTest, DemoCollectorsUsage) {
+    auto generator = range(5);
+    auto result = Collectors::list(generator);
+    EXPECT_EQ(result, std::vector<int>({0, 1, 2, 3, 4}));
 }
 
 TEST(GeneratorTest, SupportsYield) {
