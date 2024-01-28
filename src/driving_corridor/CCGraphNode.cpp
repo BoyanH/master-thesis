@@ -19,6 +19,10 @@ CCGraphNode::CCGraphNode(ReachNodeList nodes, const std::shared_ptr<CCGraphNode>
 }
 
 std::vector<CCGraphNode::Edge> CCGraphNode::getOutgoingEdges() {
+    if (isLeaf()) {
+        return {};
+    }
+
     ReachNodeList all_parents_nodes = getPredecessorReachNodes();
 
     auto parent_connected_components = geometry::getConnectedComponents(all_parents_nodes);

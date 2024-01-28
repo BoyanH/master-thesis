@@ -15,4 +15,6 @@ std::tuple<reach::ReachNodePtr, std::shared_ptr<fub_reachability_based_planner::
 givenChildWithTwoDisconnectedParents();
 
 std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea();
+
+std::map<int, std::vector<reach::ReachNodePtr>> givenReachabilityAnalysis();
 }  // namespace test::driving_corridor
