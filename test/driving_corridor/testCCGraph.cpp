@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "driving_corridor/LonCCGraphNode.h"
+#include "geometry/geometry.h"
 #include "utils.h"
 
 namespace test::driving_corridor {
@@ -8,13 +9,12 @@ namespace test::driving_corridor {
 using namespace fub_reachability_based_planner::driving_corridor;
 
 TEST(DCGraph, MetaTest_ParentNodesCanBeRetrieved) {
-    auto child = givenChildWithTwoConnectedParents();
+    const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
     EXPECT_EQ(child->vec_nodes_parent().size(), 2);
 }
 
 TEST(DCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
-    auto child = givenChildWithTwoConnectedParents();
-    auto child_graph_node = LonCCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
+    const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
 
     EXPECT_TRUE(child_graph_node->isRoot());
     EXPECT_FALSE(child_graph_node->isLeaf());
@@ -30,8 +30,7 @@ TEST(DCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
 }
 
 TEST(DCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
-    auto child = givenChildWithTwoDisconnectedParents();
-    auto child_graph_node = LonCCGraphNode::root(std::vector<reach::ReachNodePtr>({child}));
+    const auto [child, child_graph_node] = givenChildWithTwoDisconnectedParents();
     auto edges = child_graph_node->getOutgoingEdges();
 
     ASSERT_EQ(edges.size(), 2);
@@ -46,13 +45,13 @@ TEST(DCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
 }
 
 TEST(DCGraph, ParentNodesAvailableAfterDestruction) {
-    auto child = givenChildWithTwoConnectedParents();
-    auto child_reach_nodes = std::vector<reach::ReachNodePtr>({child});
+    std::vector<reach::ReachNodePtr> child_reach_nodes;
     std::shared_ptr<CCGraphNode> graph_successor;
 
     // Make a scope so that child_grap_node is destroyed
     do {
-        auto child_graph_node = LonCCGraphNode::root(child_reach_nodes);
+        const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
+        child_reach_nodes.emplace_back(child);
 
         auto edges = child_graph_node->getOutgoingEdges();
         graph_successor = edges.at(0).target;
@@ -66,4 +65,15 @@ TEST(DCGraph, ParentNodesAvailableAfterDestruction) {
     ASSERT_TRUE(child_graph_node);
     ASSERT_EQ(child_graph_node->getReachableNodes(), child_reach_nodes);
 }
-}  // namespace fub_reachability_based_planner::driving_corridor
+
+TEST(DCGraph, EdgeWeightsAreDrivableAreaLost) {
+    const auto [child, child_graph_node] = givenChildWithTwoDisconnectedParents();
+    auto total_area_at_parent_step = givenCorrespondingDrivableArea()->at(0);
+    auto edges = child_graph_node->getOutgoingEdges();
+
+    for (auto & edge : edges) {
+        double successor_area = fub_reachability_based_planner::geometry::getArea(edge.target->getReachableNodes());
+        EXPECT_EQ(edge.weight, total_area_at_parent_step - successor_area);
+    }
+}
+}  // namespace test::driving_corridor

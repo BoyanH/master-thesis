@@ -50,10 +50,10 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
     virtual ReachNodeList getPredecessorReachNodes();
     virtual double getCCWeight(const ReachNodeList & component) = 0;
     virtual Edge makeEdge(const ReachNodeList & component, double weight) = 0;
+    int _step;
 
    private:
     std::vector<std::shared_ptr<reach::ReachNode>> _nodes;
-    int _step;
 
     // TODO: this isn't intuitive, comment why it was done that way.
     std::shared_ptr<CCGraphNode> _parent;

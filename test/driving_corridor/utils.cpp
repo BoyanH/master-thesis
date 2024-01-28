@@ -1,4 +1,5 @@
 #include "utils.h"
+#include "geometry/geometry.h"
 
 namespace test::driving_corridor {
 reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double yh) {
@@ -19,7 +20,8 @@ void addChild(const reach::ReachNodePtr & parent, const reach::ReachNodePtr & ch
     child->add_parent_node(parent);
 }
 
-reach::ReachNodePtr givenChildWithTwoConnectedParents() {
+std::tuple<reach::ReachNodePtr, std::shared_ptr<fub_reachability_based_planner::driving_corridor::LonCCGraphNode>>
+givenChildWithTwoConnectedParents() {
     auto parent_one = createReachableNode(0, 0, 2, 2);
     auto parent_two = createReachableNode(0, 1, 2, 3);
     auto child = createReachableNode(0, 0, 0, 0);
@@ -27,10 +29,14 @@ reach::ReachNodePtr givenChildWithTwoConnectedParents() {
     addChild(parent_one, child);
     addChild(parent_two, child);
 
-    return child;
+    auto dc = givenCorrespondingDrivableArea();
+    auto cc_graph_node = fub_reachability_based_planner::driving_corridor::LonCCGraphNode::root({child}, dc);
+
+    return {child, cc_graph_node};
 }
 
-reach::ReachNodePtr givenChildWithTwoDisconnectedParents() {
+std::tuple<reach::ReachNodePtr, std::shared_ptr<fub_reachability_based_planner::driving_corridor::LonCCGraphNode>>
+givenChildWithTwoDisconnectedParents() {
     auto parent_one = createReachableNode(0, 0, 2, 2);
     auto parent_two = createReachableNode(0, 3, 2, 5);
     auto child = createReachableNode(0, 0, 0, 0);
@@ -38,6 +44,15 @@ reach::ReachNodePtr givenChildWithTwoDisconnectedParents() {
     addChild(parent_one, child);
     addChild(parent_two, child);
 
-    return child;
+    auto dc = givenCorrespondingDrivableArea();
+    auto cc_graph_node = fub_reachability_based_planner::driving_corridor::LonCCGraphNode::root({child}, dc);
+
+    return {child, cc_graph_node};
+}
+
+std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea() {
+    // True for both cases above
+    std::vector<double> dc{4, 0};
+    return std::make_shared<std::vector<double>>(dc);
 }
 }  // namespace test::driving_corridor

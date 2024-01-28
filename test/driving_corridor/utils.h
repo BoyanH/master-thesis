@@ -1,6 +1,6 @@
 #pragma once
-
 #include <reachset/data_structure/reach/reach_node.hpp>
+#include "driving_corridor/LonCCGraphNode.h"
 
 namespace test::driving_corridor {
 
@@ -8,7 +8,11 @@ reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double 
 
 void addChild(const reach::ReachNodePtr & parent, const reach::ReachNodePtr & child);
 
-reach::ReachNodePtr givenChildWithTwoConnectedParents();
+std::tuple<reach::ReachNodePtr, std::shared_ptr<fub_reachability_based_planner::driving_corridor::LonCCGraphNode>>
+givenChildWithTwoConnectedParents();
 
-reach::ReachNodePtr givenChildWithTwoDisconnectedParents();
+std::tuple<reach::ReachNodePtr, std::shared_ptr<fub_reachability_based_planner::driving_corridor::LonCCGraphNode>>
+givenChildWithTwoDisconnectedParents();
+
+std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea();
 }  // namespace test::driving_corridor
