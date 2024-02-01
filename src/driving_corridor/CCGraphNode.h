@@ -1,6 +1,6 @@
 #pragma once
 #include <memory>
-#include "reachability/fwd/creach.h"
+#include "fwd/creach.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
 

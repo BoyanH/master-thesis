@@ -3,7 +3,7 @@
 #include <memory>
 #include <set>
 #include <vector>
-#include "reachability/fwd/creach.h"
+#include "fwd/creach.h"
 
 /**
  * Contains computational geometry algorithms.

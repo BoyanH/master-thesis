@@ -4,7 +4,7 @@
 #include <utility>
 #include "coroutine/Generator.h"
 #include "coroutine/GeneratorFunction.h"
-#include "reachability/fwd/creach.h"
+#include "fwd/creach.h"
 #include "CCGraphNode.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
