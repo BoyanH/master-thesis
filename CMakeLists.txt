@@ -273,26 +273,22 @@ if(CATKIN_ENABLE_TESTING)
     include_directories(src)
 
     catkin_add_gtest(${PROJECT_NAME}-test
-            test/exploratory/testGTest.cpp
-            test/exploratory/testBoostCoroutines.cpp
-            test/coroutine/testGenerator.cpp
-            test/geometry/testGeometry.cpp
-            test/driving_corridor/testCCGraph.cpp
-            test/driving_corridor/testDCExtraction.cpp
-    )
+        # Tests
+        test/exploratory/testGTest.cpp
+        test/exploratory/testBoostCoroutines.cpp
+        test/coroutine/testGenerator.cpp
+        test/geometry/testGeometry.cpp
+        test/driving_corridor/testCCGraph.cpp
+        test/driving_corridor/testDCExtraction.cpp
 
-    # TODO: Is this the right way to add test helpers?
-    add_library(${PROJECT_NAME}--test-helpers
-            test/driving_corridor/utils.cpp
-    )
-    target_link_libraries(${PROJECT_NAME}--test-helpers
-        ${PROJECT_NAME}_lib
-        ${catkin_LIBRARIES}
-        ${GTEST_BOTH_LIBRARIES}
+        # Mocking utilities
+        test/driving_corridor/utils.cpp
     )
 
     target_link_libraries(${PROJECT_NAME}-test
-        ${PROJECT_NAME}--test-helpers
+        ${PROJECT_NAME}_lib
+        ${catkin_LIBRARIES}
+        ${GTEST_BOTH_LIBRARIES}
     )
 endif()
 
