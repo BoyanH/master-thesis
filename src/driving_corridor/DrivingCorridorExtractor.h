@@ -1,40 +1,38 @@
 #pragma once
-#include <memory>
 #include <map>
+#include <memory>
 #include <utility>
+#include "CCGraphNode.h"
 #include "coroutine/Generator.h"
 #include "coroutine/GeneratorFunction.h"
 #include "fwd/creach.h"
-#include "CCGraphNode.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
 class DrivingCorridorExtractor {
    protected:
-    using ReachNodePtr = std::shared_ptr<reach::ReachNode>;
-    using ReachNodeList = std::vector<ReachNodePtr>;
-    using ReachAnalysis = std::map<int, ReachNodeList>;
-    using DrivingCorridor = std::vector<ReachNodeList>;
+    using DrivingCorridor = std::vector<reach::ReachNodeList>;
 
    public:
-    static fub_reachability_based_planner::coroutine::Generator<DrivingCorridor> extract(const ReachAnalysis & analysis);
+    static fub_reachability_based_planner::coroutine::Generator<DrivingCorridor> extract(
+        const reach::ReachAnalysis & analysis);
 
    private:
     static void extractImplementation(fub_reachability_based_planner::coroutine::Yield<DrivingCorridor> yield,
-                                      const ReachAnalysis & analysis);
+                                      const reach::ReachAnalysis & analysis);
 
-    static DrivingCorridor constructFromLeaf(std::shared_ptr<CCGraphNode> leaf);
+    static DrivingCorridor constructFromLeaf(CCGraphNodePtr leaf);
 
     class Path {
        public:
-        std::shared_ptr<CCGraphNode> end;
+        CCGraphNodePtr end;
         double weight;
 
-        Path(std::shared_ptr<CCGraphNode> _end, double _weight) : end(std::move(_end)), weight(_weight) {}
+        Path(CCGraphNodePtr _end, double _weight) : end(std::move(_end)), weight(_weight) {}
     };
 
-    class PathComparer{
+    class PathComparer {
        public:
-        bool operator()(const Path& worse, const Path& better){
+        bool operator()(const Path & worse, const Path & better) {
             // read operator as isValidWorseIsWorseThanBetter(worse, better) or so
 
             // TODO: Written weirdly like this on purpose.

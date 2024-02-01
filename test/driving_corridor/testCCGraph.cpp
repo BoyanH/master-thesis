@@ -1,12 +1,10 @@
 #include <gtest/gtest.h>
-#include "driving_corridor/LonCCGraphNode.h"
 #include "geometry/geometry.h"
 #include "utils.h"
+#include "fwd/creach.h"
+#include <reachset/data_structure/reach/reach_node.hpp>
 
 namespace test::driving_corridor {
-
-// TODO: is this ok in tests?
-using namespace fub_reachability_based_planner::driving_corridor;
 
 TEST(DCGraph, MetaTest_ParentNodesCanBeRetrieved) {
     const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
@@ -36,17 +34,17 @@ TEST(DCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
     ASSERT_EQ(edges.size(), 2);
 
     auto first_successor = edges.at(0).target;
-    auto first_parent_node_vec = std::vector<reach::ReachNodePtr>({child->vec_nodes_parent().at(0)});
+    auto first_parent_node_vec = reach::ReachNodeList({child->vec_nodes_parent().at(0)});
     EXPECT_EQ(first_successor->getReachableNodes(), first_parent_node_vec);
 
     auto second_successor = edges.at(1).target;
-    auto second_parent_node_vec = std::vector<reach::ReachNodePtr>({child->vec_nodes_parent().at(1)});
+    auto second_parent_node_vec = reach::ReachNodeList({child->vec_nodes_parent().at(1)});
     EXPECT_EQ(second_successor->getReachableNodes(), second_parent_node_vec);
 }
 
 TEST(DCGraph, ParentNodesAvailableAfterDestruction) {
-    std::vector<reach::ReachNodePtr> child_reach_nodes;
-    std::shared_ptr<CCGraphNode> graph_successor;
+    reach::ReachNodeList child_reach_nodes;
+    dc::CCGraphNodePtr graph_successor;
 
     // Make a scope so that child_grap_node is destroyed
     do {

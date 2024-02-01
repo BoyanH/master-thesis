@@ -10,5 +10,9 @@
 
 namespace geometry {
 class CurvilinearCoordinateSystem;
-typedef std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>> EigenPolyline;
+using EigenPolyline = std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>;
 }  // namespace geometry
+
+namespace reach {
+using Polyline = geometry::EigenPolyline;
+}

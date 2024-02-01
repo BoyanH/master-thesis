@@ -8,13 +8,13 @@
 
 namespace fub_reachability_based_planner::driving_corridor {
 fub_reachability_based_planner::coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor>
-DrivingCorridorExtractor::extract(const ReachAnalysis & analysis) {
-    coroutine::GeneratorFunction<DrivingCorridor, ReachAnalysis> extractGeneratorFunction(extractImplementation);
+DrivingCorridorExtractor::extract(const reach::ReachAnalysis & analysis) {
+    coroutine::GeneratorFunction<DrivingCorridor, reach::ReachAnalysis> extractGeneratorFunction(extractImplementation);
     return extractGeneratorFunction(analysis);
 }
 
 void DrivingCorridorExtractor::extractImplementation(
-    fub_reachability_based_planner::coroutine::Yield<DrivingCorridor> yield, const ReachAnalysis & analysis) {
+    fub_reachability_based_planner::coroutine::Yield<DrivingCorridor> yield, const reach::ReachAnalysis & analysis) {
     // Compute drivable area at all steps
     auto drivable_area = std::make_shared<std::vector<double>>();
     for (auto & step : analysis) {
@@ -30,7 +30,7 @@ void DrivingCorridorExtractor::extractImplementation(
     auto final_nodes = analysis.at(final_step);
     auto connected_components_indices = geometry::getConnectedComponents(final_nodes);
     for (auto & component : connected_components_indices) {
-        ReachNodeList component_nodes;
+        reach::ReachNodeList component_nodes;
         for (auto & node_idx : component) {
             component_nodes.emplace_back(final_nodes.at(static_cast<unsigned long>(node_idx)));
         }
@@ -60,8 +60,7 @@ void DrivingCorridorExtractor::extractImplementation(
     }
 }
 
-DrivingCorridorExtractor::DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(
-    std::shared_ptr<CCGraphNode> leaf) {
+DrivingCorridorExtractor::DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(CCGraphNodePtr leaf) {
     DrivingCorridor corridor;
     std::shared_ptr<CCGraphNode> node = std::move(leaf);
 

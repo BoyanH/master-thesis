@@ -1,5 +1,5 @@
 #include "utils.h"
-#include "geometry/geometry.h"
+#include <reachset/data_structure/reach/reach_node.hpp>
 
 namespace test::driving_corridor {
 reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double yh) {
@@ -20,7 +20,7 @@ void addChild(const reach::ReachNodePtr & parent, const reach::ReachNodePtr & ch
     child->add_parent_node(parent);
 }
 
-std::tuple<reach::ReachNodePtr, std::shared_ptr<fub_reachability_based_planner::driving_corridor::LonCCGraphNode>>
+std::tuple<reach::ReachNodePtr, std::shared_ptr<dc::LonCCGraphNode>>
 givenChildWithTwoConnectedParents() {
     auto parent_one = createReachableNode(0, 0, 2, 2);
     auto parent_two = createReachableNode(0, 2, 2, 3);
@@ -35,7 +35,7 @@ givenChildWithTwoConnectedParents() {
     return {child, cc_graph_node};
 }
 
-std::tuple<reach::ReachNodePtr, std::shared_ptr<fub_reachability_based_planner::driving_corridor::LonCCGraphNode>>
+std::tuple<reach::ReachNodePtr, std::shared_ptr<dc::LonCCGraphNode>>
 givenChildWithTwoDisconnectedParents() {
     auto parent_one = createReachableNode(0, 0, 2, 2);
     auto parent_two = createReachableNode(0, 3, 2, 4);
@@ -57,11 +57,11 @@ std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea() {
     return std::make_shared<std::vector<double>>(dc);
 }
 
-std::map<int, std::vector<reach::ReachNodePtr>> givenReachabilityAnalysis() {
+reach::ReachAnalysis givenReachabilityAnalysis() {
     // TODO: this function can specifiy which of the two givens above to use and convert to reachability analysis
     const auto [child, child_graph_node] = givenChildWithTwoDisconnectedParents();
 
-    std::map<int, std::vector<reach::ReachNodePtr>> analysis;
+    reach::ReachAnalysis analysis;
     analysis.emplace(0, child->vec_nodes_parent());
     analysis.emplace(1, child_graph_node->getReachableNodes());
     return analysis;

@@ -4,6 +4,8 @@
 
 namespace fub_reachability_based_planner::driving_corridor {
 
+class CCGraphNode;
+using CCGraphNodePtr = std::shared_ptr<CCGraphNode>;
 // TODO: Decide whether this child relationship isn't confusing,
 //       as we are now pretty much looking at the reachability analysis upside down.
 
@@ -19,12 +21,10 @@ namespace fub_reachability_based_planner::driving_corridor {
 class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
    protected:
     struct Private {};
-    using ReachNodePtr = std::shared_ptr<reach::ReachNode>;
-    using ReachNodeList = std::vector<ReachNodePtr>;
 
    public:
-    explicit CCGraphNode(ReachNodeList, Private);
-    CCGraphNode(ReachNodeList, const std::shared_ptr<CCGraphNode> &, Private);
+    explicit CCGraphNode(reach::ReachNodeList, Private);
+    CCGraphNode(reach::ReachNodeList, const std::shared_ptr<CCGraphNode> &, Private);
 
     virtual ~CCGraphNode() = default;
 
@@ -38,24 +38,24 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
 
     std::vector<Edge> getOutgoingEdges();
 
-    std::shared_ptr<CCGraphNode> getParentNode();
+    CCGraphNodePtr getParentNode();
 
-    ReachNodeList getReachableNodes();
+    reach::ReachNodeList getReachableNodes();
 
     bool isRoot() const;
 
     bool isLeaf() const;
 
    protected:
-    virtual ReachNodeList getPredecessorReachNodes();
-    virtual double getCCWeight(const ReachNodeList & component) = 0;
-    virtual Edge makeEdge(const ReachNodeList & component, double weight) = 0;
+    virtual reach::ReachNodeList getPredecessorReachNodes();
+    virtual double getCCWeight(const reach::ReachNodeList & component) = 0;
+    virtual Edge makeEdge(const reach::ReachNodeList & component, double weight) = 0;
     int _step;
 
    private:
-    std::vector<std::shared_ptr<reach::ReachNode>> _nodes;
+    reach::ReachNodeList _nodes;
 
     // TODO: this isn't intuitive, comment why it was done that way.
-    std::shared_ptr<CCGraphNode> _parent;
+    CCGraphNodePtr _parent;
 };
 }  // namespace fub_reachability_based_planner::driving_corridor

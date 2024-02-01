@@ -12,7 +12,7 @@ reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double 
 }
 
 TEST(GeometryOverlap, TwoOverlappingNodesOverlap) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 1, 2, 3));
 
@@ -25,7 +25,7 @@ TEST(GeometryOverlap, TwoOverlappingNodesOverlap) {
 }
 
 TEST(GeometryOverlap, TwoTouchingNodesOverlap) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 2, 2, 4));
 
@@ -38,7 +38,7 @@ TEST(GeometryOverlap, TwoTouchingNodesOverlap) {
 }
 
 TEST(GeometryOverlap, TwoNonOverlappingNodesDoNotOverlap) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 3, 2, 5));
 
@@ -50,7 +50,7 @@ TEST(GeometryOverlap, TwoNonOverlappingNodesDoNotOverlap) {
 }
 
 TEST(GeometryOverlap, ThreeNodesWithOverlappingPair) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 1, 2, 3));
     reachable_nodes.emplace_back(createReachableNode(0, 4, 2, 5));
@@ -64,7 +64,7 @@ TEST(GeometryOverlap, ThreeNodesWithOverlappingPair) {
 }
 
 TEST(GeometryOverlap, TwoHorizontallyOverlappingNodesOverlap) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(2, 0, 4, 2));
 
@@ -77,7 +77,7 @@ TEST(GeometryOverlap, TwoHorizontallyOverlappingNodesOverlap) {
 }
 
 TEST(GeometryConnectedComponents, TwoOverlappingNodesFormOneConnectedComponent) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 1, 2, 3));
 
@@ -88,7 +88,7 @@ TEST(GeometryConnectedComponents, TwoOverlappingNodesFormOneConnectedComponent) 
 }
 
 TEST(GeometryConnectedComponents, TwoNonOverllappingNodesFormTwoConnectedComponents) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 3, 2, 5));
 
@@ -100,7 +100,7 @@ TEST(GeometryConnectedComponents, TwoNonOverllappingNodesFormTwoConnectedCompone
 }
 
 TEST(GeometryConnectedComponents, ThreeNodesWithTwoOverlapsFormASingleConnectedComponent) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 2, 2, 4));
     reachable_nodes.emplace_back(createReachableNode(0, 4, 2, 6));
@@ -112,14 +112,16 @@ TEST(GeometryConnectedComponents, ThreeNodesWithTwoOverlapsFormASingleConnectedC
 }
 
 TEST(GeometryGetArea, AreaIsDeterminedFromExtrema) {
+    // I.e. not from any vertices of the polygons within a reachable node,
+    // but from p_lon_min(), ...
     auto node = createReachableNode(0, 0, 2, 3);
-    double area = getArea(std::vector<reach::ReachNodePtr>({node}));
+    double area = getArea(reach::ReachNodeList({node}));
 
     EXPECT_EQ(area, 6);
 }
 
 TEST(GeometryArea, AreaIsSumOfIndividualAreas) {
-    std::vector<reach::ReachNodePtr> reachable_nodes;
+    reach::ReachNodeList reachable_nodes;
     // Note that these sets are equal
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 3));
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 3));

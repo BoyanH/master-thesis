@@ -1,6 +1,8 @@
 #pragma once
 
-#include <Eigen/Dense>
+#include <memory>
+#include <map>
+#include <vector>
 
 /**
  * Forward declarations for main CommonRoad-Reach classes.
@@ -8,6 +10,10 @@
 
 namespace reach {
 class ReachNode;
+using ReachNodePtr = std::shared_ptr<ReachNode>;
+using ReachNodeList = std::vector<ReachNodePtr>;
+
 class ReachableSet;
-typedef std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>> Polyline;
+
+using ReachAnalysis = std::map<int, ReachNodeList>;
 }  // namespace reach
