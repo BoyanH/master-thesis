@@ -96,14 +96,14 @@ coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor> DrivingCorridorE
 
 coroutine::Generator<DrivingCorridorExtractor::CCGraphRoots> DrivingCorridorExtractor::yieldLongitudinalCCGraphRoots(
     const reach::ReachAnalysis & analysis) {
-    coroutine::GeneratorFunction<DrivingCorridorExtractor::CCGraphRoots, reach::ReachAnalysis> generator_function(
+    coroutine::GeneratorFunction<DrivingCorridorExtractor::CCGraphRoots, const reach::ReachAnalysis &> generator_function(
         yieldLongitudinalCCGraphRootsImplementation);
     return generator_function(analysis);
 }
 
 coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor> DrivingCorridorExtractor::yieldShortestPaths(
     const CCGraphRoots & roots) {
-    coroutine::GeneratorFunction<DrivingCorridor, CCGraphRoots> generator_function(yieldShortestPathsImplementation);
+    coroutine::GeneratorFunction<DrivingCorridor, const CCGraphRoots &> generator_function(yieldShortestPathsImplementation);
     return generator_function(roots);
 }
 }  // namespace fub_reachability_based_planner::driving_corridor
