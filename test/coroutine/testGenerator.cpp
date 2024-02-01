@@ -97,5 +97,61 @@ TEST(GeneratorTest, SupportsBothYieldAndYieldFrom) {
     ASSERT_EQ(result, expected);
 }
 
+// TODO: extract these and other helpers in separate module, similarly to driving_corridor/utils
+//       Come up with a naming convention for this in further tests.
+
+class CopyCounter {
+   private:
+    int value = 0;
+   public:
+    CopyCounter() = default;
+    CopyCounter(const CopyCounter& other) {
+        value = other.value + 1;
+    };
+    int getValue() const {
+        return value;
+    }
+};
+auto copyCounter = CopyCounter();
+
+void passByReferenceImplementation(Yield<int> yield, const CopyCounter & reference) {
+    yield(reference.getValue());
+}
+
+void passByValueImplementation(Yield<int> yield, CopyCounter value) {
+    yield(value.getValue());
+}
+
+
+GeneratorFunction<int, const CopyCounter &> passByReference(passByReferenceImplementation);
+GeneratorFunction<int, CopyCounter> passByValue(passByValueImplementation);
+GeneratorFunction<int, const CopyCounter &> passByReferenceAndValue(passByValueImplementation);
+GeneratorFunction<int, CopyCounter> passByValueAndReference(passByReferenceImplementation);
+
+TEST(GeneratorTest, ArgumentsAreNotCopiedWhenSignatureUsesReference) {
+    for (auto & el : passByReference(copyCounter)) {
+        EXPECT_EQ(el, 0);
+    }
+}
+
+TEST(GeneratorTest, ArgumentsAreCopiedOnceWhenImplementationDefinedWithoutReference) {
+    for (auto & el : passByReferenceAndValue(copyCounter)) {
+        EXPECT_EQ(el, 1);
+    }
+}
+
+TEST(GeneratorTest, ArgumentsAreCopiedTwiceWhenGeneratorFunctionIsTemplatedWithoutReference) {
+    for (auto & el : passByValueAndReference(copyCounter)) {
+        EXPECT_EQ(el, 2);
+    }
+}
+
+TEST(GeneratorTest, ArgumentsAreCopied3TimesInTotalWhenNotUsingReferences) {
+    for (auto & el : passByValue(copyCounter)) {
+        EXPECT_EQ(el, 3);
+    }
+}
+
+
 // TODO: catkin test reports way more tests (total amount) than we really have.
 }  // namespace fub_reachability_based_planner::coroutine
