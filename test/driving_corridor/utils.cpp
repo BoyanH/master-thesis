@@ -56,9 +56,8 @@ std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea() {
     return std::make_shared<std::vector<double>>(dc);
 }
 
-reach::ReachAnalysis givenReachabilityAnalysis() {
-    // TODO: this function can specifiy which of the two givens above to use and convert to reachability analysis
-    const auto [child, child_graph_node] = givenChildWithTwoDisconnectedParents();
+reach::ReachAnalysis givenReachabilityAnalysis(const TestScenarioProvider & scenario_provider) {
+    const auto [child, child_graph_node] = scenario_provider();
 
     reach::ReachAnalysis analysis;
     analysis.emplace(0, child->vec_nodes_parent());

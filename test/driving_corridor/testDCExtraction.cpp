@@ -8,8 +8,16 @@ namespace test::test_driving_corridor {
 namespace coroutine = fub_reachability_based_planner::coroutine;
 namespace geometry = fub_reachability_based_planner::geometry;
 
-TEST(DrivingCorridorExtract, Dummy) {
-    auto analysis = givenReachabilityAnalysis();
+TEST(DCExtraction, OnlySingleDCFromConnectedDrivableArea) {
+    auto analysis = givenReachabilityAnalysis(givenChildWithTwoConnectedParents);
+    auto dc_generator = driving_corridor::DrivingCorridorExtractor::extract(analysis);
+    auto driving_corridors = coroutine::Collectors::list(dc_generator);
+
+    EXPECT_EQ(driving_corridors.size(), 1);
+}
+
+TEST(DCExtraction, DCsWithLargestDrivableAreaAreExtractedFirst) {
+    auto analysis = givenReachabilityAnalysis(givenChildWithTwoDisconnectedParents);
     auto dc_generator = driving_corridor::DrivingCorridorExtractor::extract(analysis);
 
     auto driving_corridors = coroutine::Collectors::list(dc_generator);
