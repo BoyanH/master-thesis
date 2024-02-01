@@ -14,9 +14,9 @@ namespace fub_reachability_based_planner::geometry {
  * Retrieves the connected components from a set of reachable nodes.
  *
  * @param nodes a list of reachable nodes
- * @return a list of connected components. Each connected component is a list of the node indices it contains.
+ * @return a list of connected components.
  */
-std::vector<std::vector<int>> getConnectedComponents(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
+std::vector<reach::ReachNodeList> getConnectedComponents(const reach::ReachNodeList & nodes);
 
 /**
  * Determines the set of nodes each node overlaps with. Currently just a helper method for getConnectedComponents
@@ -26,7 +26,7 @@ std::vector<std::vector<int>> getConnectedComponents(const std::vector<std::shar
  *         The domain of a node does not contain the node itself. No entry is contained
  *         in the map for a node that does not overlap with any other nodes.
  */
-std::map<int, std::set<int>> getNodeOverlap(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
+std::map<size_t, std::set<size_t>> getNodeOverlap(const reach::ReachNodeList & nodes);
 
 double getArea(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
 

@@ -29,13 +29,8 @@ std::vector<CCGraphNode::Edge> CCGraphNode::getOutgoingEdges() {
     std::vector<CCGraphNode::Edge> edges;
 
     for (auto & component : parent_connected_components) {
-        reach::ReachNodeList nodes;
-        for (int node_idx : component) {
-            nodes.emplace_back(all_parents_nodes.at(static_cast<unsigned long>(node_idx)));
-        }
-
-        double edgeWeight = getCCWeight(nodes);
-        CCGraphNode::Edge edge = makeEdge(nodes, edgeWeight);
+        double edgeWeight = getCCWeight(component);
+        CCGraphNode::Edge edge = makeEdge(component, edgeWeight);
         edges.emplace_back(std::move(edge));
     }
 

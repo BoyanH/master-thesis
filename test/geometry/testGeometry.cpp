@@ -16,12 +16,12 @@ TEST(GeometryOverlap, TwoOverlappingNodesOverlap) {
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 1, 2, 3));
 
-    std::map<int, std::set<int>> overlap = geometry::getNodeOverlap(reachable_nodes);
+    auto overlap = geometry::getNodeOverlap(reachable_nodes);
 
     ASSERT_EQ(overlap.size(), 2);
 
-    EXPECT_EQ(overlap.at(0), std::set{1});
-    EXPECT_EQ(overlap.at(1), std::set{0});
+    EXPECT_EQ(overlap.at(0), std::set<size_t>{1});
+    EXPECT_EQ(overlap.at(1), std::set<size_t>{0});
 }
 
 TEST(GeometryOverlap, TwoTouchingNodesOverlap) {
@@ -29,12 +29,12 @@ TEST(GeometryOverlap, TwoTouchingNodesOverlap) {
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 2, 2, 4));
 
-    std::map<int, std::set<int>> overlap = geometry::getNodeOverlap(reachable_nodes);
+    auto overlap = geometry::getNodeOverlap(reachable_nodes);
 
     ASSERT_EQ(overlap.size(), 2);
 
-    EXPECT_EQ(overlap.at(0), std::set{1});
-    EXPECT_EQ(overlap.at(1), std::set{0});
+    EXPECT_EQ(overlap.at(0), std::set<size_t>{1});
+    EXPECT_EQ(overlap.at(1), std::set<size_t>{0});
 }
 
 TEST(GeometryOverlap, TwoNonOverlappingNodesDoNotOverlap) {
@@ -42,7 +42,7 @@ TEST(GeometryOverlap, TwoNonOverlappingNodesDoNotOverlap) {
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 3, 2, 5));
 
-    std::map<int, std::set<int>> overlap = geometry::getNodeOverlap(reachable_nodes);
+    auto overlap = geometry::getNodeOverlap(reachable_nodes);
 
     // Note also that we don't receive an empty set when no overlaps are available,
     // the corresponding map key is entirely missing instead
@@ -55,12 +55,12 @@ TEST(GeometryOverlap, ThreeNodesWithOverlappingPair) {
     reachable_nodes.emplace_back(createReachableNode(0, 1, 2, 3));
     reachable_nodes.emplace_back(createReachableNode(0, 4, 2, 5));
 
-    std::map<int, std::set<int>> overlap = geometry::getNodeOverlap(reachable_nodes);
+    auto overlap = geometry::getNodeOverlap(reachable_nodes);
 
     ASSERT_EQ(overlap.size(), 2);
 
-    EXPECT_EQ(overlap.at(0), std::set{1});
-    EXPECT_EQ(overlap.at(1), std::set{0});
+    EXPECT_EQ(overlap.at(0), std::set<size_t>{1});
+    EXPECT_EQ(overlap.at(1), std::set<size_t>{0});
 }
 
 TEST(GeometryOverlap, TwoHorizontallyOverlappingNodesOverlap) {
@@ -68,12 +68,12 @@ TEST(GeometryOverlap, TwoHorizontallyOverlappingNodesOverlap) {
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(2, 0, 4, 2));
 
-    std::map<int, std::set<int>> overlap = geometry::getNodeOverlap(reachable_nodes);
+    auto overlap = geometry::getNodeOverlap(reachable_nodes);
 
     ASSERT_EQ(overlap.size(), 2);
 
-    EXPECT_EQ(overlap.at(0), std::set{1});
-    EXPECT_EQ(overlap.at(1), std::set{0});
+    EXPECT_EQ(overlap.at(0), std::set<size_t>{1});
+    EXPECT_EQ(overlap.at(1), std::set<size_t>{0});
 }
 
 TEST(GeometryConnectedComponents, TwoOverlappingNodesFormOneConnectedComponent) {
@@ -81,10 +81,10 @@ TEST(GeometryConnectedComponents, TwoOverlappingNodesFormOneConnectedComponent) 
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 1, 2, 3));
 
-    std::vector<std::vector<int>> connected_components = geometry::getConnectedComponents(reachable_nodes);
+    auto connected_components = geometry::getConnectedComponents(reachable_nodes);
 
     ASSERT_EQ(connected_components.size(), 1);
-    EXPECT_EQ(connected_components.at(0), std::vector<int>({0, 1}));
+    EXPECT_EQ(connected_components.at(0), reachable_nodes);
 }
 
 TEST(GeometryConnectedComponents, TwoNonOverllappingNodesFormTwoConnectedComponents) {
@@ -92,11 +92,11 @@ TEST(GeometryConnectedComponents, TwoNonOverllappingNodesFormTwoConnectedCompone
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 2));
     reachable_nodes.emplace_back(createReachableNode(0, 3, 2, 5));
 
-    std::vector<std::vector<int>> connected_components = geometry::getConnectedComponents(reachable_nodes);
+    auto connected_components = geometry::getConnectedComponents(reachable_nodes);
 
     ASSERT_EQ(connected_components.size(), 2);
-    EXPECT_EQ(connected_components.at(0), std::vector<int>({0}));
-    EXPECT_EQ(connected_components.at(1), std::vector<int>({1}));
+    EXPECT_EQ(connected_components.at(0), std::vector({reachable_nodes.at(0)}));
+    EXPECT_EQ(connected_components.at(1), std::vector({reachable_nodes.at(1)}));
 }
 
 TEST(GeometryConnectedComponents, ThreeNodesWithTwoOverlapsFormASingleConnectedComponent) {
@@ -105,10 +105,10 @@ TEST(GeometryConnectedComponents, ThreeNodesWithTwoOverlapsFormASingleConnectedC
     reachable_nodes.emplace_back(createReachableNode(0, 2, 2, 4));
     reachable_nodes.emplace_back(createReachableNode(0, 4, 2, 6));
 
-    std::vector<std::vector<int>> connected_components = geometry::getConnectedComponents(reachable_nodes);
+    auto connected_components = geometry::getConnectedComponents(reachable_nodes);
 
     ASSERT_EQ(connected_components.size(), 1);
-    EXPECT_EQ(connected_components.at(0), std::vector<int>({0, 1, 2}));
+    EXPECT_EQ(connected_components.at(0), reachable_nodes);
 }
 
 TEST(GeometryGetArea, AreaIsDeterminedFromExtrema) {

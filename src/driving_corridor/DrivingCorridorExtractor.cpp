@@ -7,14 +7,15 @@
 #include "geometry/geometry.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
-fub_reachability_based_planner::coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor>
-DrivingCorridorExtractor::extract(const reach::ReachAnalysis & analysis) {
-    coroutine::GeneratorFunction<DrivingCorridor, reach::ReachAnalysis> extractGeneratorFunction(extractImplementation);
+coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor> DrivingCorridorExtractor::extractLongitudinal(
+    const reach::ReachAnalysis & analysis) {
+    coroutine::GeneratorFunction<DrivingCorridor, reach::ReachAnalysis> extractGeneratorFunction(
+        extractLongitudinalImplementation);
     return extractGeneratorFunction(analysis);
 }
 
-void DrivingCorridorExtractor::extractImplementation(
-    fub_reachability_based_planner::coroutine::Yield<DrivingCorridor> yield, const reach::ReachAnalysis & analysis) {
+void DrivingCorridorExtractor::extractLongitudinalImplementation(coroutine::Yield<DrivingCorridor> yield,
+                                                                 const reach::ReachAnalysis & analysis) {
     // Compute drivable area at all steps
     auto drivable_area = std::make_shared<std::vector<double>>();
     for (auto & step : analysis) {
@@ -27,18 +28,13 @@ void DrivingCorridorExtractor::extractImplementation(
 
     // Retrieve final nodes, convert to LonCCGraphNodes and push to queue
     int final_step = static_cast<int>(analysis.size() - 1);
-    auto final_nodes = analysis.at(final_step);
-    auto connected_components_indices = geometry::getConnectedComponents(final_nodes);
-    for (auto & component : connected_components_indices) {
-        reach::ReachNodeList component_nodes;
-        for (auto & node_idx : component) {
-            component_nodes.emplace_back(final_nodes.at(static_cast<unsigned long>(node_idx)));
-        }
-
+    const auto & final_nodes = analysis.at(final_step);
+    auto connected_components = geometry::getConnectedComponents(final_nodes);
+    for (auto & component : connected_components) {
         // TODO: That bit can be extracted in a separate method. We can then provide
         //       extractLon and extractLat, which just have a slightly different setup
         //       but both use same small Dijkstra implementation below
-        auto component_root = LonCCGraphNode::root(component_nodes, drivable_area);
+        auto component_root = LonCCGraphNode::root(component, drivable_area);
         queue.emplace(component_root, 0);
     }
 

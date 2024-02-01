@@ -13,12 +13,11 @@ class DrivingCorridorExtractor {
     using DrivingCorridor = std::vector<reach::ReachNodeList>;
 
    public:
-    static fub_reachability_based_planner::coroutine::Generator<DrivingCorridor> extract(
-        const reach::ReachAnalysis & analysis);
+    static coroutine::Generator<DrivingCorridor> extractLongitudinal(const reach::ReachAnalysis & analysis);
 
    private:
-    static void extractImplementation(fub_reachability_based_planner::coroutine::Yield<DrivingCorridor> yield,
-                                      const reach::ReachAnalysis & analysis);
+    static void extractLongitudinalImplementation(coroutine::Yield<DrivingCorridor> yield,
+                                                  const reach::ReachAnalysis & analysis);
 
     static DrivingCorridor constructFromLeaf(CCGraphNodePtr leaf);
 
