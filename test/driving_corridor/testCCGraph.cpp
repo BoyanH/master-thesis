@@ -1,11 +1,10 @@
 #include <gtest/gtest.h>
+#include <reachset/data_structure/reach/reach_node.hpp>
+#include "fwd/creach.h"
 #include "geometry/geometry.h"
 #include "utils.h"
-#include "fwd/creach.h"
-#include <reachset/data_structure/reach/reach_node.hpp>
 
-namespace test::driving_corridor {
-
+namespace test::test_driving_corridor {
 TEST(DCGraph, MetaTest_ParentNodesCanBeRetrieved) {
     const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
     EXPECT_EQ(child->vec_nodes_parent().size(), 2);
@@ -44,7 +43,7 @@ TEST(DCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
 
 TEST(DCGraph, ParentNodesAvailableAfterDestruction) {
     reach::ReachNodeList child_reach_nodes;
-    dc::CCGraphNodePtr graph_successor;
+    driving_corridor::CCGraphNodePtr graph_successor;
 
     // Make a scope so that child_grap_node is destroyed
     do {
@@ -74,4 +73,4 @@ TEST(DCGraph, EdgeWeightsAreDrivableAreaLost) {
         EXPECT_EQ(edge.weight, total_area_at_parent_step - successor_area);
     }
 }
-}  // namespace test::driving_corridor
+}  // namespace test::test_driving_corridor

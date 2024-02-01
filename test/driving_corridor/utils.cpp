@@ -1,7 +1,7 @@
 #include "utils.h"
 #include <reachset/data_structure/reach/reach_node.hpp>
 
-namespace test::driving_corridor {
+namespace test::test_driving_corridor {
 reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double yh) {
     // ReachPolygon is defined in position-velocity domain. We don't care about velocities here, hence 0s.
     auto reach_polygon_lon = std::make_shared<reach::ReachPolygon>(xl, 0, xh, 0);
@@ -20,8 +20,7 @@ void addChild(const reach::ReachNodePtr & parent, const reach::ReachNodePtr & ch
     child->add_parent_node(parent);
 }
 
-std::tuple<reach::ReachNodePtr, std::shared_ptr<dc::LonCCGraphNode>>
-givenChildWithTwoConnectedParents() {
+std::tuple<reach::ReachNodePtr, std::shared_ptr<driving_corridor::LonCCGraphNode>> givenChildWithTwoConnectedParents() {
     auto parent_one = createReachableNode(0, 0, 2, 2);
     auto parent_two = createReachableNode(0, 2, 2, 3);
     auto child = createReachableNode(0, 0, 0, 0);
@@ -35,7 +34,7 @@ givenChildWithTwoConnectedParents() {
     return {child, cc_graph_node};
 }
 
-std::tuple<reach::ReachNodePtr, std::shared_ptr<dc::LonCCGraphNode>>
+std::tuple<reach::ReachNodePtr, std::shared_ptr<driving_corridor::LonCCGraphNode>>
 givenChildWithTwoDisconnectedParents() {
     auto parent_one = createReachableNode(0, 0, 2, 2);
     auto parent_two = createReachableNode(0, 3, 2, 4);
@@ -66,4 +65,4 @@ reach::ReachAnalysis givenReachabilityAnalysis() {
     analysis.emplace(1, child_graph_node->getReachableNodes());
     return analysis;
 }
-}  // namespace test::driving_corridor
+}  // namespace test::test_driving_corridor
