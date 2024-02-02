@@ -2,7 +2,7 @@
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include "fwd/creach.h"
 #include "geometry/geometry.h"
-#include "utils.h"
+#include "mocks.h"
 
 namespace fub_reachability_based_planner::test::test_driving_corridor {
 TEST(CCGraph, MetaTest_ParentNodesOfGivenChildCanBeRetrieved) {

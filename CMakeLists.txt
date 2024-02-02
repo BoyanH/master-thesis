@@ -283,7 +283,7 @@ if(CATKIN_ENABLE_TESTING)
 
         # Mocking utilities
         test/coroutine/mocks.cpp
-        test/driving_corridor/utils.cpp
+        test/driving_corridor/mocks.cpp
     )
 
     target_link_libraries(${PROJECT_NAME}-test

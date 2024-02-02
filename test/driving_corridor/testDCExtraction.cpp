@@ -2,7 +2,7 @@
 #include "coroutine/collectors.h"
 #include "driving_corridor/DrivingCorridorExtractor.h"
 #include "geometry/geometry.h"
-#include "utils.h"
+#include "mocks.h"
 
 namespace fub_reachability_based_planner::test::test_driving_corridor {
 TEST(DCExtraction, OnlySingleDCFromConnectedDrivableArea) {
