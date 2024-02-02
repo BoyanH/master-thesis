@@ -33,7 +33,6 @@ CCGraphNode::Edge LonCCGraphNode::makeEdge(const reach::ReachNodeList & componen
 }
 
 double LonCCGraphNode::getCCWeight(const reach::ReachNodeList & component) {
-    // TODO: Discuss this and other metrics with Stephan
     double total_area_at_successor_step = _total_drivable_area_at_step->at(static_cast<unsigned long>(_step - 1));
     double component_area = geometry::getArea(component);
     double area_lost = total_area_at_successor_step - component_area;

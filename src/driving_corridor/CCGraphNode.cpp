@@ -4,7 +4,6 @@
 #include "geometry/geometry.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
-
 CCGraphNode::CCGraphNode(reach::ReachNodeList nodes, Private) : _nodes(std::move(nodes)) {
     if (_nodes.empty()) {
         throw std::runtime_error("DCGraphNode expects a non-empty connected component of reachable nodes");
@@ -54,5 +53,4 @@ reach::ReachNodeList CCGraphNode::getPredecessorReachNodes() {
 
     return all_parents_nodes;
 }
-
 }  // namespace fub_reachability_based_planner::driving_corridor
