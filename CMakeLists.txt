@@ -282,6 +282,7 @@ if(CATKIN_ENABLE_TESTING)
         test/driving_corridor/testDCExtraction.cpp
 
         # Mocking utilities
+        test/coroutine/mocks.cpp
         test/driving_corridor/utils.cpp
     )
 
