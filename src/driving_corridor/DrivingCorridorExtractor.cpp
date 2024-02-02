@@ -2,6 +2,7 @@
 #include <queue>
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include <utility>
+#include "LatCCGraphNode.h"
 #include "LonCCGraphNode.h"
 #include "coroutine/GeneratorFunction.h"
 #include "geometry/geometry.h"
@@ -10,6 +11,14 @@ namespace fub_reachability_based_planner::driving_corridor {
 void DrivingCorridorExtractor::extractLongitudinalImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
                                                                  const reach::ReachAnalysis & analysis) {
     for (auto & roots : yieldLongitudinalCCGraphRoots(analysis)) {
+        yield_from(yieldShortestPaths(roots));
+    }
+}
+
+void DrivingCorridorExtractor::extractLateralImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
+                                                            const DrivingCorridor & corridor,
+                                                            const LongitudinalPlan & plan) {
+    for (auto & roots : yieldLateralCCGraphRoots(corridor, plan)) {
         yield_from(yieldShortestPaths(roots));
     }
 }
@@ -26,6 +35,39 @@ void DrivingCorridorExtractor::yieldLongitudinalCCGraphRootsImplementation(corou
     auto connected_components = geometry::getConnectedComponents(final_nodes);
     for (auto & component : connected_components) {
         auto component_root = LonCCGraphNode::root(std::move(component), drivable_area);
+        roots.emplace_back(std::move(component_root));
+    }
+
+    yield(roots);
+}
+
+void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(
+    const std::function<void(const DrivingCorridorExtractor::CCGraphRoots &)> & yield, const DrivingCorridor & corridor,
+    const LongitudinalPlan & plan) {
+    // Drivable length to be passed to LatCCGraphNodes
+    auto drivable_length = std::make_shared<std::vector<double>>(computeDrivableLength(corridor));
+
+    // Create background information
+    std::shared_ptr<LatCCGraphNode::LonBackground> background;
+    background->corridor = std::make_shared<DrivingCorridor>(corridor);
+    background->positions_at_step = std::make_shared<LongitudinalPlan>(plan);
+    background->lat_length_at_step = drivable_length;
+
+    // Retrieve final nodes and convert to LatCCGraphNodes
+    // TODO: This functionality is somewhat a duplicate of LatCCGraphNode::getPredecessorReachNodes.
+    //       Similarly, yieldLongitudinalCCGraphRootsImplementation contains duplicate functionality of
+    //       LonCCGraphNode::getPredecessorReachNodes. Consider adding a fake reach::ReachNode root
+    //       and initializing both graphs with it.
+    size_t final_step = corridor.size() - 1;
+    const auto & final_nodes = corridor.at(final_step);
+    reach::ReachNodeList final_nodes_in_plan;
+    std::copy_if(final_nodes.begin(), final_nodes.end(), std::back_inserter(final_nodes_in_plan),
+                 LatCCGraphNode::getIsInLongitudinalPlanFunctor(*background->positions_at_step, corridor.size()));
+
+    CCGraphRoots roots;
+    auto connected_components = geometry::getConnectedComponents(final_nodes_in_plan);
+    for (auto & component : connected_components) {
+        auto component_root = LatCCGraphNode::root(std::move(component), background);
         roots.emplace_back(std::move(component_root));
     }
 
@@ -71,7 +113,18 @@ std::vector<double> DrivingCorridorExtractor::computeDrivableArea(const reach::R
     return drivable_area;
 }
 
-DrivingCorridorExtractor::DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(CCGraphNodePtr leaf) {
+std::vector<double> DrivingCorridorExtractor::computeDrivableLength(const DrivingCorridor & corridor) {
+    std::vector<double> drivable_length;
+
+    for (auto & step : corridor) {
+        double length = geometry::getLateralLength(step);
+        drivable_length.emplace_back(length);
+    }
+
+    return drivable_length;
+}
+
+DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(CCGraphNodePtr leaf) {
     DrivingCorridor corridor;
     auto node = std::move(leaf);
 
@@ -86,11 +139,18 @@ DrivingCorridorExtractor::DrivingCorridor DrivingCorridorExtractor::constructFro
 
 // The following are all simple wrappers around the implementations above.
 
-coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor> DrivingCorridorExtractor::extractLongitudinal(
+coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::extractLongitudinal(
     const reach::ReachAnalysis & analysis) {
-    coroutine::GeneratorFunction<DrivingCorridor, const reach::ReachAnalysis &> extractGeneratorFunction(
+    coroutine::GeneratorFunction<DrivingCorridor, const reach::ReachAnalysis &> generator_function(
         extractLongitudinalImplementation);
-    return extractGeneratorFunction(analysis);
+    return generator_function(analysis);
+}
+
+coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::extractLateral(const DrivingCorridor & corridor,
+                                                                               const LongitudinalPlan & plan) {
+    coroutine::GeneratorFunction<DrivingCorridor, const DrivingCorridor &, const LongitudinalPlan &> generator_function(
+        extractLateralImplementation);
+    return generator_function(corridor, plan);
 }
 
 coroutine::Generator<DrivingCorridorExtractor::CCGraphRoots> DrivingCorridorExtractor::yieldLongitudinalCCGraphRoots(
@@ -100,8 +160,15 @@ coroutine::Generator<DrivingCorridorExtractor::CCGraphRoots> DrivingCorridorExtr
     return generator_function(analysis);
 }
 
-coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor> DrivingCorridorExtractor::yieldShortestPaths(
-    const CCGraphRoots & roots) {
+coroutine::Generator<DrivingCorridorExtractor::CCGraphRoots> DrivingCorridorExtractor::yieldLateralCCGraphRoots(
+    const DrivingCorridor & corridor, const LongitudinalPlan & plan) {
+    coroutine::GeneratorFunction<DrivingCorridorExtractor::CCGraphRoots, const DrivingCorridor &,
+                                 const LongitudinalPlan &>
+        generator_function(yieldLateralCCGraphRootsImplementation);
+    return generator_function(corridor, plan);
+}
+
+coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::yieldShortestPaths(const CCGraphRoots & roots) {
     coroutine::GeneratorFunction<DrivingCorridor, const CCGraphRoots &> generator_function(
         yieldShortestPathsImplementation);
     return generator_function(roots);

@@ -10,7 +10,7 @@ class LonCCGraphNode : public CCGraphNode {
      */
     static std::shared_ptr<LonCCGraphNode> root(reach::ReachNodeList,
                                                 std::shared_ptr<std::vector<double>> total_drivable_area_at_step);
-    explicit LonCCGraphNode(reach::ReachNodeList, std::shared_ptr<std::vector<double>>, Private);
+    LonCCGraphNode(reach::ReachNodeList, std::shared_ptr<std::vector<double>> total_drivable_area_at_step, Private);
     LonCCGraphNode(reach::ReachNodeList, CCGraphNodePtr,
                    std::shared_ptr<std::vector<double>> total_drivable_area_at_step, Private);
 

@@ -6,10 +6,10 @@
 namespace fub_reachability_based_planner::driving_corridor {
 CCGraphNode::CCGraphNode(reach::ReachNodeList nodes, Private) : _nodes(std::move(nodes)) {
     if (_nodes.empty()) {
-        throw std::runtime_error("DCGraphNode expects a non-empty connected component of reachable nodes");
+        throw std::runtime_error("CCGraphNode expects a non-empty connected component of reachable nodes");
     }
 
-    _step = _nodes.at(0)->step;
+    _step = static_cast<size_t>(_nodes.at(0)->step);
 }
 
 CCGraphNode::CCGraphNode(reach::ReachNodeList nodes, CCGraphNodePtr parent, Private a_private)

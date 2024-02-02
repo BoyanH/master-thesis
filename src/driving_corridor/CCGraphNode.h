@@ -33,7 +33,7 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
     struct Private {};
 
    public:
-    explicit CCGraphNode(reach::ReachNodeList, Private);
+    CCGraphNode(reach::ReachNodeList, Private);
     CCGraphNode(reach::ReachNodeList, CCGraphNodePtr, Private);
 
     virtual ~CCGraphNode() = default;
@@ -98,14 +98,14 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
     /**
      * The discrete time step this node belongs to.
      */
-    int _step;
+    size_t _step;
 
-   private:
     /**
      * The connected component of reachable nodes this graph node represents.
      */
     reach::ReachNodeList _nodes;
 
+   private:
     /**
      * A shared pointer (ownership shared among children) to the parent node.
      * This allows us to only store the last node on a path from the root to

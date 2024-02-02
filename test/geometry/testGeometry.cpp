@@ -130,4 +130,15 @@ TEST(GeometryArea, AreaIsSumOfIndividualAreas) {
     double area = geometry::getArea(reachable_nodes);
     EXPECT_EQ(area, 12);
 }
+
+TEST(GeometryArea, LateralLengthIsSumOfIndividualLengths) {
+    reach::ReachNodeList reachable_nodes;
+    // Note that these sets are equal
+    reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 3));
+    reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 3));
+
+    // The length is simply the sum of the individual lengths!
+    double length = geometry::getLateralLength(reachable_nodes);
+    EXPECT_EQ(length, 6);
+}
 }  // namespace fub_reachability_based_planner::test::test_geometry

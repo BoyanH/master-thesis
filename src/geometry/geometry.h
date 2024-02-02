@@ -30,4 +30,6 @@ std::map<size_t, std::set<size_t>> getNodeOverlap(const reach::ReachNodeList & n
 
 double getArea(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
 
+double getLateralLength(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
+
 }  // namespace fub_reachability_based_planner::geometry

@@ -125,6 +125,7 @@ add_library(${PROJECT_NAME}_lib
     src/geometry/geometry.cpp
     src/driving_corridor/CCGraphNode.cpp
     src/driving_corridor/LonCCGraphNode.cpp
+    src/driving_corridor/LatCCGraphNode.cpp
     src/driving_corridor/DrivingCorridorExtractor.cpp
 )
 
@@ -279,6 +280,7 @@ if(CATKIN_ENABLE_TESTING)
         test/coroutine/testGenerator.cpp
         test/geometry/testGeometry.cpp
         test/driving_corridor/testCCGraph.cpp
+        test/driving_corridor/testLonCCGraph.cpp
         test/driving_corridor/testDCExtraction.cpp
 
         # Mocking utilities

@@ -80,4 +80,14 @@ double getArea(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes) {
 
     return area;
 }
+
+double getLateralLength(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes) {
+    double length = 0;
+
+    for (auto & node : nodes) {
+        length += (node->p_lat_max() - node->p_lat_min());
+    }
+
+    return length;
+}
 }  // namespace fub_reachability_based_planner::geometry

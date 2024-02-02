@@ -8,6 +8,7 @@
 #include "coroutine/Generator.h"
 #include "coroutine/GeneratorFunction.h"
 #include "fwd/creach.h"
+#include "types.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
 /**
@@ -17,13 +18,19 @@ namespace fub_reachability_based_planner::driving_corridor {
  */
 class DrivingCorridorExtractor {
    public:
-    using DrivingCorridor = std::vector<reach::ReachNodeList>;
     /**
      * Yields longitudinal driving corridors, better ones first.
      * The returned object can (and should) be simply iterated using `for (auto & dc : result) {...}`.
      * Uses lazy evaluation, i.e. the next driving corridor will only be computed when the iterator is advanced.
      */
     static coroutine::Generator<DrivingCorridor> extractLongitudinal(const reach::ReachAnalysis & analysis);
+
+    /**
+     * Similarly to extractLongitudinal, yields lateral driving corridors based on
+     * a previously extracted longitudinal driving corridor and a plan for driving on it.
+     */
+    static coroutine::Generator<DrivingCorridor> extractLateral(const DrivingCorridor & corridor,
+                                                                const LongitudinalPlan & plan);
 
    private:
     using CCGraphRoots = std::vector<CCGraphNodePtr>;
@@ -38,6 +45,15 @@ class DrivingCorridorExtractor {
     static coroutine::Generator<CCGraphRoots> yieldLongitudinalCCGraphRoots(const reach::ReachAnalysis & analysis);
 
     /**
+     * Yields progressively worse sets of root nodes (LatCCGraphNode) to be used
+     * to search for lateral driving corridors.
+     */
+    // TODO: Currently, there is only one such set. Similarly to yieldLongitudinalCCGraphRoots,
+    //       it's possible for this to change once "soft" obstacles are added.
+    static coroutine::Generator<CCGraphRoots> yieldLateralCCGraphRoots(const DrivingCorridor & corridor,
+                                                                       const LongitudinalPlan & plan);
+
+    /**
      * Yields the paths, shortest first, from a root node in `roots` to a leaf node.
      */
     static coroutine::Generator<DrivingCorridor> yieldShortestPaths(const CCGraphRoots & roots);
@@ -45,7 +61,13 @@ class DrivingCorridorExtractor {
     /**
      * @return a vector with the i. element being the drivable area at the i. discrete time step
      */
-    static std::vector<double> computeDrivableArea(const reach::ReachAnalysis & analysis);
+    static DrivableAreaAtStep computeDrivableArea(const reach::ReachAnalysis & analysis);
+
+    /**
+     * @return a vector with the i. element being the drivable length available in the given
+     * longitudinal driving corridor at the i. discrete time step
+     */
+    static LateralLengthAtStep computeDrivableLength(const DrivingCorridor & corridor);
 
     /**
      * Constructs a driving corridor from a leaf node by
@@ -84,10 +106,22 @@ class DrivingCorridorExtractor {
                                                   const reach::ReachAnalysis & analysis);
 
     /**
+     * Implementation of extractLateral
+     */
+    static void extractLateralImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
+                                                  const DrivingCorridor & corridor, const LongitudinalPlan & plan);
+
+    /**
      * Implementation of yieldLongitudinalCCGraphRoots
      */
     static void yieldLongitudinalCCGraphRootsImplementation(coroutine::Yield<CCGraphRoots> yield,
                                                             const reach::ReachAnalysis & analysis);
+
+    /**
+     * Implementation of yieldLateralCCGraphRoots
+     */
+    static void yieldLateralCCGraphRootsImplementation(coroutine::Yield<CCGraphRoots> yield,
+                                                       const DrivingCorridor & corridor, const LongitudinalPlan & plan);
 
     /**
      * Implementation of yieldShortestPaths
