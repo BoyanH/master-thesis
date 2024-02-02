@@ -12,9 +12,9 @@ CCGraphNode::CCGraphNode(reach::ReachNodeList nodes, Private) : _nodes(std::move
     _step = _nodes.at(0)->step;
 }
 
-CCGraphNode::CCGraphNode(reach::ReachNodeList nodes, const CCGraphNodePtr & parent, Private a_private)
+CCGraphNode::CCGraphNode(reach::ReachNodeList nodes, CCGraphNodePtr parent, Private a_private)
     : CCGraphNode(std::move(nodes), a_private) {
-    _parent = parent;
+    _parent = std::move(parent);
 }
 
 std::vector<CCGraphNode::Edge> CCGraphNode::getOutgoingEdges() {
@@ -29,7 +29,7 @@ std::vector<CCGraphNode::Edge> CCGraphNode::getOutgoingEdges() {
 
     for (auto & component : parent_connected_components) {
         double edgeWeight = getCCWeight(component);
-        CCGraphNode::Edge edge = makeEdge(component, edgeWeight);
+        CCGraphNode::Edge edge = makeEdge(std::move(component), edgeWeight);
         edges.emplace_back(std::move(edge));
     }
 

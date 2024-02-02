@@ -25,16 +25,15 @@ void DrivingCorridorExtractor::yieldLongitudinalCCGraphRootsImplementation(corou
     const auto & final_nodes = analysis.at(final_step);
     auto connected_components = geometry::getConnectedComponents(final_nodes);
     for (auto & component : connected_components) {
-        auto component_root = LonCCGraphNode::root(component, drivable_area);
-        roots.emplace_back(component_root);
+        auto component_root = LonCCGraphNode::root(std::move(component), drivable_area);
+        roots.emplace_back(std::move(component_root));
     }
 
     yield(roots);
 }
 
-void DrivingCorridorExtractor::yieldShortestPathsImplementation(
-    const std::function<void(const DrivingCorridorExtractor::DrivingCorridor &)> & yield,
-    const DrivingCorridorExtractor::CCGraphRoots & roots) {
+void DrivingCorridorExtractor::yieldShortestPathsImplementation(coroutine::Yield<DrivingCorridor> yield,
+                                                                const DrivingCorridorExtractor::CCGraphRoots & roots) {
     // Prepare priority queue for Dijkstra
     std::priority_queue<Path, std::vector<Path>, Path::Comparer> queue;
     for (auto & root : roots) {
@@ -49,13 +48,13 @@ void DrivingCorridorExtractor::yieldShortestPathsImplementation(
         for (auto & edge : path.end->getOutgoingEdges()) {
             auto successor = edge.target;
             auto new_path = Path(successor, path.weight + edge.weight);
-            queue.emplace(new_path);
+            queue.emplace(std::move(new_path));
         }
 
         // Due to the structure of our graph, reaching a leaf
         // is equivalent to finding the next shortest path.
         if (path.end->isLeaf()) {
-            yield(constructFromLeaf(path.end));
+            yield(constructFromLeaf(std::move(path.end)));
             continue;
         }
     }
@@ -74,7 +73,7 @@ std::vector<double> DrivingCorridorExtractor::computeDrivableArea(const reach::R
 
 DrivingCorridorExtractor::DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(CCGraphNodePtr leaf) {
     DrivingCorridor corridor;
-    std::shared_ptr<CCGraphNode> node = std::move(leaf);
+    auto node = std::move(leaf);
 
     while (!node->isRoot()) {
         corridor.emplace_back(node->getReachableNodes());
@@ -96,14 +95,15 @@ coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor> DrivingCorridorE
 
 coroutine::Generator<DrivingCorridorExtractor::CCGraphRoots> DrivingCorridorExtractor::yieldLongitudinalCCGraphRoots(
     const reach::ReachAnalysis & analysis) {
-    coroutine::GeneratorFunction<DrivingCorridorExtractor::CCGraphRoots, const reach::ReachAnalysis &> generator_function(
-        yieldLongitudinalCCGraphRootsImplementation);
+    coroutine::GeneratorFunction<DrivingCorridorExtractor::CCGraphRoots, const reach::ReachAnalysis &>
+        generator_function(yieldLongitudinalCCGraphRootsImplementation);
     return generator_function(analysis);
 }
 
 coroutine::Generator<DrivingCorridorExtractor::DrivingCorridor> DrivingCorridorExtractor::yieldShortestPaths(
     const CCGraphRoots & roots) {
-    coroutine::GeneratorFunction<DrivingCorridor, const CCGraphRoots &> generator_function(yieldShortestPathsImplementation);
+    coroutine::GeneratorFunction<DrivingCorridor, const CCGraphRoots &> generator_function(
+        yieldShortestPathsImplementation);
     return generator_function(roots);
 }
 }  // namespace fub_reachability_based_planner::driving_corridor

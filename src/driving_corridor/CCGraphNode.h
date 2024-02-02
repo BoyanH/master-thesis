@@ -34,7 +34,7 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
 
    public:
     explicit CCGraphNode(reach::ReachNodeList, Private);
-    CCGraphNode(reach::ReachNodeList, const std::shared_ptr<CCGraphNode> &, Private);
+    CCGraphNode(reach::ReachNodeList, CCGraphNodePtr, Private);
 
     virtual ~CCGraphNode() = default;
 
@@ -93,7 +93,7 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
     /**
      * Allows subclasses to make edges to instances of their subclass.
      */
-    virtual Edge makeEdge(const reach::ReachNodeList & component, double weight) = 0;
+    virtual Edge makeEdge(reach::ReachNodeList component, double weight) = 0;
 
     /**
      * The discrete time step this node belongs to.

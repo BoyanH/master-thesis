@@ -11,22 +11,22 @@ LonCCGraphNode::LonCCGraphNode(reach::ReachNodeList nodes,
     _total_drivable_area_at_step = std::move(total_drivable_area_at_step);
 }
 
-LonCCGraphNode::LonCCGraphNode(reach::ReachNodeList nodes, const CCGraphNodePtr & parent,
+LonCCGraphNode::LonCCGraphNode(reach::ReachNodeList nodes, CCGraphNodePtr parent,
                                std::shared_ptr<std::vector<double>> total_drivable_area_at_step,
                                CCGraphNode::Private a_private)
-    : CCGraphNode(std::move(nodes), parent, a_private) {
+    : CCGraphNode(std::move(nodes), std::move(parent), a_private) {
     _total_drivable_area_at_step = std::move(total_drivable_area_at_step);
 }
 
 std::shared_ptr<LonCCGraphNode> LonCCGraphNode::root(
-    reach::ReachNodeList nodes, const std::shared_ptr<std::vector<double>> & total_drivable_area_at_step) {
-    return std::make_shared<LonCCGraphNode>(std::move(nodes), total_drivable_area_at_step, Private());
+    reach::ReachNodeList nodes, std::shared_ptr<std::vector<double>> total_drivable_area_at_step) {
+    return std::make_shared<LonCCGraphNode>(std::move(nodes), std::move(total_drivable_area_at_step), Private());
 }
 
-CCGraphNode::Edge LonCCGraphNode::makeEdge(const reach::ReachNodeList & component, double weight) {
+CCGraphNode::Edge LonCCGraphNode::makeEdge(reach::ReachNodeList component, double weight) {
     Edge edge;
     edge.target =
-        std::make_shared<LonCCGraphNode>(component, shared_from_this(), _total_drivable_area_at_step, Private());
+        std::make_shared<LonCCGraphNode>(std::move(component), shared_from_this(), _total_drivable_area_at_step, Private());
     edge.weight = weight;
 
     return edge;
