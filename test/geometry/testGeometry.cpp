@@ -2,7 +2,7 @@
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include "geometry/geometry.h"
 
-namespace fub_reachability_based_planner::geometry {
+namespace fub_reachability_based_planner::test::test_geometry {
 reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double yh) {
     // ReachPolygon is defined in position-velocity domain. We don't care about velocities here, hence 0s.
     auto reach_polygon_lon = std::make_shared<reach::ReachPolygon>(xl, 0, xh, 0);
@@ -115,7 +115,7 @@ TEST(GeometryGetArea, AreaIsDeterminedFromExtrema) {
     // I.e. not from any vertices of the polygons within a reachable node,
     // but from p_lon_min(), ...
     auto node = createReachableNode(0, 0, 2, 3);
-    double area = getArea(reach::ReachNodeList({node}));
+    double area = geometry::getArea(reach::ReachNodeList({node}));
 
     EXPECT_EQ(area, 6);
 }
@@ -127,7 +127,7 @@ TEST(GeometryArea, AreaIsSumOfIndividualAreas) {
     reachable_nodes.emplace_back(createReachableNode(0, 0, 2, 3));
 
     // The area is simply the sum of the individual areas!
-    double area = getArea(reachable_nodes);
+    double area = geometry::getArea(reachable_nodes);
     EXPECT_EQ(area, 12);
 }
-}  // namespace fub_reachability_based_planner::geometry
+}  // namespace fub_reachability_based_planner::test::test_geometry

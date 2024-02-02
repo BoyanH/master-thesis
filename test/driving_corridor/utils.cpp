@@ -1,7 +1,7 @@
 #include "utils.h"
 #include <reachset/data_structure/reach/reach_node.hpp>
 
-namespace test::test_driving_corridor {
+namespace fub_reachability_based_planner::test::test_driving_corridor {
 reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double yh) {
     // ReachPolygon is defined in position-velocity domain. We don't care about velocities here, hence 0s.
     auto reach_polygon_lon = std::make_shared<reach::ReachPolygon>(xl, 0, xh, 0);

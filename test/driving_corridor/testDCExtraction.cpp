@@ -4,10 +4,7 @@
 #include "geometry/geometry.h"
 #include "utils.h"
 
-namespace test::test_driving_corridor {
-namespace coroutine = fub_reachability_based_planner::coroutine;
-namespace geometry = fub_reachability_based_planner::geometry;
-
+namespace fub_reachability_based_planner::test::test_driving_corridor {
 TEST(DCExtraction, OnlySingleDCFromConnectedDrivableArea) {
     auto analysis = givenReachabilityAnalysis(givenChildWithTwoConnectedParents);
     auto dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis);

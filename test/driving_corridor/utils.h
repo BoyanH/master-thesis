@@ -3,9 +3,7 @@
 #include "driving_corridor/LonCCGraphNode.h"
 #include "fwd/creach.h"
 
-namespace test::test_driving_corridor {
-namespace driving_corridor = fub_reachability_based_planner::driving_corridor;
-
+namespace fub_reachability_based_planner::test::test_driving_corridor {
 using ReachNode_CCGraphNode = std::tuple<reach::ReachNodePtr, std::shared_ptr<driving_corridor::LonCCGraphNode>>;
 using TestScenarioProvider = std::function<ReachNode_CCGraphNode(void)>;
 

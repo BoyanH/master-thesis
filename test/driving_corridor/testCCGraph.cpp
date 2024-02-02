@@ -4,7 +4,7 @@
 #include "geometry/geometry.h"
 #include "utils.h"
 
-namespace test::test_driving_corridor {
+namespace fub_reachability_based_planner::test::test_driving_corridor {
 TEST(CCGraph, MetaTest_ParentNodesOfGivenChildCanBeRetrieved) {
     // Meta test of test utilities
     // Shows parent nodes of given child can be retrieved with child->vec_nodes_parent()

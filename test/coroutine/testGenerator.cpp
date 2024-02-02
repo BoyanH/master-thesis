@@ -3,31 +3,31 @@
 #include "coroutine/GeneratorFunction.h"
 #include "coroutine/collectors.h"
 
-namespace fub_reachability_based_planner::coroutine {
+namespace fub_reachability_based_planner::test::test_coroutine {
 
 /**
  * The closest alternative to a Python `range`
  * implementation with Python generators (i.e. yield).
  */
-void rangeImplementation(Yield<int> yield, int n) {
+void rangeImplementation(coroutine::Yield<int> yield, int n) {
     for (int i = 0; i < n; i++) {
         yield(i);
     }
 }
 
-GeneratorFunction<int, int> range(rangeImplementation);
+coroutine::GeneratorFunction<int, int> range(rangeImplementation);
 
 /**
  * Simply delegates to range(n) using yield_from.
  */
-void delegatingGeneratorImplementation(YieldFrom<int> yield_from, int n) { yield_from(range(n)); }
+void delegatingGeneratorImplementation(coroutine::YieldFrom<int> yield_from, int n) { yield_from(range(n)); }
 
 /**
  * Yields 0..yield_from_inner_after_idx. Then yields 0..inner_range_len-1
  * by delegating to range via yield_from. Then yields yield_from_inner_after_idx+1..outer_range_len-1.
  */
-void nestedGeneratorImplementation(Yield<int> yield, YieldFrom<int> yield_from, int outer_range_len,
-                                   int inner_range_len, int yield_from_inner_after_idx) {
+void nestedGeneratorImplementation(coroutine::Yield<int> yield, coroutine::YieldFrom<int> yield_from,
+                                   int outer_range_len, int inner_range_len, int yield_from_inner_after_idx) {
     for (int i : range(outer_range_len)) {
         yield(i);
 
@@ -41,7 +41,7 @@ void nestedGeneratorImplementation(Yield<int> yield, YieldFrom<int> yield_from, 
  * Collects entire generator output as string.
  * No characters are inserted between stringified generator results.
  */
-std::string collectAsString(Generator<int> & generator) {
+std::string collectAsString(coroutine::Generator<int> & generator) {
     std::string result;
     for (int i : generator) {
         result.append(std::to_string(i));
@@ -61,12 +61,12 @@ TEST(GeneratorTest, DemoUsage) {
 
 TEST(GeneratorTest, DemoCollectorsUsage) {
     auto generator = range(5);
-    auto result = Collectors::list(generator);
+    auto result = coroutine::Collectors::list(generator);
     EXPECT_EQ(result, std::vector<int>({0, 1, 2, 3, 4}));
 }
 
 TEST(GeneratorTest, SupportsYield) {
-    Generator<int> generator = range(5);
+    coroutine::Generator<int> generator = range(5);
     std::string expected = "01234";
     std::string result = collectAsString(generator);
 
@@ -74,8 +74,8 @@ TEST(GeneratorTest, SupportsYield) {
 }
 
 TEST(GeneratorTest, SupportsYieldFrom) {
-    GeneratorFunction<int, int> delegating_generator(delegatingGeneratorImplementation);
-    Generator<int> generator = range(5);
+    coroutine::GeneratorFunction<int, int> delegating_generator(delegatingGeneratorImplementation);
+    coroutine::Generator<int> generator = range(5);
 
     std::string expected = "01234";
     std::string result = collectAsString(generator);
@@ -84,7 +84,7 @@ TEST(GeneratorTest, SupportsYieldFrom) {
 }
 
 TEST(GeneratorTest, SupportsBothYieldAndYieldFrom) {
-    GeneratorFunction<int, int, int, int> nestedGenerator(nestedGeneratorImplementation);
+    coroutine::GeneratorFunction<int, int, int, int> nestedGenerator(nestedGeneratorImplementation);
 
     int outer_range_len = 5;
     int inner_range_len = 2;
@@ -103,30 +103,24 @@ TEST(GeneratorTest, SupportsBothYieldAndYieldFrom) {
 class CopyCounter {
    private:
     int value = 0;
+
    public:
     CopyCounter() = default;
-    CopyCounter(const CopyCounter& other) {
-        value = other.value + 1;
-    };
-    int getValue() const {
-        return value;
-    }
+    CopyCounter(const CopyCounter & other) { value = other.value + 1; };
+    int getValue() const { return value; }
 };
 auto copyCounter = CopyCounter();
 
-void passByReferenceImplementation(Yield<int> yield, const CopyCounter & reference) {
+void passByReferenceImplementation(coroutine::Yield<int> yield, const CopyCounter & reference) {
     yield(reference.getValue());
 }
 
-void passByValueImplementation(Yield<int> yield, CopyCounter value) {
-    yield(value.getValue());
-}
+void passByValueImplementation(coroutine::Yield<int> yield, CopyCounter value) { yield(value.getValue()); }
 
-
-GeneratorFunction<int, const CopyCounter &> passByReference(passByReferenceImplementation);
-GeneratorFunction<int, CopyCounter> passByValue(passByValueImplementation);
-GeneratorFunction<int, const CopyCounter &> passByReferenceAndValue(passByValueImplementation);
-GeneratorFunction<int, CopyCounter> passByValueAndReference(passByReferenceImplementation);
+coroutine::GeneratorFunction<int, const CopyCounter &> passByReference(passByReferenceImplementation);
+coroutine::GeneratorFunction<int, CopyCounter> passByValue(passByValueImplementation);
+coroutine::GeneratorFunction<int, const CopyCounter &> passByReferenceAndValue(passByValueImplementation);
+coroutine::GeneratorFunction<int, CopyCounter> passByValueAndReference(passByReferenceImplementation);
 
 TEST(GeneratorTest, ArgumentsAreNotCopiedWhenSignatureUsesReference) {
     for (auto & el : passByReference(copyCounter)) {
@@ -152,6 +146,5 @@ TEST(GeneratorTest, ArgumentsAreCopied3TimesInTotalWhenNotUsingReferences) {
     }
 }
 
-
 // TODO: catkin test reports way more tests (total amount) than we really have.
-}  // namespace fub_reachability_based_planner::coroutine
+}  // namespace fub_reachability_based_planner::test::test_coroutine
