@@ -48,7 +48,7 @@ void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(
     auto lateral_length = std::make_shared<std::vector<double>>(geometry::computeLateralLength(corridor));
 
     // Create background information
-    std::shared_ptr<LatCCGraphNode::LonBackground> background;
+    auto background = std::make_shared<LatCCGraphNode::LonBackground>();
     background->corridor = std::make_shared<DrivingCorridor>(corridor);
     background->positions_at_step = std::make_shared<LongitudinalPlan>(plan);
     background->lat_length_at_step = lateral_length;
@@ -62,7 +62,7 @@ void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(
     const auto & final_nodes = corridor.at(final_step);
     reach::ReachNodeList final_nodes_in_plan;
     std::copy_if(final_nodes.begin(), final_nodes.end(), std::back_inserter(final_nodes_in_plan),
-                 LatCCGraphNode::getIsInLongitudinalPlanFunctor(*background->positions_at_step, corridor.size()));
+                 LatCCGraphNode::getIsInLongitudinalPlanFunctor(*background->positions_at_step, corridor.size() - 1));
 
     CCGraphRoots roots;
     auto connected_components = geometry::getConnectedComponents(final_nodes_in_plan);
@@ -97,7 +97,6 @@ void DrivingCorridorExtractor::yieldShortestPathsImplementation(coroutine::Yield
         // is equivalent to finding the next shortest path.
         if (path.end->isLeaf()) {
             yield(constructFromLeaf(std::move(path.end)));
-            continue;
         }
     }
 }
