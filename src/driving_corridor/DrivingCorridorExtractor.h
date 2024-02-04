@@ -59,17 +59,6 @@ class DrivingCorridorExtractor {
     static coroutine::Generator<DrivingCorridor> yieldShortestPaths(const CCGraphRoots & roots);
 
     /**
-     * @return a vector with the i. element being the drivable area at the i. discrete time step
-     */
-    static DrivableAreaAtStep computeDrivableArea(const reach::ReachAnalysis & analysis);
-
-    /**
-     * @return a vector with the i. element being the drivable length available in the given
-     * longitudinal driving corridor at the i. discrete time step
-     */
-    static LateralLengthAtStep computeDrivableLength(const DrivingCorridor & corridor);
-
-    /**
      * Constructs a driving corridor from a leaf node by
      * following parent edges until the root is reached.
      */

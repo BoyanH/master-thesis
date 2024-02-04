@@ -26,7 +26,7 @@ void DrivingCorridorExtractor::extractLateralImplementation(coroutine::YieldFrom
 void DrivingCorridorExtractor::yieldLongitudinalCCGraphRootsImplementation(coroutine::Yield<CCGraphRoots> yield,
                                                                            const reach::ReachAnalysis & analysis) {
     // Drivable area needs to be passed to LonCCGraphNodes
-    auto drivable_area = std::make_shared<std::vector<double>>(computeDrivableArea(analysis));
+    auto drivable_area = std::make_shared<std::vector<double>>(geometry::computeDrivableArea(analysis));
 
     // Retrieve final nodes and convert to LonCCGraphNodes
     CCGraphRoots roots;
@@ -45,13 +45,13 @@ void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(
     const std::function<void(const DrivingCorridorExtractor::CCGraphRoots &)> & yield, const DrivingCorridor & corridor,
     const LongitudinalPlan & plan) {
     // Drivable length to be passed to LatCCGraphNodes
-    auto drivable_length = std::make_shared<std::vector<double>>(computeDrivableLength(corridor));
+    auto lateral_length = std::make_shared<std::vector<double>>(geometry::computeLateralLength(corridor));
 
     // Create background information
     std::shared_ptr<LatCCGraphNode::LonBackground> background;
     background->corridor = std::make_shared<DrivingCorridor>(corridor);
     background->positions_at_step = std::make_shared<LongitudinalPlan>(plan);
-    background->lat_length_at_step = drivable_length;
+    background->lat_length_at_step = lateral_length;
 
     // Retrieve final nodes and convert to LatCCGraphNodes
     // TODO: This functionality is somewhat a duplicate of LatCCGraphNode::getPredecessorReachNodes.
@@ -100,28 +100,6 @@ void DrivingCorridorExtractor::yieldShortestPathsImplementation(coroutine::Yield
             continue;
         }
     }
-}
-
-std::vector<double> DrivingCorridorExtractor::computeDrivableArea(const reach::ReachAnalysis & analysis) {
-    std::vector<double> drivable_area;
-
-    for (auto & step : analysis) {
-        double area = geometry::getArea(step.second);
-        drivable_area.emplace_back(area);
-    }
-
-    return drivable_area;
-}
-
-std::vector<double> DrivingCorridorExtractor::computeDrivableLength(const DrivingCorridor & corridor) {
-    std::vector<double> drivable_length;
-
-    for (auto & step : corridor) {
-        double length = geometry::getLateralLength(step);
-        drivable_length.emplace_back(length);
-    }
-
-    return drivable_length;
 }
 
 DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(CCGraphNodePtr leaf) {

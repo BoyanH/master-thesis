@@ -3,6 +3,7 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include "driving_corridor/types.h"
 #include "fwd/creach.h"
 
 /**
@@ -28,8 +29,19 @@ std::vector<reach::ReachNodeList> getConnectedComponents(const reach::ReachNodeL
  */
 std::map<size_t, std::set<size_t>> getNodeOverlap(const reach::ReachNodeList & nodes);
 
-double getArea(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
+double getArea(const reach::ReachNodeList & nodes);
 
-double getLateralLength(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes);
+double getLateralLength(const reach::ReachNodeList & nodes);
+
+/**
+ * @return a vector with the i. element being the drivable area at the i. discrete time step
+ */
+driving_corridor::DrivableAreaAtStep computeDrivableArea(const reach::ReachAnalysis & analysis);
+
+/**
+ * @return a vector with the i. element being the drivable length available in the given
+ * longitudinal driving corridor at the i. discrete time step
+ */
+driving_corridor::LateralLengthAtStep computeLateralLength(const driving_corridor::DrivingCorridor & corridor);
 
 }  // namespace fub_reachability_based_planner::geometry

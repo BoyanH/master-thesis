@@ -71,7 +71,7 @@ std::map<size_t, std::set<size_t>> getNodeOverlap(const reach::ReachNodeList & n
     return overlap;
 }
 
-double getArea(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes) {
+double getArea(const reach::ReachNodeList & nodes) {
     double area = 0;
 
     for (auto & node : nodes) {
@@ -81,7 +81,7 @@ double getArea(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes) {
     return area;
 }
 
-double getLateralLength(const std::vector<std::shared_ptr<reach::ReachNode>> & nodes) {
+double getLateralLength(const reach::ReachNodeList & nodes) {
     double length = 0;
 
     for (auto & node : nodes) {
@@ -89,5 +89,27 @@ double getLateralLength(const std::vector<std::shared_ptr<reach::ReachNode>> & n
     }
 
     return length;
+}
+
+driving_corridor::DrivableAreaAtStep computeDrivableArea(const reach::ReachAnalysis & analysis) {
+    std::vector<double> drivable_area;
+
+    for (auto & step : analysis) {
+        double area = getArea(step.second);
+        drivable_area.emplace_back(area);
+    }
+
+    return drivable_area;
+}
+
+driving_corridor::LateralLengthAtStep computeLateralLength(const driving_corridor::DrivingCorridor & corridor) {
+    std::vector<double> drivable_length;
+
+    for (auto & step : corridor) {
+        double length = getLateralLength(step);
+        drivable_length.emplace_back(length);
+    }
+
+    return drivable_length;
 }
 }  // namespace fub_reachability_based_planner::geometry

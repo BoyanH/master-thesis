@@ -52,15 +52,7 @@ std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNo
 }
 
 std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachAnalysis & analysis) {
-    // TODO: reuse existing functionality
-    std::vector<double> drivable_area;
-
-    for (auto & step : analysis) {
-        double area = geometry::getArea(step.second);
-        drivable_area.emplace_back(area);
-    }
-
-    return std::make_shared<std::vector<double>>(drivable_area);
+    return std::make_shared<std::vector<double>>(geometry::computeDrivableArea(analysis));
 }
 
 std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachNodePtr & child) {
