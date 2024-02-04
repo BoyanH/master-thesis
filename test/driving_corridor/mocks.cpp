@@ -43,6 +43,49 @@ reach::ReachNodePtr givenChildWithTwoDisconnectedParents() {
     return child;
 }
 
+reach::ReachNodePtr givenChildOfDiamondShapeReachGraph() {
+    /*
+     * Looks somewhat like this:
+     *
+     * Timeline (sets propagate to the right on each DT):
+     * 1. DT
+     * ---
+     *   2. DT
+     *    -------
+     *   3. DT
+     *           ---
+     *
+     * Reachable sets:
+     *    [][ ][]
+     * [ ][]   [][ ]
+     *    [][ ][]
+     *       ^
+     *       |
+     *  This thingy in the middle is the set composed of all parents. It's connected, but
+     *  it has a hole in the middle. Hence, one longitudinal driving corridor, but if we plan
+     *  to be in the hole longitudinally, then two lateral driving corridors.
+     *
+     *  So if the plan is e.g. {0.5, 1.5, 2.5}, there would be 2 lateral DCs.
+     *  However, note that for a plan of {0, 1, 2}, there would be just a single lateral DC.
+     *  If the discrete time step is small enough, this shouldn't be a problem.
+     */
+    auto grand_parent = createReachableNode(0, 0, 1, 1);
+
+    auto parent_connector_left = createReachableNode(1, -1, 1.2, 2);
+    auto parent_upper = createReachableNode(1, 1, 2, 2);
+    auto parent_lower = createReachableNode(1, -1, 2, 0);
+    auto parent_connector_right = createReachableNode(1.8, -1, 2, 2);
+
+    auto child = createReachableNode(2, 0, 3, 1);
+
+    for (auto & parent : {parent_connector_left, parent_upper, parent_lower, parent_connector_right}) {
+        addChild(grand_parent, parent);
+        addChild(parent, child);
+    }
+
+    return child;
+}
+
 std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child) {
     return givenCorrespondingLonCCGraphNode(child, givenCorrespondingDrivableArea(child));
 }

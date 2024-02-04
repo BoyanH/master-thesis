@@ -10,6 +10,7 @@ void addChild(const reach::ReachNodePtr & parent, const reach::ReachNodePtr & ch
 
 reach::ReachNodePtr givenChildWithTwoConnectedParents();
 reach::ReachNodePtr givenChildWithTwoDisconnectedParents();
+reach::ReachNodePtr givenChildOfDiamondShapeReachGraph();
 
 std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child);
 std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child, std::shared_ptr<std::vector<double>> drivable_area);
