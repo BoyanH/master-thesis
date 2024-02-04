@@ -1,5 +1,6 @@
 #include "mocks.h"
 #include <reachset/data_structure/reach/reach_node.hpp>
+#include <utility>
 #include "geometry/geometry.h"
 
 namespace fub_reachability_based_planner::test::test_driving_corridor {
@@ -86,12 +87,22 @@ reach::ReachNodePtr givenChildOfDiamondShapeReachGraph() {
     return child;
 }
 
-std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child) {
+std::shared_ptr<driving_corridor::CCGraphNode> givenCorrespondingLonCCGraphNodeRoot(const reach::ReachNodeList & nodes) {
+    return givenCorrespondingLonCCGraphNodeRoot(nodes, givenCorrespondingDrivableArea(nodes));
+}
+
+std::shared_ptr<driving_corridor::CCGraphNode> givenCorrespondingLonCCGraphNodeRoot(const reach::ReachNodeList & nodes, std::shared_ptr<std::vector<double>> drivable_area) {
+    return driving_corridor::LonCCGraphNode::root(nodes, std::move(drivable_area));
+}
+
+std::shared_ptr<driving_corridor::CCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child) {
     return givenCorrespondingLonCCGraphNode(child, givenCorrespondingDrivableArea(child));
 }
 
-std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child, std::shared_ptr<std::vector<double>> drivable_area) {
-    return driving_corridor::LonCCGraphNode::root({child}, std::move(drivable_area));
+std::shared_ptr<driving_corridor::CCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child, std::shared_ptr<std::vector<double>> drivable_area) {
+    auto root = givenCorrespondingLonCCGraphNodeRoot({child}, std::move(drivable_area));
+    auto child_node = root->getOutgoingEdges().front().target;
+    return child_node;
 }
 
 std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachAnalysis & analysis) {
@@ -102,13 +113,15 @@ std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach:
     return givenCorrespondingDrivableArea(givenCorrespondingReachabilityAnalysis(child));
 }
 
-reach::ReachAnalysis givenCorrespondingReachabilityAnalysis( const reach::ReachNodePtr & child) {
+std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachNodeList & nodes) {
+    return givenCorrespondingDrivableArea(givenCorrespondingReachabilityAnalysis(nodes));
+}
+
+reach::ReachAnalysis givenCorrespondingReachabilityAnalysis( const reach::ReachNodeList & final_nodes) {
     reach::ReachAnalysis analysis;
-    analysis.emplace(child->step, reach::ReachNodeList{child});
+    analysis.emplace(final_nodes.front()->step, final_nodes);
 
-    std::stack<reach::ReachNodePtr> nodes;
-    nodes.push(child);
-
+    std::stack<reach::ReachNodePtr> nodes(std::deque<reach::ReachNodePtr>(final_nodes.begin(), final_nodes.end()));
     while (!nodes.empty()) {
         auto node = nodes.top();
         nodes.pop();
@@ -121,5 +134,9 @@ reach::ReachAnalysis givenCorrespondingReachabilityAnalysis( const reach::ReachN
     }
 
     return analysis;
+}
+
+reach::ReachAnalysis givenCorrespondingReachabilityAnalysis( const reach::ReachNodePtr & child) {
+    return givenCorrespondingReachabilityAnalysis(reach::ReachNodeList{child});
 }
 }  // namespace test::test_driving_corridor

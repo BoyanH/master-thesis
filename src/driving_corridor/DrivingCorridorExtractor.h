@@ -64,12 +64,6 @@ class DrivingCorridorExtractor {
     static DrivingCorridor constructFromLeaf(CCGraphNodePtr leaf);
 
     /**
-     * Create a fake reach::ReachNode with connections to all final nodes.
-     * This allows us to delegate determining connected components and stuff to the graph implementation.
-     */
-    static reach::ReachNodeList createFakeFinalNode(const reach::ReachNodeList & final_nodes);
-
-    /**
      * Data structure for Dijkstra's priority queue,
      * storing the end node and weight of each path.
      */

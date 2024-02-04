@@ -67,6 +67,12 @@ class CCGraphNode : public std::enable_shared_from_this<CCGraphNode> {
 
    protected:
     /**
+     * Create a fake reach::ReachNode with connections to all final nodes.
+     * This allows us to delegate determining connected components and stuff to the graph implementation.
+     */
+    static reach::ReachNodeList createFakeFinalNode(const reach::ReachNodeList & final_nodes);
+
+    /**
      * This function aims to generalize the implementation between
      * longitudinal and lateral CC graphs. Longitudinally, these are
      * simply all predecessor nodes in the reachability graph.

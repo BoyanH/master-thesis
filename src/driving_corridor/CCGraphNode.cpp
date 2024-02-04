@@ -17,6 +17,21 @@ CCGraphNode::CCGraphNode(reach::ReachNodeList nodes, CCGraphNodePtr parent, Priv
     _parent = std::move(parent);
 }
 
+reach::ReachNodeList CCGraphNode::createFakeFinalNode(const reach::ReachNodeList & final_nodes) {
+    if (final_nodes.empty()) {
+        throw std::runtime_error("Driving corridor extractor expects a non-empty list of final nodes.");
+    }
+
+    auto fake_final_node = std::make_shared<reach::ReachNode>();
+    fake_final_node->step = final_nodes.front()->step + 1;
+
+    for (auto & node : final_nodes) {
+        fake_final_node->add_parent_node(node);
+    }
+
+    return {fake_final_node};
+}
+
 std::vector<CCGraphNode::Edge> CCGraphNode::getOutgoingEdges() {
     if (isLeaf()) {
         return {};

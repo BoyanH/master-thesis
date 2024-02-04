@@ -17,9 +17,9 @@ LatCCGraphNode::LatCCGraphNode(reach::ReachNodeList nodes, CCGraphNodePtr parent
     _lon_background = std::move(lon_background);
 }
 
-std::shared_ptr<LatCCGraphNode> LatCCGraphNode::root(reach::ReachNodeList nodes,
+std::shared_ptr<LatCCGraphNode> LatCCGraphNode::root(const reach::ReachNodeList& nodes,
                                                      std::shared_ptr<LonBackground> lon_background) {
-    return std::make_shared<LatCCGraphNode>(std::move(nodes), std::move(lon_background), Private());
+    return std::make_shared<LatCCGraphNode>(createFakeFinalNode(nodes), std::move(lon_background), Private());
 }
 
 reach::ReachNodeList LatCCGraphNode::getPredecessorReachNodes() {

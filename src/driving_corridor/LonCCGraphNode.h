@@ -6,9 +6,10 @@ class LonCCGraphNode : public CCGraphNode {
    public:
     /**
      * Factory method for creating root nodes in the LonCCGraph.
+     * The outgoing edges of this root will lead to the connected components in the final step.
      * See CCGraphNode::Private for further technical details.
      */
-    static std::shared_ptr<LonCCGraphNode> root(reach::ReachNodeList,
+    static std::shared_ptr<LonCCGraphNode> root(const reach::ReachNodeList&,
                                                 std::shared_ptr<std::vector<double>> total_drivable_area_at_step);
     LonCCGraphNode(reach::ReachNodeList, std::shared_ptr<std::vector<double>> total_drivable_area_at_step, Private);
     LonCCGraphNode(reach::ReachNodeList, CCGraphNodePtr,

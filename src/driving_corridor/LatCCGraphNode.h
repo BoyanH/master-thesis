@@ -38,9 +38,10 @@ class LatCCGraphNode : public CCGraphNode {
 
     /**
      * Factory method for creating root nodes in the LatCCGraph.
+     * The outgoing edges of this root will lead to the connected components in the final step.
      * See CCGraphNode::Private for further technical details.
      */
-    static std::shared_ptr<LatCCGraphNode> root(reach::ReachNodeList, std::shared_ptr<LonBackground> lon_background);
+    static std::shared_ptr<LatCCGraphNode> root(const reach::ReachNodeList&, std::shared_ptr<LonBackground> lon_background);
     LatCCGraphNode(reach::ReachNodeList, std::shared_ptr<LonBackground> lon_background, Private);
     LatCCGraphNode(reach::ReachNodeList, CCGraphNodePtr, std::shared_ptr<LonBackground> lon_background, Private);
 

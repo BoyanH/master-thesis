@@ -18,17 +18,63 @@ TEST(CCGraph, ParentReachableSetsAreChildConnectedComponents) {
     // in terms of parent-child relationships.
 
     auto child = givenChildWithTwoConnectedParents();
+    auto parents = child->vec_nodes_parent();
     auto child_graph_node = givenCorrespondingLonCCGraphNode(child);
 
-    EXPECT_TRUE(child_graph_node->isRoot());
-    EXPECT_FALSE(child_graph_node->isLeaf());
+    // Outgoing edges are edges to children in the CCGraph
+    auto parent_graph_node = child_graph_node->getOutgoingEdges().front().target;
 
-    for (auto & edge : child_graph_node->getOutgoingEdges()) {
-        auto child_in_graph = edge.target;
+    EXPECT_EQ(parent_graph_node->getParentNode(), child_graph_node);
+    EXPECT_EQ(parent_graph_node->getReachableNodes(), parents);
+}
 
-        EXPECT_TRUE(child_in_graph->isLeaf());
-        EXPECT_FALSE(child_in_graph->isRoot());
-    }
+TEST(CCGraph, GraphRootRepresentsAFakeReachNodeWithEdgesToAllFinalNodes) {
+    auto child = givenChildWithTwoDisconnectedParents();
+    auto child_graph_root = givenCorrespondingLonCCGraphNodeRoot({child});
+
+    // The root's nodes are not the given ones
+    EXPECT_NE(child_graph_root->getReachableNodes(), reach::ReachNodeList{child});
+    // But their parents are
+    EXPECT_EQ(child_graph_root->getReachableNodes().front()->vec_nodes_parent(), reach::ReachNodeList{child});
+}
+
+TEST(CCGraph, GraphRootHasEdgesToConnectedComponents) {
+    // A child as final nodes is one connected component of itself
+    auto child = givenChildWithTwoDisconnectedParents();
+    auto child_graph_root = givenCorrespondingLonCCGraphNodeRoot({child});
+    auto child_root_edges = child_graph_root->getOutgoingEdges();
+
+    ASSERT_EQ(child_root_edges.size(), 1);
+    EXPECT_EQ(child_root_edges.front().target->getReachableNodes(), reach::ReachNodeList{child});
+
+    // Its disconnected parents are two connected components available from the graph root
+    auto parents = child->vec_nodes_parent();
+    auto parents_graph_root = givenCorrespondingLonCCGraphNodeRoot(parents);
+    auto parents_root_edges = parents_graph_root->getOutgoingEdges();
+
+    ASSERT_EQ(parents_root_edges.size(), 2);
+    ASSERT_EQ(parents_root_edges.at(0).target->getReachableNodes(), reach::ReachNodeList{parents.at(0)});
+    ASSERT_EQ(parents_root_edges.at(1).target->getReachableNodes(), reach::ReachNodeList{parents.at(1)});
+}
+
+TEST(CCGraph, Meta_ChildNodeAvailableForConvenienceInTheseTests) {
+    auto child = givenChildWithTwoDisconnectedParents();
+    // The root node in the graph
+    auto child_graph_root = givenCorrespondingLonCCGraphNodeRoot({child});
+    // The node corresponding to `child` reachable node in the graph, i.e. the first and only connected component.
+    auto child_graph_node = givenCorrespondingLonCCGraphNode(child);
+
+    EXPECT_TRUE(child_graph_root->isRoot());
+    EXPECT_FALSE(child_graph_node->isRoot());
+
+    // The first neighbour of the root node is essentially the child node
+    auto root_edges = child_graph_root->getOutgoingEdges();
+    ASSERT_EQ(root_edges.size(), 1);
+    auto first_root_neighbour = root_edges.front().target;
+    EXPECT_EQ(first_root_neighbour->getReachableNodes(), child_graph_node->getReachableNodes());
+
+    // BUT, as helper methods are different, it's not the same instance.
+    EXPECT_NE(first_root_neighbour, child_graph_node);
 }
 
 TEST(CCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {

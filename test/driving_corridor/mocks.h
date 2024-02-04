@@ -12,11 +12,18 @@ reach::ReachNodePtr givenChildWithTwoConnectedParents();
 reach::ReachNodePtr givenChildWithTwoDisconnectedParents();
 reach::ReachNodePtr givenChildOfDiamondShapeReachGraph();
 
-std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child);
-std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child, std::shared_ptr<std::vector<double>> drivable_area);
+std::shared_ptr<driving_corridor::CCGraphNode> givenCorrespondingLonCCGraphNodeRoot(const reach::ReachNodeList & nodes);
+std::shared_ptr<driving_corridor::CCGraphNode> givenCorrespondingLonCCGraphNodeRoot(
+    const reach::ReachNodeList & nodes, std::shared_ptr<std::vector<double>> drivable_area);
+
+std::shared_ptr<driving_corridor::CCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child);
+std::shared_ptr<driving_corridor::CCGraphNode> givenCorrespondingLonCCGraphNode(
+    const reach::ReachNodePtr & child, std::shared_ptr<std::vector<double>> drivable_area);
 
 std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachAnalysis & analysis);
 std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachNodePtr & child);
+std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachNodeList & nodes);
 
+reach::ReachAnalysis givenCorrespondingReachabilityAnalysis(const reach::ReachNodeList & final_nodes);
 reach::ReachAnalysis givenCorrespondingReachabilityAnalysis(const reach::ReachNodePtr & child);
-}  // namespace test::test_driving_corridor
+}  // namespace fub_reachability_based_planner::test::test_driving_corridor

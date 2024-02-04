@@ -32,11 +32,8 @@ void DrivingCorridorExtractor::yieldLongitudinalCCGraphRootsImplementation(corou
     int final_step = static_cast<int>(analysis.size() - 1);
     const auto & final_nodes = analysis.at(final_step);
 
-    // Create the fake final node
-    auto fake_final_node = createFakeFinalNode(final_nodes);
-
     // And finally create the corresponding CCGraphNode root.
-    auto cc_graph_root = LonCCGraphNode::root(std::move(fake_final_node), drivable_area);
+    auto cc_graph_root = LonCCGraphNode::root(final_nodes, drivable_area);
     yield(cc_graph_root);
 }
 
@@ -56,11 +53,8 @@ void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(coroutine:
     size_t final_step = corridor.size() - 1;
     const auto & final_nodes = corridor.at(final_step);
 
-    // Create the fake final node
-    auto fake_final_node = createFakeFinalNode(final_nodes);
-
     // And finally create the corresponding CCGraphNode root.
-    auto cc_graph_root = LatCCGraphNode::root(std::move(fake_final_node), background);
+    auto cc_graph_root = LatCCGraphNode::root(final_nodes, background);
     yield(cc_graph_root);
 }
 
@@ -103,21 +97,6 @@ DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(CCGraphNodePtr leaf)
     // corridor.emplace_back(node->getReachableNodes());
 
     return corridor;
-}
-
-reach::ReachNodeList DrivingCorridorExtractor::createFakeFinalNode(const reach::ReachNodeList & final_nodes) {
-    if (final_nodes.empty()) {
-        throw std::runtime_error("Driving corridor extractor expects a non-empty list of final nodes.");
-    }
-
-    auto fake_root = std::make_shared<reach::ReachNode>();
-    fake_root->step = final_nodes.front()->step + 1;
-
-    for (auto & node : final_nodes) {
-        fake_root->add_parent_node(node);
-    }
-
-    return {fake_root};
 }
 
 // The following are all simple wrappers around the implementations above.
