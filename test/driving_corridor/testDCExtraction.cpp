@@ -6,7 +6,9 @@
 
 namespace fub_reachability_based_planner::test::test_driving_corridor {
 TEST(DCExtraction, OnlySingleDCFromConnectedDrivableArea) {
-    auto analysis = givenReachabilityAnalysis(givenChildWithTwoConnectedParents);
+    auto child = givenChildWithTwoConnectedParents();
+    auto analysis = givenCorrespondingReachabilityAnalysis(child);
+
     auto dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis);
     auto driving_corridors = coroutine::Collectors::list(dc_generator);
 
@@ -14,9 +16,10 @@ TEST(DCExtraction, OnlySingleDCFromConnectedDrivableArea) {
 }
 
 TEST(DCExtraction, DCsWithLargestDrivableAreaAreExtractedFirst) {
-    auto analysis = givenReachabilityAnalysis(givenChildWithTwoDisconnectedParents);
-    auto dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis);
+    auto child = givenChildWithTwoDisconnectedParents();
+    auto analysis = givenCorrespondingReachabilityAnalysis(child);
 
+    auto dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis);
     auto driving_corridors = coroutine::Collectors::list(dc_generator);
 
     EXPECT_EQ(driving_corridors.size(), 2);

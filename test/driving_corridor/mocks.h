@@ -4,18 +4,18 @@
 #include "fwd/creach.h"
 
 namespace fub_reachability_based_planner::test::test_driving_corridor {
-using ReachNode_CCGraphNode = std::tuple<reach::ReachNodePtr, std::shared_ptr<driving_corridor::LonCCGraphNode>>;
-using TestScenarioProvider = std::function<ReachNode_CCGraphNode(void)>;
-
 reach::ReachNodePtr createReachableNode(double xl, double yl, double xh, double yh);
 
 void addChild(const reach::ReachNodePtr & parent, const reach::ReachNodePtr & child);
 
-ReachNode_CCGraphNode givenChildWithTwoConnectedParents();
+reach::ReachNodePtr givenChildWithTwoConnectedParents();
+reach::ReachNodePtr givenChildWithTwoDisconnectedParents();
 
-ReachNode_CCGraphNode givenChildWithTwoDisconnectedParents();
+std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child);
+std::shared_ptr<driving_corridor::LonCCGraphNode> givenCorrespondingLonCCGraphNode(const reach::ReachNodePtr & child, std::shared_ptr<std::vector<double>> drivable_area);
 
-std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea();
+std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachAnalysis & analysis);
+std::shared_ptr<std::vector<double>> givenCorrespondingDrivableArea(const reach::ReachNodePtr & child);
 
-reach::ReachAnalysis givenReachabilityAnalysis(const TestScenarioProvider & scenario_provider);
+reach::ReachAnalysis givenCorrespondingReachabilityAnalysis(const reach::ReachNodePtr & child);
 }  // namespace test::test_driving_corridor

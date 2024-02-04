@@ -12,8 +12,11 @@ TEST(LoncCCGraph, EdgeWeightsAreDrivableAreaLost) {
     // The fact that our graph is an m-ary tree and each vertex of depth N represents a subset of the drivable area
     // at the discrete time step MAX_STEP - N allows us to "cheat" the problem.
 
-    const auto [child, child_graph_node] = givenChildWithTwoDisconnectedParents();
-    auto total_area_at_parent_step = givenCorrespondingDrivableArea()->at(0);
+    auto child = givenChildWithTwoConnectedParents();
+    auto drivable_area = givenCorrespondingDrivableArea(child);
+    auto child_graph_node = givenCorrespondingLonCCGraphNode(child, drivable_area);
+
+    auto total_area_at_parent_step = drivable_area->at(0);
     auto edges = child_graph_node->getOutgoingEdges();
 
     for (auto & edge : edges) {

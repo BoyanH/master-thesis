@@ -7,7 +7,9 @@ namespace fub_reachability_based_planner::test::test_driving_corridor {
 TEST(CCGraph, MetaTest_ParentNodesOfGivenChildCanBeRetrieved) {
     // Meta test of test utilities
     // Shows parent nodes of given child can be retrieved with child->vec_nodes_parent()
-    const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
+
+    auto child = givenChildWithTwoConnectedParents();
+
     EXPECT_EQ(child->vec_nodes_parent().size(), 2);
 }
 
@@ -15,7 +17,8 @@ TEST(CCGraph, ParentReachableSetsAreChildConnectedComponents) {
     // The connected component graph is the reverse of the reachable set graph
     // in terms of parent-child relationships.
 
-    const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
+    auto child = givenChildWithTwoConnectedParents();
+    auto child_graph_node = givenCorrespondingLonCCGraphNode(child);
 
     EXPECT_TRUE(child_graph_node->isRoot());
     EXPECT_FALSE(child_graph_node->isLeaf());
@@ -29,7 +32,8 @@ TEST(CCGraph, ParentReachableSetsAreChildConnectedComponents) {
 }
 
 TEST(CCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
-    const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
+    auto child = givenChildWithTwoConnectedParents();
+    auto child_graph_node = givenCorrespondingLonCCGraphNode(child);
 
     auto edges = child_graph_node->getOutgoingEdges();
     ASSERT_EQ(edges.size(), 1);
@@ -42,7 +46,8 @@ TEST(CCGraph, ChildWithTwoConnectedParentsHasSingleOutgoingEdge) {
 }
 
 TEST(CCGraph, ChildWithTwoDisconnectedParentsHasTwoOutgoingEdges) {
-    const auto [child, child_graph_node] = givenChildWithTwoDisconnectedParents();
+    auto child = givenChildWithTwoDisconnectedParents();
+    auto child_graph_node = givenCorrespondingLonCCGraphNode(child);
     auto edges = child_graph_node->getOutgoingEdges();
 
     ASSERT_EQ(edges.size(), 2);
@@ -61,13 +66,12 @@ TEST(CCGraph, ParentNodesAvailableAfterDestructionFromTheirChildren) {
     // Makes the Dijkstra implementation a lot easier, as backtracking
     // is as simple as following the parent pointers until the root is reached.
 
-    reach::ReachNodeList child_reach_nodes;
+    auto child = givenChildWithTwoConnectedParents();
     driving_corridor::CCGraphNodePtr graph_successor;
 
     // Make a scope so that child_grap_node is destroyed
     do {
-        const auto [child, child_graph_node] = givenChildWithTwoConnectedParents();
-        child_reach_nodes.emplace_back(child);
+        const auto child_graph_node = givenCorrespondingLonCCGraphNode(child);
 
         auto edges = child_graph_node->getOutgoingEdges();
         graph_successor = edges.at(0).target;
@@ -79,6 +83,6 @@ TEST(CCGraph, ParentNodesAvailableAfterDestructionFromTheirChildren) {
     // Ensure child_graph_node can be retrieved from node's parent relationship
     auto child_graph_node = graph_successor->getParentNode();
     ASSERT_TRUE(child_graph_node);
-    ASSERT_EQ(child_graph_node->getReachableNodes(), child_reach_nodes);
+    ASSERT_EQ(child_graph_node->getReachableNodes(), reach::ReachNodeList{child});
 }
 }  // namespace test::test_driving_corridor
