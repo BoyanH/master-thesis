@@ -44,15 +44,14 @@ class LatCCGraphNode : public CCGraphNode {
     LatCCGraphNode(reach::ReachNodeList, std::shared_ptr<LonBackground> lon_background, Private);
     LatCCGraphNode(reach::ReachNodeList, CCGraphNodePtr, std::shared_ptr<LonBackground> lon_background, Private);
 
-    static std::function<bool(const reach::ReachNodePtr &)> getIsInLongitudinalPlanFunctor(const LongitudinalPlan & plan, size_t step);
-
    protected:
     double getCCWeight(const reach::ReachNodeList & component) override;
     Edge makeEdge(reach::ReachNodeList component, double weight) override;
     reach::ReachNodeList getPredecessorReachNodes() override;
 
    private:
-    // TODO: That is a) ugly and b) needs to be used in extractor as well...
+    static std::function<bool(const reach::ReachNodePtr &)> getIsInLongitudinalPlanFunctor(
+        const LongitudinalPlan & plan, size_t step);
     static bool isInLongitudinalPlan(const reach::ReachNodePtr & node, double longitudinal_position_at_step);
 
     std::shared_ptr<LonBackground> _lon_background;

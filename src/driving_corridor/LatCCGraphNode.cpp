@@ -59,7 +59,8 @@ double LatCCGraphNode::getCCWeight(const reach::ReachNodeList & component) {
     return length_lost;
 }
 
-std::function<bool(const reach::ReachNodePtr &)> LatCCGraphNode::getIsInLongitudinalPlanFunctor(const LongitudinalPlan & plan, size_t step) {
+std::function<bool(const reach::ReachNodePtr &)> LatCCGraphNode::getIsInLongitudinalPlanFunctor(
+    const LongitudinalPlan & plan, size_t step) {
     auto lon_position_at_next_step = plan.at(step);
     return [lon_position_at_next_step](auto && PH1) {
         return isInLongitudinalPlan(std::forward<decltype(PH1)>(PH1), lon_position_at_next_step);

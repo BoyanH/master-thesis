@@ -10,40 +10,39 @@
 namespace fub_reachability_based_planner::driving_corridor {
 void DrivingCorridorExtractor::extractLongitudinalImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
                                                                  const reach::ReachAnalysis & analysis) {
-    for (auto & roots : yieldLongitudinalCCGraphRoots(analysis)) {
-        yield_from(yieldShortestPaths(roots));
+    for (auto & root : yieldLongitudinalCCGraphRoots(analysis)) {
+        yield_from(yieldShortestPaths(root));
     }
 }
 
 void DrivingCorridorExtractor::extractLateralImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
                                                             const DrivingCorridor & corridor,
                                                             const LongitudinalPlan & plan) {
-    for (auto & roots : yieldLateralCCGraphRoots(corridor, plan)) {
-        yield_from(yieldShortestPaths(roots));
+    for (auto & root : yieldLateralCCGraphRoots(corridor, plan)) {
+        yield_from(yieldShortestPaths(root));
     }
 }
 
-void DrivingCorridorExtractor::yieldLongitudinalCCGraphRootsImplementation(coroutine::Yield<CCGraphRoots> yield,
+void DrivingCorridorExtractor::yieldLongitudinalCCGraphRootsImplementation(coroutine::Yield<CCGraphNodePtr> yield,
                                                                            const reach::ReachAnalysis & analysis) {
     // Drivable area needs to be passed to LonCCGraphNodes
     auto drivable_area = std::make_shared<std::vector<double>>(geometry::computeDrivableArea(analysis));
 
-    // Retrieve final nodes and convert to LonCCGraphNodes
-    CCGraphRoots roots;
+    // Determine final nodes
     int final_step = static_cast<int>(analysis.size() - 1);
     const auto & final_nodes = analysis.at(final_step);
-    auto connected_components = geometry::getConnectedComponents(final_nodes);
-    for (auto & component : connected_components) {
-        auto component_root = LonCCGraphNode::root(std::move(component), drivable_area);
-        roots.emplace_back(std::move(component_root));
-    }
 
-    yield(roots);
+    // Create the fake final node
+    auto fake_final_node = createFakeFinalNode(final_nodes);
+
+    // And finally create the corresponding CCGraphNode root.
+    auto cc_graph_root = LonCCGraphNode::root(std::move(fake_final_node), drivable_area);
+    yield(cc_graph_root);
 }
 
-void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(
-    const std::function<void(const DrivingCorridorExtractor::CCGraphRoots &)> & yield, const DrivingCorridor & corridor,
-    const LongitudinalPlan & plan) {
+void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(coroutine::Yield<CCGraphNodePtr> yield,
+                                                                      const DrivingCorridor & corridor,
+                                                                      const LongitudinalPlan & plan) {
     // Drivable length to be passed to LatCCGraphNodes
     auto lateral_length = std::make_shared<std::vector<double>>(geometry::computeLateralLength(corridor));
 
@@ -53,34 +52,23 @@ void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(
     background->positions_at_step = std::make_shared<LongitudinalPlan>(plan);
     background->lat_length_at_step = lateral_length;
 
-    // Retrieve final nodes and convert to LatCCGraphNodes
-    // TODO: This functionality is somewhat a duplicate of LatCCGraphNode::getPredecessorReachNodes.
-    //       Similarly, yieldLongitudinalCCGraphRootsImplementation contains duplicate functionality of
-    //       LonCCGraphNode::getPredecessorReachNodes. Consider adding a fake reach::ReachNode root
-    //       and initializing both graphs with it.
+    // Determine final nodes
     size_t final_step = corridor.size() - 1;
     const auto & final_nodes = corridor.at(final_step);
-    reach::ReachNodeList final_nodes_in_plan;
-    std::copy_if(final_nodes.begin(), final_nodes.end(), std::back_inserter(final_nodes_in_plan),
-                 LatCCGraphNode::getIsInLongitudinalPlanFunctor(*background->positions_at_step, corridor.size() - 1));
 
-    CCGraphRoots roots;
-    auto connected_components = geometry::getConnectedComponents(final_nodes_in_plan);
-    for (auto & component : connected_components) {
-        auto component_root = LatCCGraphNode::root(std::move(component), background);
-        roots.emplace_back(std::move(component_root));
-    }
+    // Create the fake final node
+    auto fake_final_node = createFakeFinalNode(final_nodes);
 
-    yield(roots);
+    // And finally create the corresponding CCGraphNode root.
+    auto cc_graph_root = LatCCGraphNode::root(std::move(fake_final_node), background);
+    yield(cc_graph_root);
 }
 
 void DrivingCorridorExtractor::yieldShortestPathsImplementation(coroutine::Yield<DrivingCorridor> yield,
-                                                                const DrivingCorridorExtractor::CCGraphRoots & roots) {
+                                                                const CCGraphNodePtr & root) {
     // Prepare priority queue for Dijkstra
     std::priority_queue<Path, std::vector<Path>, Path::Comparer> queue;
-    for (auto & root : roots) {
-        queue.emplace(root, 0);
-    }
+    queue.emplace(root, 0);
 
     // And execute Dijkstra
     while (!queue.empty()) {
@@ -109,9 +97,27 @@ DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(CCGraphNodePtr leaf)
         corridor.emplace_back(node->getReachableNodes());
         node = node->getParentNode();
     }
-    corridor.emplace_back(node->getReachableNodes());
+
+    // We assume the root of this graph is created from a fake reach::ReachNodePtr root.
+    // Hence, don't add it!
+    // corridor.emplace_back(node->getReachableNodes());
 
     return corridor;
+}
+
+reach::ReachNodeList DrivingCorridorExtractor::createFakeFinalNode(const reach::ReachNodeList & final_nodes) {
+    if (final_nodes.empty()) {
+        throw std::runtime_error("Driving corridor extractor expects a non-empty list of final nodes.");
+    }
+
+    auto fake_root = std::make_shared<reach::ReachNode>();
+    fake_root->step = final_nodes.front()->step + 1;
+
+    for (auto & node : final_nodes) {
+        fake_root->add_parent_node(node);
+    }
+
+    return {fake_root};
 }
 
 // The following are all simple wrappers around the implementations above.
@@ -130,24 +136,23 @@ coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::extractLateral(c
     return generator_function(corridor, plan);
 }
 
-coroutine::Generator<DrivingCorridorExtractor::CCGraphRoots> DrivingCorridorExtractor::yieldLongitudinalCCGraphRoots(
+coroutine::Generator<CCGraphNodePtr> DrivingCorridorExtractor::yieldLongitudinalCCGraphRoots(
     const reach::ReachAnalysis & analysis) {
-    coroutine::GeneratorFunction<DrivingCorridorExtractor::CCGraphRoots, const reach::ReachAnalysis &>
-        generator_function(yieldLongitudinalCCGraphRootsImplementation);
+    coroutine::GeneratorFunction<CCGraphNodePtr, const reach::ReachAnalysis &> generator_function(
+        yieldLongitudinalCCGraphRootsImplementation);
     return generator_function(analysis);
 }
 
-coroutine::Generator<DrivingCorridorExtractor::CCGraphRoots> DrivingCorridorExtractor::yieldLateralCCGraphRoots(
+coroutine::Generator<CCGraphNodePtr> DrivingCorridorExtractor::yieldLateralCCGraphRoots(
     const DrivingCorridor & corridor, const LongitudinalPlan & plan) {
-    coroutine::GeneratorFunction<DrivingCorridorExtractor::CCGraphRoots, const DrivingCorridor &,
-                                 const LongitudinalPlan &>
-        generator_function(yieldLateralCCGraphRootsImplementation);
+    coroutine::GeneratorFunction<CCGraphNodePtr, const DrivingCorridor &, const LongitudinalPlan &> generator_function(
+        yieldLateralCCGraphRootsImplementation);
     return generator_function(corridor, plan);
 }
 
-coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::yieldShortestPaths(const CCGraphRoots & roots) {
-    coroutine::GeneratorFunction<DrivingCorridor, const CCGraphRoots &> generator_function(
+coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::yieldShortestPaths(const CCGraphNodePtr & root) {
+    coroutine::GeneratorFunction<DrivingCorridor, const CCGraphNodePtr &> generator_function(
         yieldShortestPathsImplementation);
-    return generator_function(roots);
+    return generator_function(root);
 }
 }  // namespace fub_reachability_based_planner::driving_corridor
