@@ -54,10 +54,21 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
      * Visualizes the reachable sets at the given steps.
      * We currently assume a curvilinear coordinate system.
      * If that ever changes, this method and
-     * visualizeReachableSetsAtStepsInCoordinateSystem need to be overloaded.
+     * visualizeReachableSetsInCoordinateSystem need to be overloaded.
      */
     void visualizeReachableSetsAtSteps(const ReachabilityAnalysis & analysis,
                                        const std::vector<int> & steps_to_visualize);
+
+    /**
+     * Based on configuration, retrieves either all reachable sets at the given steps
+     * or those from the longitudinal/lateral driving corridor.
+     *
+     * @param analysis
+     * @param steps_to_visualize the steps at which the sets should be retrieved
+     * @return a vector of the configured reachable sets at the given configured steps
+     */
+    std::vector<reach::ReachNodeList> getReachableSetsAtSteps(const ReachabilityAnalysis & analysis,
+                                                              const std::vector<int> & steps_to_visualize);
 
     /**
      * When converting a reachable set rectangle from curvilinear to cartesian coordinates,
@@ -69,13 +80,12 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
         const ReachabilityAnalysis & analysis, int compaction_factor);
 
     /**
-     * Visualizes the reachable sets at the given steps
-     * using the provided coordinate system to convert
-     * them to polygons in the cartesian coordinate system.
+     * Visualizes the given reachable sets using
+     * the provided coordinate system to convert them
+     * to polygons in the cartesian coordinate system.
      */
-    void visualizeReachableSetsAtStepsInCoordinateSystem(
-        reach::ReachableSet & reachability_analysis, const std::vector<int> & steps_to_visualize,
-        const geometry::CurvilinearCoordinateSystem & coordinate_system);
+    void visualizeReachableSetsInCoordinateSystem(const std::vector<reach::ReachNodeList> & reachable_sets_at_steps,
+                                                  const geometry::CurvilinearCoordinateSystem & coordinate_system);
 
     void visualiseReferencePath(const geometry::EigenPolyline & reference_path);
 

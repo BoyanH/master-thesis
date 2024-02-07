@@ -1,6 +1,6 @@
 #include "DrivingCorridorExtractor.h"
 #include <queue>
-#include <reachset/data_structure/reach/reach_node.hpp>
+#include <reachset/data_structure/reach/reach_set.hpp>
 #include <utility>
 #include "LatCCGraphNode.h"
 #include "LonCCGraphNode.h"
@@ -8,6 +8,11 @@
 #include "geometry/geometry.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
+coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::extractLongitudinal(
+    const reach::ReachableSet & reachable_set) {
+    return extractLongitudinal(reachable_set.reachable_set());
+}
+
 void DrivingCorridorExtractor::extractLongitudinalImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
                                                                  const reach::ReachAnalysis & analysis) {
     for (auto & root : yieldLongitudinalCCGraphRoots(analysis)) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "driving_corridor/types.h"
 #include "fwd/crdcGeometry.h"
 #include "fwd/creach.h"
 
@@ -13,5 +14,8 @@ struct ReachabilityAnalysis {
     std::unique_ptr<geometry::EigenPolyline> reference_path;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> coordinate_system;
     std::unique_ptr<reach::ReachableSet> reachable_set;
+
+    std::unique_ptr<driving_corridor::DrivingCorridor> lon_corridor;
+    std::unique_ptr<driving_corridor::DrivingCorridor> lat_corridor;
 };
 }  // namespace fub_reachability_based_planner::reachability

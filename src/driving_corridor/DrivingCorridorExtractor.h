@@ -19,6 +19,11 @@ namespace fub_reachability_based_planner::driving_corridor {
 class DrivingCorridorExtractor {
    public:
     /**
+     * Simply delegates to extractLongitudinal with the corresponding reach::ReachAnalysis
+     */
+    static coroutine::Generator<DrivingCorridor> extractLongitudinal(const reach::ReachableSet & reachable_set);
+
+    /**
      * Yields longitudinal driving corridors, better ones first.
      * The returned object can (and should) be simply iterated using `for (auto & dc : result) {...}`.
      * Uses lazy evaluation, i.e. the next driving corridor will only be computed when the iterator is advanced.
