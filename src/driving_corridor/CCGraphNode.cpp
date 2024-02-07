@@ -1,5 +1,6 @@
 #include "CCGraphNode.h"
 #include <reachset/data_structure/reach/reach_node.hpp>
+#include <set>
 #include <utility>
 #include "geometry/geometry.h"
 
@@ -60,12 +61,16 @@ bool CCGraphNode::isRoot() const { return !_parent; }
 bool CCGraphNode::isLeaf() const { return _step == 0; }
 
 reach::ReachNodeList CCGraphNode::getPredecessorReachNodes() {
-    reach::ReachNodeList all_parents_nodes;
+    std::set<reach::ReachNodePtr> unique_parent_nodes;
+    // TODO: The only reason we're using a set and not unordered_set is to make testing easier.
+    //       If performance is an issue, consider refactoring.
     for (auto & node : _nodes) {
         auto parent_nodes = node->vec_nodes_parent();
-        all_parents_nodes.insert(all_parents_nodes.end(), parent_nodes.begin(), parent_nodes.end());
+        std::copy(parent_nodes.begin(), parent_nodes.end(),
+                  std::inserter(unique_parent_nodes, unique_parent_nodes.end()));
     }
 
-    return all_parents_nodes;
+    reach::ReachNodeList parent_nodes(unique_parent_nodes.begin(), unique_parent_nodes.end());
+    return parent_nodes;
 }
 }  // namespace fub_reachability_based_planner::driving_corridor

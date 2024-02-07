@@ -131,4 +131,25 @@ TEST(CCGraph, ParentNodesAvailableAfterDestructionFromTheirChildren) {
     ASSERT_TRUE(child_graph_node);
     ASSERT_EQ(child_graph_node->getReachableNodes(), reach::ReachNodeList{child});
 }
+
+TEST(CCGraph, CCGraphChildrenAreUnique) {
+    // Both children lead to the same parent and both are in the same connected component.
+    // The graph should handle this case and use only one reference to the parent.
+
+    auto children = givenTwoConnectedChildrenWithSameParent();
+    auto children_graph_root = givenCorrespondingLonCCGraphNodeRoot(children);
+
+    ASSERT_EQ(children_graph_root->getOutgoingEdges().size(), 1);
+
+    auto child_graph_node = children_graph_root->getOutgoingEdges().front().target;
+
+    ASSERT_EQ(child_graph_node->getOutgoingEdges().size(), 1);
+
+    auto parent_graph_node = child_graph_node->getOutgoingEdges().front().target;
+
+    ASSERT_TRUE(parent_graph_node->isLeaf());
+
+    // THAT is the main case we're testing! Assertions above just help with readability, I hope.
+    EXPECT_EQ(parent_graph_node->getReachableNodes().size(), 1);
+}
 }  // namespace test::test_driving_corridor

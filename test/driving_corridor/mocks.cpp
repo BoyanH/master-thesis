@@ -44,6 +44,17 @@ reach::ReachNodePtr givenChildWithTwoDisconnectedParents() {
     return child;
 }
 
+reach::ReachNodeList givenTwoConnectedChildrenWithSameParent() {
+    auto child_one = createReachableNode(0, 0, 2, 2);
+    auto child_two = createReachableNode(0, 0, 2, 2);
+    auto parent = createReachableNode(0, 0, 2, 2);
+
+    addChild(parent, child_one);
+    addChild(parent, child_two);
+
+    return {child_one, child_two};
+}
+
 reach::ReachNodePtr givenChildOfDiamondShapeReachGraph() {
     /*
      * Looks somewhat like this:

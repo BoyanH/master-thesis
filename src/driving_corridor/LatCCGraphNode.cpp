@@ -17,19 +17,19 @@ LatCCGraphNode::LatCCGraphNode(reach::ReachNodeList nodes, CCGraphNodePtr parent
     _lon_background = std::move(lon_background);
 }
 
-std::shared_ptr<LatCCGraphNode> LatCCGraphNode::root(const reach::ReachNodeList& nodes,
+std::shared_ptr<LatCCGraphNode> LatCCGraphNode::root(const reach::ReachNodeList & nodes,
                                                      std::shared_ptr<LonBackground> lon_background) {
     return std::make_shared<LatCCGraphNode>(createFakeFinalNode(nodes), std::move(lon_background), Private());
 }
 
 reach::ReachNodeList LatCCGraphNode::getPredecessorReachNodes() {
+    auto all_parent_nodes = CCGraphNode::getPredecessorReachNodes();
+
     // Retrieve parent nodes compatible with longitudinal plan
     reach::ReachNodeList parent_nodes_in_longitudinal_plan;
-    for (auto & node : _nodes) {
-        auto parent_nodes = node->vec_nodes_parent();
-        std::copy_if(parent_nodes.begin(), parent_nodes.end(), std::back_inserter(parent_nodes_in_longitudinal_plan),
-                     getIsInLongitudinalPlanFunctor(*_lon_background->positions_at_step, _step - 1));
-    }
+    std::copy_if(all_parent_nodes.begin(), all_parent_nodes.end(),
+                 std::back_inserter(parent_nodes_in_longitudinal_plan),
+                 getIsInLongitudinalPlanFunctor(*_lon_background->positions_at_step, _step - 1));
 
     // Retrieve parent nodes in longitudinal corridor
     auto & parent_nodes_in_lon_corridor = _lon_background->corridor->at(_step - 1);
