@@ -111,6 +111,17 @@ TEST(GeometryConnectedComponents, ThreeNodesWithTwoOverlapsFormASingleConnectedC
     EXPECT_EQ(connected_components.at(0), reachable_nodes);
 }
 
+TEST(GeometryConnectedComponents, EmptyNodesAreNotConnected) {
+    // That *might* cause problems! But definition is probably correct...
+    reach::ReachNodeList reachable_nodes;
+    reachable_nodes.emplace_back(createReachableNode(0, 0, 0, 0));
+    reachable_nodes.emplace_back(createReachableNode(0, 0, 0, 0));
+
+    auto connected_components = geometry::getConnectedComponents(reachable_nodes);
+
+    ASSERT_EQ(connected_components.size(), 2);
+}
+
 TEST(GeometryGetArea, AreaIsDeterminedFromExtrema) {
     // I.e. not from any vertices of the polygons within a reachable node,
     // but from p_lon_min(), ...

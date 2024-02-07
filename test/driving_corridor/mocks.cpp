@@ -25,7 +25,7 @@ void addChild(const reach::ReachNodePtr & parent, const reach::ReachNodePtr & ch
 reach::ReachNodePtr givenChildWithTwoConnectedParents() {
     auto parent_one = createReachableNode(0, 0, 2, 2);
     auto parent_two = createReachableNode(0, 2, 2, 3);
-    auto child = createReachableNode(0, 0, 0, 0);
+    auto child = createReachableNode(0, 0, 2, 3);
 
     addChild(parent_one, child);
     addChild(parent_two, child);
@@ -36,7 +36,7 @@ reach::ReachNodePtr givenChildWithTwoConnectedParents() {
 reach::ReachNodePtr givenChildWithTwoDisconnectedParents() {
     auto parent_one = createReachableNode(0, 0, 2, 2);
     auto parent_two = createReachableNode(0, 3, 2, 4);
-    auto child = createReachableNode(0, 0, 0, 0);
+    auto child = createReachableNode(0, 0, 2, 4);
 
     addChild(parent_one, child);
     addChild(parent_two, child);
