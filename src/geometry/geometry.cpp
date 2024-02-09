@@ -2,6 +2,7 @@
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/connected_components.hpp>
 #include <boost/polygon/polygon.hpp>
+#include <numeric>
 #include <reachset/data_structure/reach/reach_node.hpp>
 
 namespace fub_reachability_based_planner::geometry {
@@ -72,23 +73,14 @@ std::map<size_t, std::set<size_t>> getNodeOverlap(const reach::ReachNodeList & n
 }
 
 double getArea(const reach::ReachNodeList & nodes) {
-    double area = 0;
-
-    for (auto & node : nodes) {
-        area += (node->p_lon_max() - node->p_lon_min()) * (node->p_lat_max() - node->p_lat_min());
-    }
-
-    return area;
+    return std::accumulate(nodes.begin(), nodes.end(), 0.0, [](double sum, const auto & node) {
+        return sum + (node->p_lon_max() - node->p_lon_min()) * (node->p_lat_max() - node->p_lat_min());
+    });
 }
 
 double getLateralLength(const reach::ReachNodeList & nodes) {
-    double length = 0;
-
-    for (auto & node : nodes) {
-        length += (node->p_lat_max() - node->p_lat_min());
-    }
-
-    return length;
+    return std::accumulate(nodes.begin(), nodes.end(), 0.0,
+                           [](double sum, const auto & node) { return sum + (node->p_lat_max() - node->p_lat_min()); });
 }
 
 driving_corridor::DrivableAreaAtStep computeDrivableArea(const reach::ReachAnalysis & analysis) {
