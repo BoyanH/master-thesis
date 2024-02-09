@@ -52,7 +52,7 @@ std::map<size_t, std::set<size_t>> getNodeOverlap(const reach::ReachNodeList & n
 
     // Node coordinates are floats, but we are treating them as ints for numerical stability
     // The precision defines how many places after the decimal point to consider
-    double precision = pow(10.0, 2);
+    double precision = std::pow(10.0, 2);
 
     // Convert reachable set nodes to boost rectangle and insert as a graph nodes into connectivity extractor
     boost::polygon::connectivity_extraction_90<int64_t> ce;
