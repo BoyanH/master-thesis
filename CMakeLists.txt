@@ -13,6 +13,9 @@ option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
 ######################################
 include(external/commonroad_reach.cmake)
 
+set(BOOST_MIN_VERSION "1.66.0")
+find_package(Boost ${BOOST_MIN_VERSION} COMPONENTS context coroutine date_time thread system program_options regex REQUIRED)
+
 ######################################
 ## Find catkin macros and libraries ##
 ######################################
@@ -100,6 +103,7 @@ catkin_package(
 
 include_directories(SYSTEM
     ${catkin_INCLUDE_DIRS}
+    ${Boost_INCLUDE_DIRS}
     include
 )
 
@@ -118,6 +122,11 @@ add_library(${PROJECT_NAME}_lib
     src/reachability/ReachabilityAnalysis.cpp
     src/reachability/ReachabilityAnalyser.cpp
     src/reachability/NullReachabilityVisualiser.h
+    src/geometry/geometry.cpp
+    src/driving_corridor/CCGraphNode.cpp
+    src/driving_corridor/LonCCGraphNode.cpp
+    src/driving_corridor/LatCCGraphNode.cpp
+    src/driving_corridor/DrivingCorridorExtractor.cpp
 )
 
 ## Add cmake target dependencies of the executable/library
@@ -130,6 +139,7 @@ add_dependencies(${PROJECT_NAME}_lib
 ## Specify libraries to link a library or executable target against
 target_link_libraries(${PROJECT_NAME}_lib
     ${catkin_LIBRARIES}
+    ${Boost_LIBRARIES}
     crreach
 )
 
@@ -260,11 +270,30 @@ install(
 ## Testing ##
 #############
 
-## Add gtest based cpp test target and link libraries
-# catkin_add_gtest(${PROJECT_NAME}-test test/test_example.cpp)
-# if(TARGET ${PROJECT_NAME}-test)
-#   target_link_libraries(${PROJECT_NAME}-test ${PROJECT_NAME})
-# endif()
+if(CATKIN_ENABLE_TESTING)
+    include_directories(src)
+
+    catkin_add_gtest(${PROJECT_NAME}-test
+        # Tests
+        test/exploratory/testGTest.cpp
+        test/exploratory/testBoostCoroutines.cpp
+        test/coroutine/testGenerator.cpp
+        test/geometry/testGeometry.cpp
+        test/driving_corridor/testCCGraph.cpp
+        test/driving_corridor/testLonCCGraph.cpp
+        test/driving_corridor/testDCExtraction.cpp
+
+        # Mocking utilities
+        test/coroutine/mocks.cpp
+        test/driving_corridor/mocks.cpp
+    )
+
+    target_link_libraries(${PROJECT_NAME}-test
+        ${PROJECT_NAME}_lib
+        ${catkin_LIBRARIES}
+        ${GTEST_BOTH_LIBRARIES}
+    )
+endif()
 
 ## Add folders to be run by python nosetests
 # catkin_add_nosetests(test)

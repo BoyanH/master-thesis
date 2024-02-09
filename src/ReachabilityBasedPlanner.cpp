@@ -4,6 +4,8 @@
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "reachability/ReachabilityVisualiser.h"
+#include "driving_corridor/DrivingCorridorExtractor.h"
+#include "coroutine/collectors.h"
 
 namespace fub_reachability_based_planner {
 
@@ -92,6 +94,14 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     try {
         reachability_analysis =
             std::make_unique<reachability::ReachabilityAnalysis>(reachability_analyser->compute(parameters));
+
+        auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*reachability_analysis->reachable_set);
+
+        // TODO: This is just for testing, we would otherwise try to plan with the first extracted DC
+        auto corridors = coroutine::Collectors::list(lon_dc_generator);
+        ROS_INFO("Extracted %zu longitudinal driving corridor(s)", corridors.size());
+        reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(corridors.front());
+
         reachability_visualizer->visualise(*reachability_analysis);
     } catch (std::exception & ex) {
         ROS_ERROR("Path planning failed: %s", ex.what());
