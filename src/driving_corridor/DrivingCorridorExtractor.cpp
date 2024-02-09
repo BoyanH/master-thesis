@@ -66,7 +66,7 @@ void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(coroutine:
 void DrivingCorridorExtractor::yieldShortestPathsImplementation(coroutine::Yield<DrivingCorridor> yield,
                                                                 const CCGraphNodePtr & root) {
     // Prepare priority queue for Dijkstra
-    std::priority_queue<Path, std::vector<Path>, Path::Comparer> queue;
+    std::priority_queue<Path, std::vector<Path>, Path::Comparator> queue;
     queue.emplace(root, 0);
 
     // And execute Dijkstra

@@ -79,7 +79,13 @@ class DrivingCorridorExtractor {
 
         Path(CCGraphNodePtr _end, double _weight) : end(std::move(_end)), weight(_weight) {}
 
-        class Comparer {
+        /**
+         * To be used as a comparator for creating the min heap for Dijkstra.
+         * The operator must return true when the given two elements are
+         * out-of-order. In the case of a min heap, this is when the
+         * lhs is larger than the rhs.
+         */
+        class Comparator {
            public:
             bool operator()(const Path & worse, const Path & better) {
                 // Read this as a validation method.
