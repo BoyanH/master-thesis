@@ -46,6 +46,14 @@
         output="screen"
     />
 
+    <!-- Path planner -->
+    <node
+        pkg="fub_reachability_based_planner"
+        name="path_planner"
+        type="path_planner.py"
+        output="screen"
+    />
+
     <!-- keyboard dispatcher-->
     <include file="$(find autonomos_keyboard_dispatcher)/launch/KeyboardDispatcher.launch">
         <arg name="config"          value="$(find fub_reachability_based_planner)/params/keyboardMapping.yaml" />
