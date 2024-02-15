@@ -1,0 +1,11 @@
+# Discrete time step size in seconds
+float64 dt
+
+# Min/max positions along the reference path at each discrete time step
+RangeConstraint[] s
+# Min/max velocity
+RangeConstraint v
+# Min/max acceleration
+RangeConstraint a
+---
+float64[] positions

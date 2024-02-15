@@ -22,6 +22,7 @@ find_package(Boost ${BOOST_MIN_VERSION} COMPONENTS context coroutine date_time t
 
 find_package(catkin REQUIRED COMPONENTS
 #     ${PROJECT_NAME}_msgs
+    message_generation
     dynamic_reconfigure
     nodelet
     roscpp
@@ -62,16 +63,20 @@ generate_dynamic_reconfigure_options(
 ################################################
 ## Declare ROS messages, services and actions ##
 ################################################
-#add_service_files(
-#    FILES
-#    ReachabilityBasedPlanner.srv
-#)
+add_message_files(
+    FILES
+        RangeConstraint.msg
+)
+add_service_files(
+    FILES
+        LongitudinalPlan.srv
+)
 
 ## Generate added messages and services with any dependencies listed here
-#generate_messages(
-#    DEPENDENCIES
-#    fub_other_package_msgs
-#)
+generate_messages(
+    DEPENDENCIES
+        std_msgs
+)
 
 ###################################
 ## catkin specific configuration ##

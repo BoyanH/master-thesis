@@ -14,8 +14,9 @@ See Also
 scenario : module for using CommonRoad scenarios with the simulator of FU Berlin
 """
 
-from . import scenario
-
-__all__ = [
-    'scenario',
-]
+# NOTE: In order to be able to call ROS services from the terminal,
+#       ideally nothing should be imported in this file.
+#       As this package uses a virtual environment for
+#       its dependencies via catkin_virtualenv, a module might
+#       try to import a dependency that is not available in the system's Python.
+#       This might result in ROS not being able to resolve service and message files.
