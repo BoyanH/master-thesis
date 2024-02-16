@@ -13,15 +13,11 @@ class NullReachabilityVisualiser : public ReachabilityVisualiser {
    public:
     ~NullReachabilityVisualiser() override = default;
 
-    void visualise(const ReachabilityAnalysis & /* analysis */) override {
+    void visualize(std::shared_ptr<ReachabilityAnalysis> /* analysis */) override {
         // Do nothing.
     }
 
     void clear() override {
-        // Do nothing.
-    }
-
-    void setConfig(ReachabilityBasedPlannerConfig & /* config */) override {
         // Do nothing.
     }
 };

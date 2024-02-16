@@ -41,12 +41,6 @@ void ReachabilityBasedPlanner::initialize(ros::NodeHandle &node_handle, ros::Nod
 void ReachabilityBasedPlanner::setConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config) {
     config_ = config;
     reachability_analyser->setConfig(config);
-    reachability_visualizer->setConfig(config);
-
-    // Visualization configs might have changed, replot if result is readily available
-    if (reachability_analysis) {
-        reachability_visualizer->visualise(*reachability_analysis);
-    }
 }
 
 /**
@@ -102,7 +96,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
         ROS_INFO("Extracted %zu longitudinal driving corridor(s)", corridors.size());
         reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(corridors.front());
 
-        reachability_visualizer->visualise(*reachability_analysis);
+        reachability_visualizer->visualize(reachability_analysis);
     } catch (std::exception & ex) {
         ROS_ERROR("Path planning failed: %s", ex.what());
     }

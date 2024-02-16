@@ -6,8 +6,8 @@
 #include <dynamic_reconfigure/server.h>
 #include <fub_obstacle_tools/TfTransformation.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
-#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
+#include <fub_reachability_based_planner/ReachabilityBasedPlannerNodeConfig.h>
 #include "reachability/ROSReachabilityVisualiser.h"
 
 namespace fub_reachability_based_planner {
@@ -16,52 +16,38 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
    public:
     void onInit() override {
         ros::NodeHandle nh = getNodeHandle();
+        // private handle used so that config is specific to this nodelet's namespace
+        ros::NodeHandle pnh = getPrivateNodeHandle();
+        ros::NodeHandle nh_planner = ros::NodeHandle(getPrivateNodeHandle().getNamespace() + "/planner");
 
         /// Initialize pImpls
-        reachability_visualizer_ = std::make_shared<reachability::ROSReachabilityVisualiser>(nh);
+        reachability_visualizer_ = std::make_shared<reachability::ROSReachabilityVisualiser>(nh, pnh);
         planner_ptr_ = std::make_shared<ReachabilityBasedPlanner>(reachability_visualizer_);
+        planner_ptr_->initialize(nh_planner, pnh);
 
         /// Publisher
         pub_trajectory_ = getNodeHandle().advertise<fub_trajectory_msgs::Trajectory>("planned_path", 1);
 
         /// Subscribers
-        subscriber_route_planned = nh.subscribe(
-            "/planning/lane_route",
-            10,
-            &ReachabilityBasedPlannerNodelet::onRoutePlanned,
-            this
-        );
-        subscriber_obstacles_predicted_ = nh.subscribe(
-            "predicted_obstacles",
-            1,
-            &ReachabilityBasedPlannerNodelet::onObstaclesPredicted,
-            this
-        );
-        subscriber_odometry_ = nh.subscribe(
-            "odom",
-            1,
-            &ReachabilityBasedPlannerNodelet::onOdometryMessage,
-            this
-        );
+        subscriber_route_planned =
+            nh.subscribe("/planning/lane_route", 10, &ReachabilityBasedPlannerNodelet::onRoutePlanned, this);
+        subscriber_obstacles_predicted_ =
+            nh.subscribe("predicted_obstacles", 1, &ReachabilityBasedPlannerNodelet::onObstaclesPredicted, this);
+        subscriber_odometry_ = nh.subscribe("odom", 1, &ReachabilityBasedPlannerNodelet::onOdometryMessage, this);
         /// Subscribing to Atlas is a bit different
-        atlas_receiver_.setup(
-            getNodeHandle(),
-            std::bind(&ReachabilityBasedPlannerNodelet::onNewMap, this, std::placeholders::_1,
-            std::placeholders::_2)
-        );
+        atlas_receiver_.setup(getNodeHandle(), std::bind(&ReachabilityBasedPlannerNodelet::onNewMap, this,
+                                                         std::placeholders::_1, std::placeholders::_2));
 
         /// init dynamic config (this will start the timer)
-        // private handle used so that config is specific to this nodelet's namespace
-        ros::NodeHandle pnh = getPrivateNodeHandle();
-        config_server_ = boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> >(pnh);
-        dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>::CallbackType
+        config_server_ = boost::make_shared<
+            dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerNodeConfig> >(pnh);
+        dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerNodeConfig>::CallbackType
             reconfigure_callback;
         reconfigure_callback = boost::bind(&ReachabilityBasedPlannerNodelet::onNewConfig, this, _1, _2);
         config_server_->setCallback(reconfigure_callback);
     }
 
    private:
-
     /**
      * Callback for Timer
      */
@@ -101,14 +87,13 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     /**
      * Callback for dynamic_reconfigure
      */
-    void onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config, uint32_t level) {
-        planner_ptr_->setConfig(config);
+    void onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerNodeConfig & config, uint32_t level) {
+        std::unique_lock<std::mutex> lock(mutex_);
 
         // create / update timer
         auto timerPeriod = ros::Duration(1.0 / config.execution_frequency);
         if (not timer_.isValid()) {
-            timer_ = getMTNodeHandle().createTimer(
-                timerPeriod, &ReachabilityBasedPlannerNodelet::onTimerTick, this);
+            timer_ = getMTNodeHandle().createTimer(timerPeriod, &ReachabilityBasedPlannerNodelet::onTimerTick, this);
         } else {
             timer_.setPeriod(timerPeriod);
         }
@@ -138,10 +123,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     /**
      * Callback for Atlas map
      */
-    void onNewMap(
-        std::shared_ptr<autonomos::atlas::Atlas> map,
-        std::shared_ptr<autonomos::atlas::annotation::Annotations> annotations
-    ) {
+    void onNewMap(std::shared_ptr<autonomos::atlas::Atlas> map,
+                  std::shared_ptr<autonomos::atlas::annotation::Annotations> annotations) {
         std::unique_lock<std::mutex> lock(mutex_);
         atlas_ = std::move(map);
         annotations_ = std::move(annotations);
@@ -160,7 +143,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     ros::Publisher pub_trajectory_;
 
     /// pointer to dynamic reconfigure service
-    boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig> > config_server_;
+    boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerNodeConfig> >
+        config_server_;
 
     /// dyn params
     autonomos_obstacle_msgs::PredictedObstaclesPtr predicted_obstacles_msg_;

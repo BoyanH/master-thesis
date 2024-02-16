@@ -60,7 +60,7 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
     std::unique_ptr<reachability::ReachabilityAnalyser> reachability_analyser;
 
     /// pointers to algorithm results
-    std::unique_ptr<reachability::ReachabilityAnalysis> reachability_analysis;
+    std::shared_ptr<reachability::ReachabilityAnalysis> reachability_analysis;
 
     /// pointers to visualization implementations
     std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer;

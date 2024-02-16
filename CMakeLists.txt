@@ -56,7 +56,9 @@ catkin_python_setup()
 # Note that these scripts can't use the virtual environment,
 # so the dependencies in requirements.txt are not available.
 generate_dynamic_reconfigure_options(
+    cfg/ReachabilityBasedPlannerNode.cfg
     cfg/ReachabilityBasedPlanner.cfg
+    cfg/ReachabilityVisualizer.cfg
     cfg/Scenario.cfg
 )
 

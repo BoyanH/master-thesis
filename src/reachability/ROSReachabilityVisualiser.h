@@ -1,6 +1,7 @@
 #pragma once
 
-#include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
+#include <dynamic_reconfigure/server.h>
+#include <fub_reachability_based_planner/ReachabilityVisualizerConfig.h>
 #include <geometry_msgs/PolygonStamped.h>
 #include <jsk_recognition_msgs/PolygonArray.h>
 #include <ros/publisher.h>
@@ -26,20 +27,28 @@ namespace fub_reachability_based_planner::reachability {
  */
 class ROSReachabilityVisualiser : public ReachabilityVisualiser {
    public:
-    explicit ROSReachabilityVisualiser(ros::NodeHandle & nh);
+    explicit ROSReachabilityVisualiser(ros::NodeHandle & nh, ros::NodeHandle & pnh);
     ~ROSReachabilityVisualiser() override;
 
-    void visualise(const ReachabilityAnalysis & analysis) override;
+    /**
+     * Stores last reachability analysis and calls doVisualize()
+     */
+    void visualize(std::shared_ptr<ReachabilityAnalysis> analysis) override;
 
     void clear() override;
 
+   private:
     /** Sets the current dynamic configuration.
      **
      ** @param config
      */
-    void setConfig(ReachabilityBasedPlannerConfig & config) override;
+    void onNewConfig(ReachabilityVisualizerConfig & config, uint32_t level);
 
-   private:
+    /**
+     * Implementation of visualize()
+     */
+    void doVisualize(const ReachabilityAnalysis & analysis);
+
     /**
      * Visualizes the reachable sets at the configured steps.
      */
@@ -99,8 +108,12 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
     ros::Publisher pub_ref_path_;
     ros::Publisher pub_reach_sets_;
 
-    /// dynamic config attribute
-    fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
+    /// Dynamic reconfigure
+    boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityVisualizerConfig>>
+        config_server_;
+    fub_reachability_based_planner::ReachabilityVisualizerConfig config_;
+
+    std::shared_ptr<reachability::ReachabilityAnalysis> last_reachability_analysis_;
 
     bool has_visualization_ = false;
 };
