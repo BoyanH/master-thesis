@@ -1,24 +1,53 @@
 #include "LQOptimizationPlanner.h"
+#include <numeric>
+#include <reachset/data_structure/configuration.hpp>
+#include <reachset/data_structure/reach/reach_node.hpp>
 #include "fub_reachability_based_planner/LongitudinalPlan.h"
+#include "fub_reachability_based_planner/RangeConstraint.h"
 
 namespace fub_reachability_based_planner::planning {
-LQOptimizationPlanner::LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
-    const reachability::ReachabilityAnalysis &) {
+LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
+    const reachability::ReachabilityAnalysis & analysis) {
     if (!longitudinal_planner_client) {
         throw std::runtime_error(
             "LQOptimizationPlanner is not initialized! Did you forget to call its initialize method?");
     }
 
-    fub_reachability_based_planner::LongitudinalPlan longitudinal_plan;
+    LongitudinalPlan longitudinal_plan;
+    auto & request = longitudinal_plan.request;
+    request.dt = analysis.reach_config->planning().dt;
 
-    // TODO: set parameters...
+    auto & vehicle_config = analysis.reach_config->vehicle().ego;
+    request.v.min = vehicle_config.v_lon_min;
+    request.v.max = vehicle_config.v_lon_max;
+    request.a.min = vehicle_config.a_lon_min;
+    request.a.max = vehicle_config.a_lon_max;
+
+    for (auto & step : *analysis.lon_corridor) {
+        RangeConstraint position;
+        position.min = getMinReachNodeValueByKey(step, &reach::ReachNode::p_lon_min);
+        position.max = getMaxReachNodeValueByKey(step, &reach::ReachNode::p_lon_max);
+        request.s.emplace_back(position);
+    }
 
     longitudinal_planner_client->call(longitudinal_plan);
-    return {};
+    return longitudinal_plan.response;
 }
+
 void LQOptimizationPlanner::initialize(ros::NodeHandle & node_handle, ros::NodeHandle & /*private_node_handle */) {
-    // TODO: nasty name clash
-    ros::ServiceClient python_planner_client = node_handle.serviceClient<fub_reachability_based_planner::LongitudinalPlan>("/path_plan/longitudinal");
+    ros::ServiceClient python_planner_client = node_handle.serviceClient<LongitudinalPlan>("/path_plan/longitudinal");
     longitudinal_planner_client = std::make_unique<ros::ServiceClient>(std::move(python_planner_client));
+}
+
+double LQOptimizationPlanner::getMinReachNodeValueByKey(
+    reach::ReachNodeList nodes, const std::function<double(const reach::ReachNodePtr &)> & key) {
+    // TODO: can probably extract this as a general utility method; maybe there's something similar already in std?
+    return std::accumulate(nodes.begin(), nodes.end(), std::numeric_limits<double>::infinity(),
+                           [key](double min, const reach::ReachNodePtr & node) { return std::min(min, key(node)); });
+}
+double LQOptimizationPlanner::getMaxReachNodeValueByKey(
+    reach::ReachNodeList nodes, const std::function<double(const reach::ReachNodePtr &)> & key) {
+    return std::accumulate(nodes.begin(), nodes.end(), -std::numeric_limits<double>::infinity(),
+                           [key](double max, const reach::ReachNodePtr & node) { return std::max(max, key(node)); });
 }
 }  // namespace fub_reachability_based_planner::planning

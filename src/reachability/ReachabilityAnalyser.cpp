@@ -71,8 +71,9 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
 
     setInitialPosition(*parameters.start, rear_axle_position, *reach_config, *analysis.coordinate_system);
 
-    analysis.reachable_set = std::make_unique<reach::ReachableSet>(reach_config, collision_checker);
+    analysis.reach_config = reach_config;
 
+    analysis.reachable_set = std::make_unique<reach::ReachableSet>(reach_config, collision_checker);
     analysis.reachable_set->compute(reach_config->planning().step_start, reach_config->planning().steps_computation);
 
     return analysis;

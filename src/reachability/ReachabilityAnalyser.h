@@ -20,9 +20,6 @@ namespace autonomos::atlas {
 class Atlas;
 class Position;
 }  // namespace autonomos::atlas
-namespace reach {
-class Configuration;
-}
 namespace fub_trajectory_planner {
 struct TrajectoryPlannerParameters;
 }
@@ -223,7 +220,7 @@ class ReachabilityAnalyser {
     static std::vector<autonomos::atlas::Position> sampleAtLeastNPointsWithResolutionFrom(
         int n, const Meter & resolution, const autonomos::atlas::ConstSplinePtr & optimal_spline);
 
-    std::shared_ptr<reach::Configuration> reach_config;
+    reach::ConfigurationPtr reach_config;
 
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;

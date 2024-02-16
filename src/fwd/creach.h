@@ -9,6 +9,9 @@
  */
 
 namespace reach {
+class Configuration;
+using ConfigurationPtr = std::shared_ptr<Configuration>;
+
 class ReachNode;
 using ReachNodePtr = std::shared_ptr<ReachNode>;
 using ReachNodeList = std::vector<ReachNodePtr>;
