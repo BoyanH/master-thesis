@@ -134,6 +134,7 @@ add_library(${PROJECT_NAME}_lib
     src/driving_corridor/LonCCGraphNode.cpp
     src/driving_corridor/LatCCGraphNode.cpp
     src/driving_corridor/DrivingCorridorExtractor.cpp
+    src/planning/LQOptimizationPlanner.cpp
 )
 
 ## Add cmake target dependencies of the executable/library

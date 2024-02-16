@@ -2,6 +2,7 @@
 
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_trajectory_planner/TrajectoryPlanner.h>
+#include "planning/LQOptimizationPlanner.h"
 
 
 namespace fub_reachability_based_planner {
@@ -58,6 +59,7 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
 
     /// pointers to algorithm implementations
     std::unique_ptr<reachability::ReachabilityAnalyser> reachability_analyser;
+    std::unique_ptr<planning::LQOptimizationPlanner> planner;
 
     /// pointers to algorithm results
     std::shared_ptr<reachability::ReachabilityAnalysis> reachability_analysis;

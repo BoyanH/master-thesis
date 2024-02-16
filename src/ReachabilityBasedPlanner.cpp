@@ -1,24 +1,26 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
 #include <ros/package.h>
+#include "coroutine/collectors.h"
+#include "driving_corridor/DrivingCorridorExtractor.h"
 #include "reachability/NullReachabilityVisualiser.h"
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "reachability/ReachabilityVisualiser.h"
-#include "driving_corridor/DrivingCorridorExtractor.h"
-#include "coroutine/collectors.h"
 
 namespace fub_reachability_based_planner {
 
-ReachabilityBasedPlanner::ReachabilityBasedPlanner() : ReachabilityBasedPlanner(std::make_shared<reachability::NullReachabilityVisualiser>()) {}
+ReachabilityBasedPlanner::ReachabilityBasedPlanner()
+    : ReachabilityBasedPlanner(std::make_shared<reachability::NullReachabilityVisualiser>()) {}
 
-ReachabilityBasedPlanner::ReachabilityBasedPlanner(std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_)
+ReachabilityBasedPlanner::ReachabilityBasedPlanner(
+    std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer_)
     : reachability_analyser(std::make_unique<reachability::ReachabilityAnalyser>()),
-      reachability_visualizer(std::move(reachability_visualizer_))
-{ }
+      planner(std::make_unique<planning::LQOptimizationPlanner>()),
+      reachability_visualizer(std::move(reachability_visualizer_)) {}
 
 ReachabilityBasedPlanner::~ReachabilityBasedPlanner() = default;
 
-void ReachabilityBasedPlanner::initialize(ros::NodeHandle &node_handle, ros::NodeHandle &private_node_handle) {
+void ReachabilityBasedPlanner::initialize(ros::NodeHandle & node_handle, ros::NodeHandle & private_node_handle) {
     // call same method of base class to initialize base config server
     fub_trajectory_planner::TrajectoryPlanner::initialize(node_handle, private_node_handle);
 
@@ -28,10 +30,14 @@ void ReachabilityBasedPlanner::initialize(ros::NodeHandle &node_handle, ros::Nod
 
     // init dynamic config
     config_server_ =
-        boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>>(pnh_);
+        boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>>(
+            pnh_);
     dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>::CallbackType cb;
-    cb = [this](auto &&PH1, auto &&PH2) { onNewConfig(PH1, PH2); };
+    cb = [this](auto && PH1, auto && PH2) { onNewConfig(PH1, PH2); };
     config_server_->setCallback(cb);
+
+    // initialize planner
+    planner->initialize(node_handle, private_node_handle);
 }
 
 /**
@@ -89,7 +95,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
         reachability_analysis =
             std::make_unique<reachability::ReachabilityAnalysis>(reachability_analyser->compute(parameters));
 
-        auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*reachability_analysis->reachable_set);
+        auto lon_dc_generator =
+            driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*reachability_analysis->reachable_set);
 
         // TODO: This is just for testing, we would otherwise try to plan with the first extracted DC
         auto corridors = coroutine::Collectors::list(lon_dc_generator);
@@ -97,6 +104,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
         reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(corridors.front());
 
         reachability_visualizer->visualize(reachability_analysis);
+
+        auto longitudinal_plan = planner->planLongitudinally(*reachability_analysis);
     } catch (std::exception & ex) {
         ROS_ERROR("Path planning failed: %s", ex.what());
     }
