@@ -1,7 +1,5 @@
-# TODO: customize for Mig
-#       Most notably vehicle dimensions, acceleration and velocity
-
 reachable_set:
+  # TODO: use "3" for 3-circle method. #18 needs to be resolved first.
   mode_inflation: 1
 
 planning:
@@ -9,11 +7,22 @@ planning:
 
 vehicle:
   ego:
-    a_lon_max: 6
-    a_lon_min: -6
-    a_max: 8.0      # Default
-    v_lat_max: 4.0  # Default
-    v_lat_min: -4.0 # Default
-    v_lon_max: 20.0
+    # Taken from fub_mig/urdf/mig.urdf
+    width: 1.820
+    length: 4.774
+    wheelbase: 2.709  # "shaft_distance" in mig.urdf
+    wb_front_axle: 1.551  # "tire_distance" in mig.urdf, only single value available
+    wb_rear_axle: 1.551
+
+    # Seem conservative enough, can't find real MIG parameters.
+    a_lon_min: -4
+    a_lon_max: 1.5
+    # Don't drive backwards. Max value will be set from map annotations.
     v_lon_min: 0.0
-    v_max: 30.0     # Default
+
+    # TODO: What are good values for these?
+    # These are the default values in CommonRoad
+    a_lat_min: -2.0
+    a_lat_max: 2.0
+    v_lat_min: -4.0
+    v_lat_max: 4.0
