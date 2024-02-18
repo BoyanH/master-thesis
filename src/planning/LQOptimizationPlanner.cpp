@@ -15,7 +15,9 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
 
     LongitudinalPlan longitudinal_plan;
     auto & request = longitudinal_plan.request;
-    request.dt = analysis.reach_config->planning().dt;
+    auto & config_planning = analysis.reach_config->planning();
+    request.dt = config_planning.dt;
+    request.v_initial = config_planning.v_lon_initial;
 
     auto & vehicle_config = analysis.reach_config->vehicle().ego;
     request.v.min = vehicle_config.v_lon_min;
@@ -29,6 +31,11 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
         position.max = getMaxReachNodeValueByKey(step, &reach::ReachNode::p_lon_max);
         request.s.emplace_back(position);
     }
+
+    // initial positions as first s constraint
+    auto & s_0 = request.s.at(0);
+    s_0.min = config_planning.p_lon_initial;
+    s_0.max = s_0.min;
 
     longitudinal_planner_client->call(longitudinal_plan);
     return longitudinal_plan.response;
