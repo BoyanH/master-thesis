@@ -19,6 +19,9 @@
 namespace autonomos::atlas {
 class Atlas;
 class Position;
+namespace annotation {
+class Annotations;
+}
 }  // namespace autonomos::atlas
 namespace fub_trajectory_planner {
 struct TrajectoryPlannerParameters;
@@ -39,6 +42,15 @@ class ReachabilityAnalyser {
     void setConfig(ReachabilityBasedPlannerConfig & config);
 
    private:
+    /**
+     * Currently a constant speed limit is used for the entire plan.
+     * @return the minimum allowed speed in the entire route, in m/s
+     */
+    static double determineConstantSpeedLimit(
+        const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
+        const std::shared_ptr<autonomos::atlas::Atlas const> & map,
+        const std::shared_ptr<autonomos::atlas::annotation::Annotations> & annotations);
+
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
      */

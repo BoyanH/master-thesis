@@ -40,6 +40,9 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     geometry_msgs::Point rear_axle_position = getRearAxlePosition(*parameters.start);
     auto initial_lane = getInitialLane(parameters, rear_axle_position);
     auto route_segments = getRouteSegmentsIncludingInitialLane(parameters, initial_lane);
+    auto speed_limit = determineConstantSpeedLimit(route_segments, parameters.map, parameters.map_annotations);
+
+    reach_config->vehicle().ego.v_lon_max = speed_limit;
 
     analysis.reference_path = std::make_unique<geometry::EigenPolyline>(
         createReferencePath(initial_lane, route_segments, parameters.map, config_.reference_path_resolution));
@@ -77,6 +80,23 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     analysis.reachable_set->compute(reach_config->planning().step_start, reach_config->planning().steps_computation);
 
     return analysis;
+}
+
+double ReachabilityAnalyser::determineConstantSpeedLimit(
+    const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
+    const std::shared_ptr<autonomos::atlas::Atlas const> & map,
+    const std::shared_ptr<autonomos::atlas::annotation::Annotations> & annotations) {
+    double speed_limit = std::numeric_limits<double>::infinity();
+
+    for (auto & segment : segments) {
+        for (auto & weighted_lane : segment.lanes) {
+            auto lane = map->lane(weighted_lane.lane_id.data);
+            auto lane_speed_limit = fub_atlas_tools::getCurrentSpeedLimit(lane, annotations);
+            speed_limit = std::min(speed_limit, lane_speed_limit);
+        }
+    }
+
+    return speed_limit;
 }
 
 geometry::EigenPolyline ReachabilityAnalyser::createReferencePath(
