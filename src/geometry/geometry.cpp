@@ -7,6 +7,10 @@
 
 namespace fub_reachability_based_planner::geometry {
 std::vector<reach::ReachNodeList> getConnectedComponents(const reach::ReachNodeList & nodes) {
+    if (nodes.empty()) {
+        return {};
+    }
+
     // Get overlapping nodes. An overlap would be interpreted as an
     // edge in an undirected graph, from which we'll retrieve the connected components.
     auto overlap = getNodeOverlap(nodes);
