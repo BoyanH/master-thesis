@@ -60,6 +60,7 @@ generate_dynamic_reconfigure_options(
     cfg/ReachabilityBasedPlanner.cfg
     cfg/ReachabilityVisualizer.cfg
     cfg/Scenario.cfg
+    cfg/LQOptimization.cfg
 )
 
 ################################################
