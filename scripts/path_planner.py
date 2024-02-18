@@ -20,6 +20,7 @@ class PathPlanner:
         self.longitudinal_planner.w_v = config['lon_w_v']
         self.longitudinal_planner.w_a = config['lon_w_a']
         self.longitudinal_planner.w_j = config['lon_w_j']
+        self.longitudinal_planner.w_u = config['lon_w_u']
 
         return config
 
