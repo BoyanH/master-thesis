@@ -98,17 +98,28 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
         auto lon_dc_generator =
             driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*reachability_analysis->reachable_set);
 
-        // TODO: This is just for testing, we would otherwise try to plan with the first extracted DC
-        auto corridors = coroutine::Collectors::list(lon_dc_generator);
-        ROS_INFO("Extracted %zu longitudinal driving corridor(s)", corridors.size());
-        reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(corridors.front());
+        for (auto & lon_corridor : lon_dc_generator) {
+            reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
+            auto lon_plan = planner->planLongitudinally(*reachability_analysis);
 
-        reachability_visualizer->visualize(reachability_analysis);
+            if (!lon_plan.success) {
+                continue;
+            }
 
-        auto longitudinal_plan = planner->planLongitudinally(*reachability_analysis);
+            auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(lon_corridor, lon_plan.positions);
+            for (auto & lat_corridor : lat_dc_generator) {
+                reachability_analysis->lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
+
+                // TODO: lateral plan
+                break;
+            }
+            break;
+        }
     } catch (std::exception & ex) {
         ROS_ERROR("Path planning failed: %s", ex.what());
     }
+
+    reachability_visualizer->visualize(reachability_analysis);
 
     return {};
 }
