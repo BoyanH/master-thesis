@@ -77,7 +77,7 @@ class ROSReachabilityVisualiser : public ReachabilityVisualiser {
      * @return a vector of the configured reachable sets at the given configured steps
      */
     std::vector<reach::ReachNodeList> getReachableSetsAtSteps(const ReachabilityAnalysis & analysis,
-                                                              const std::vector<int> & steps_to_visualize);
+                                                              const std::vector<int> & steps_to_visualize) const;
 
     /**
      * When converting a reachable set rectangle from curvilinear to cartesian coordinates,

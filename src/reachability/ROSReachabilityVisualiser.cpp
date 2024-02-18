@@ -126,21 +126,33 @@ void ROSReachabilityVisualiser::visualizeReachableSetsAtSteps(const Reachability
 }
 
 std::vector<reach::ReachNodeList> ROSReachabilityVisualiser::getReachableSetsAtSteps(
-    const ReachabilityAnalysis & analysis, const vector<int> & steps_to_visualize) {
-    auto set_getter = [this, &analysis](size_t idx) {
-        switch (config_.reachable_sets_to_visualize) {
-            case ReachabilityVisualizer_all: {
-                int int_idx = static_cast<int>(idx);
-                return analysis.reachable_set->reachable_set_at_step(int_idx);
-            }
-            case ReachabilityVisualizer_lon_corridor: {
-                return analysis.lon_corridor->at(idx);
-            }
-            default: {
-                throw std::runtime_error("Unrecognized value for config parameter reachable_sets_to_visualize");
-            }
-        }
+    const ReachabilityAnalysis & analysis, const vector<int> & steps_to_visualize) const {
+    std::function<reach::ReachNodeList(int)> set_getter = [](int idx) {
+        return reach::ReachNodeList();
     };
+    switch (config_.reachable_sets_to_visualize) {
+        case ReachabilityVisualizer_all: {
+            set_getter = [&analysis](size_t idx) {
+                return analysis.reachable_set->reachable_set_at_step(idx);
+            };
+            break;
+        }
+        case ReachabilityVisualizer_lon_corridor: {
+            if (analysis.lon_corridor) {
+                set_getter = [&analysis](int idx) { return analysis.lon_corridor->at(idx); };
+            }
+            break;
+        }
+        case ReachabilityVisualizer_lat_corridor: {
+            if (analysis.lat_corridor) {
+                set_getter = [&analysis](int idx) { return analysis.lat_corridor->at(idx); };
+            }
+            break;
+        }
+        default: {
+            throw std::runtime_error("Unrecognized value for config parameter reachable_sets_to_visualize");
+        }
+    }
 
     std::vector<reach::ReachNodeList> reachable_sets_at_steps;
     for (auto step : steps_to_visualize) {
