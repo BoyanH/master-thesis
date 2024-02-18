@@ -47,7 +47,7 @@ class LongitudinalPlanner:
         R = self.w_u
 
         # Model formulation - constraints and costs
-        x_0 = np.array([s_0.min, req.v_initial, 0, 0])
+        x_0 = np.array([s_0.min, v_initial, 0, 0])
         constraints = [x[:, 0] == x_0]
         cost = 0
         for k in range(N):
@@ -74,7 +74,7 @@ class LongitudinalPlanner:
         problem = cp.Problem(cp.Minimize(cost), constraints)
         problem.solve(solver='ECOS', verbose=True)
 
-        if problem.status != 'optimal':
+        if not problem.status.startswith('optimal'):
             return LongitudinalPlanResponse(
                 success=False,
             )
