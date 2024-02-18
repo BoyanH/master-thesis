@@ -27,6 +27,7 @@ namespace fub_reachability_based_planner::reachability {
 ReachabilityAnalyser::ReachabilityAnalyser() : tfListener(tfBuffer) {
     std::string config_file_path = ros::package::getPath("fub_reachability_based_planner") + "/params/commonroad/config.yml";
     reach_config = reach::Configuration::load_configuration(config_file_path);
+    vehicle_max_speed = reach_config->vehicle().ego.v_lon_max;
 }
 ReachabilityAnalyser::~ReachabilityAnalyser() = default;
 
@@ -42,7 +43,7 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     auto route_segments = getRouteSegmentsIncludingInitialLane(parameters, initial_lane);
     auto speed_limit = determineConstantSpeedLimit(route_segments, parameters.map, parameters.map_annotations);
 
-    reach_config->vehicle().ego.v_lon_max = speed_limit;
+    reach_config->vehicle().ego.v_lon_max = std::min(speed_limit, vehicle_max_speed);
 
     analysis.reference_path = std::make_unique<geometry::EigenPolyline>(
         createReferencePath(initial_lane, route_segments, parameters.map, config_.reference_path_resolution));
@@ -92,7 +93,10 @@ double ReachabilityAnalyser::determineConstantSpeedLimit(
         for (auto & weighted_lane : segment.lanes) {
             auto lane = map->lane(weighted_lane.lane_id.data);
             auto lane_speed_limit = fub_atlas_tools::getCurrentSpeedLimit(lane, annotations);
-            speed_limit = std::min(speed_limit, lane_speed_limit);
+
+            if (lane_speed_limit > 0) {
+                speed_limit = std::min(speed_limit, lane_speed_limit);
+            }
         }
     }
 

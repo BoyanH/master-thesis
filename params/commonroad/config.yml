@@ -63,7 +63,7 @@ vehicle:
     radius_inflation: 0.91
     v_lat_max: 4.0
     v_lat_min: -4.0
-    v_lon_max: 50.8
+    v_lon_max: 17.0
     v_lon_min: 0.0
     v_max: 30.0
     wb_front_axle: 1.551

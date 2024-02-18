@@ -232,6 +232,10 @@ class ReachabilityAnalyser {
     static std::vector<autonomos::atlas::Position> sampleAtLeastNPointsWithResolutionFrom(
         int n, const Meter & resolution, const autonomos::atlas::ConstSplinePtr & optimal_spline);
 
+    /// absolute maximum longitudinal velocity of ego vehicle, independent of atlas annotations
+    /// currently retrieved from CommonRoad-Reach configuration
+    double vehicle_max_speed;
+
     reach::ConfigurationPtr reach_config;
 
     /// dynamic config attribute
