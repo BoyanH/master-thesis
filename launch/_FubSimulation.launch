@@ -101,6 +101,26 @@
         </include>
 
         <group>
+            <!-- Load custom TrajectoryPlannerConfig -->
+            <!-- If loaded as plugin -->
+            <rosparam
+                    command="load"
+                    file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
+                    ns="/planning/fub_navigation/reachability_based_planner/base"
+            />
+            <!-- Or as node -->
+            <rosparam
+                    command="load"
+                    file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
+                    ns="/fub_reachability_based_planner/base"
+            />
+            <!-- TODO: Or from CLion -->
+            <rosparam
+                    command="load"
+                    file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
+                    ns="/fub_reachability_based_planner_node/base"
+            />
+
             <!--
                 If we are not using a fub_navigation plugin,
                 ignore (rename) the planned paths from fub_navigation, they are useless.

@@ -94,8 +94,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     // TODO: Have to extend planning horizon (50 steps?) in order to be able to handle 04-merge
 
     try {
-        reachability_analysis =
-            std::make_unique<reachability::ReachabilityAnalysis>(reachability_analyser->compute(parameters));
+        reachability_analysis = std::make_unique<reachability::ReachabilityAnalysis>(
+            reachability_analyser->compute(parameters, base_config_));
 
         auto lon_dc_generator =
             driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*reachability_analysis->reachable_set);
@@ -108,7 +108,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
                 continue;
             }
 
-            auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(lon_corridor, lon_plan.positions);
+            auto lat_dc_generator =
+                driving_corridor::DrivingCorridorExtractor::extractLateral(lon_corridor, lon_plan.positions);
             for (auto & lat_corridor : lat_dc_generator) {
                 reachability_analysis->lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
 

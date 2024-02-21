@@ -41,7 +41,8 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     s_0.max = s_0.min;
 
     // reference velocity
-    request.v_ref = determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
+    auto route_v_ref = determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
+    request.v_ref = std::min(route_v_ref, vehicle_config.v_lon_max);
 
     longitudinal_planner_client->call(longitudinal_plan);
     return longitudinal_plan.response;

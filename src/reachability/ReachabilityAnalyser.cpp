@@ -15,6 +15,7 @@
 #include <autonomos_atlas_lib/Vector.h>
 #include <autonomos_obstacle_msgs/PredictedObstacle.h>
 #include <fub_atlas_tools/HelperFunctions.h>
+#include <fub_trajectory_planner/TrajectoryPlannerConfig.h>
 #include <geometry_msgs/TransformStamped.h>
 #include <tf/exceptions.h>
 #include <tf2/LinearMath/Quaternion.h>
@@ -34,8 +35,12 @@ void ReachabilityAnalyser::setConfig(ReachabilityBasedPlannerConfig & config) {
     config_ = config;
 }
 
-ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
+ReachabilityAnalysis ReachabilityAnalyser::compute(
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    const fub_trajectory_planner::TrajectoryPlannerConfig & base_config) {
     reachability::ReachabilityAnalysis analysis;
+
+    setCommonRoadReachConfig(base_config);
 
     geometry_msgs::Point rear_axle_position = getRearAxlePosition(*parameters.start);
     auto initial_lane = getInitialLane(parameters, rear_axle_position);
@@ -77,6 +82,21 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(const fub_trajectory_planner:
     analysis.reachable_set->compute(reach_config->planning().step_start, reach_config->planning().steps_computation);
 
     return analysis;
+}
+
+void ReachabilityAnalyser::setCommonRoadReachConfig(
+    const fub_trajectory_planner::TrajectoryPlannerConfig & base_config) {
+    auto & planning = reach_config->planning();
+    planning.dt = base_config.trajectory_step_duratition;
+    planning.steps_computation =
+        static_cast<int>(std::ceil(base_config.trajectory_duration / base_config.trajectory_step_duratition));
+
+    auto & ego = reach_config->vehicle().ego;
+    ego.v_lon_max = base_config.constant_speed_limit;
+    ego.a_lon_max = base_config.max_longitudinal_acceleration;
+    ego.a_lon_min = -base_config.soft_brake_acc_const;
+    ego.a_lat_max = base_config.max_centrifugal_acceleration;
+    ego.a_lat_min = -base_config.max_centrifugal_acceleration;
 }
 
 geometry::EigenPolyline ReachabilityAnalyser::createReferencePath(

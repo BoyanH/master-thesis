@@ -1,11 +1,11 @@
 #pragma once
 
 #include <autonomos_atlas_lib/LaneFwd.h>
+#include <autonomos_atlas_lib/RoadSectionFwd.h>
 #include <autonomos_atlas_lib/Spline.h>
 #include <autonomos_atlas_lib/SplineFwd.h>
-#include <autonomos_atlas_lib/RoadSectionFwd.h>
-#include <autonomos_navigation_msgs/RouteSegment.h>
 #include <autonomos_common_types/Units.h>
+#include <autonomos_navigation_msgs/RouteSegment.h>
 #include <autonomos_obstacle_msgs/PredictedObstacles.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <nav_msgs/Odometry.h>
@@ -25,7 +25,8 @@ class Annotations;
 }  // namespace autonomos::atlas
 namespace fub_trajectory_planner {
 struct TrajectoryPlannerParameters;
-}
+class TrajectoryPlannerConfig;
+}  // namespace fub_trajectory_planner
 namespace fub_reachability_based_planner::reachability {
 struct ReachabilityAnalysis;
 }
@@ -37,11 +38,18 @@ class ReachabilityAnalyser {
     ReachabilityAnalyser();
     virtual ~ReachabilityAnalyser();
 
-    ReachabilityAnalysis compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
+    ReachabilityAnalysis compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+                                 const fub_trajectory_planner::TrajectoryPlannerConfig & base_config);
 
     void setConfig(ReachabilityBasedPlannerConfig & config);
 
    private:
+    /**
+     * Use the base trajectory planner configuration to set certain reachability
+     * analysis parameters such as discrete time step size, number of sets to compute
+     * and vehicle dynamics.
+     */
+    void setCommonRoadReachConfig(const fub_trajectory_planner::TrajectoryPlannerConfig & base_config);
 
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach

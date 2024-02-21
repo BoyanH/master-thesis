@@ -14,6 +14,9 @@ vehicle:
     wb_front_axle: 1.551  # "tire_distance" in mig.urdf, only single value available
     wb_rear_axle: 1.551
 
+    # NOTE: *ALL* parameters below are currently overwritten with the values from
+    #       params/trajectoryPlanner.yaml, later by dynamic_reconfigure.
+
     # Seem conservative enough, can't find real MIG parameters.
     a_lon_min: -4
     a_lon_max: 1.5
