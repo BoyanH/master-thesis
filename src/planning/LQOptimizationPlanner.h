@@ -4,6 +4,19 @@
 #include "ros/node_handle.h"
 #include "ros/service_client.h"
 #include "fub_reachability_based_planner/LongitudinalPlan.h"
+#include <autonomos_navigation_msgs/RouteSegment.h>
+
+// forward declarations
+namespace autonomos::atlas {
+class Atlas;
+class Position;
+namespace annotation {
+class Annotations;
+}
+}  // namespace autonomos::atlas
+namespace fub_trajectory_planner {
+struct TrajectoryPlannerParameters;
+}
 
 namespace fub_reachability_based_planner::planning {
 /**
@@ -13,10 +26,19 @@ class LQOptimizationPlanner {
    public:
     void initialize(ros::NodeHandle & node_handle, ros::NodeHandle & private_node_handle);
 
-    LongitudinalPlan::Response planLongitudinally(const reachability::ReachabilityAnalysis & analysis);
+    LongitudinalPlan::Response planLongitudinally(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters, const reachability::ReachabilityAnalysis & analysis);
 
    private:
     std::unique_ptr<ros::ServiceClient> longitudinal_planner_client;
+
+    /**
+     * Currently a constant speed limit is used for the entire plan.
+     * @return the minimum allowed speed in the entire route, in m/s
+     */
+    static double determineReferenceVelocity(
+        const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
+        const std::shared_ptr<autonomos::atlas::Atlas const> & map,
+        const std::shared_ptr<autonomos::atlas::annotation::Annotations> & annotations);
 
     static double getMinReachNodeValueByKey(reach::ReachNodeList nodes, const std::function<double(const reach::ReachNodePtr &)> & key);
 

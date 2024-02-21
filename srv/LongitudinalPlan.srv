@@ -9,6 +9,9 @@ RangeConstraint[] s
 RangeConstraint v
 # Min/max acceleration
 RangeConstraint a
+
+# Reference velocity
+float64 v_ref
 ---
 bool success
 float64[] positions

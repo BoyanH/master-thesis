@@ -17,8 +17,9 @@ vehicle:
     # Seem conservative enough, can't find real MIG parameters.
     a_lon_min: -4
     a_lon_max: 1.5
-    # Don't drive backwards. Max value will be set from map annotations.
+    # Don't drive backwards.
     v_lon_min: 0.0
+    # Maximum velocity reachable (or desirable) by vehicle.
     v_lon_max: 17.0
 
     # TODO: What are good values for these?

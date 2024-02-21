@@ -4,10 +4,13 @@
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include "fub_reachability_based_planner/LongitudinalPlan.h"
 #include "fub_reachability_based_planner/RangeConstraint.h"
+#include <autonomos_atlas_lib/Atlas.h>
+#include <fub_atlas_tools/HelperFunctions.h>
+#include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
 
 namespace fub_reachability_based_planner::planning {
 LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
-    const reachability::ReachabilityAnalysis & analysis) {
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters, const reachability::ReachabilityAnalysis & analysis) {
     if (!longitudinal_planner_client) {
         throw std::runtime_error(
             "LQOptimizationPlanner is not initialized! Did you forget to call its initialize method?");
@@ -37,6 +40,9 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     s_0.min = config_planning.p_lon_initial;
     s_0.max = s_0.min;
 
+    // reference velocity
+    request.v_ref = determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
+
     longitudinal_planner_client->call(longitudinal_plan);
     return longitudinal_plan.response;
 }
@@ -44,6 +50,26 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
 void LQOptimizationPlanner::initialize(ros::NodeHandle & node_handle, ros::NodeHandle & /*private_node_handle */) {
     ros::ServiceClient python_planner_client = node_handle.serviceClient<LongitudinalPlan>("/path_plan/longitudinal");
     longitudinal_planner_client = std::make_unique<ros::ServiceClient>(std::move(python_planner_client));
+}
+
+double LQOptimizationPlanner::determineReferenceVelocity(
+    const vector<autonomos_navigation_msgs::RouteSegment> & segments,
+    const shared_ptr<const autonomos::atlas::Atlas> & map,
+    const shared_ptr<autonomos::atlas::annotation::Annotations> & annotations)  {
+    double v_ref = std::numeric_limits<double>::infinity();
+
+    for (auto & segment : segments) {
+        for (auto & weighted_lane : segment.lanes) {
+            auto lane = map->lane(weighted_lane.lane_id.data);
+            auto lane_speed_limit = fub_atlas_tools::getCurrentSpeedLimit(lane, annotations);
+
+            if (lane_speed_limit > 0) {
+                v_ref = std::min(v_ref, lane_speed_limit);
+            }
+        }
+    }
+
+    return v_ref;
 }
 
 double LQOptimizationPlanner::getMinReachNodeValueByKey(

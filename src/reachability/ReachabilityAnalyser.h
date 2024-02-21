@@ -42,14 +42,6 @@ class ReachabilityAnalyser {
     void setConfig(ReachabilityBasedPlannerConfig & config);
 
    private:
-    /**
-     * Currently a constant speed limit is used for the entire plan.
-     * @return the minimum allowed speed in the entire route, in m/s
-     */
-    static double determineConstantSpeedLimit(
-        const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
-        const std::shared_ptr<autonomos::atlas::Atlas const> & map,
-        const std::shared_ptr<autonomos::atlas::annotation::Annotations> & annotations);
 
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
@@ -231,10 +223,6 @@ class ReachabilityAnalyser {
 
     static std::vector<autonomos::atlas::Position> sampleAtLeastNPointsWithResolutionFrom(
         int n, const Meter & resolution, const autonomos::atlas::ConstSplinePtr & optimal_spline);
-
-    /// absolute maximum longitudinal velocity of ego vehicle, independent of atlas annotations
-    /// currently retrieved from CommonRoad-Reach configuration
-    double vehicle_max_speed;
 
     reach::ConfigurationPtr reach_config;
 

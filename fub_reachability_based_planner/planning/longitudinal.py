@@ -14,15 +14,17 @@ class LongitudinalPlanner:
 
     def plan(self, req: 'LongitudinalPlanRequest') -> 'LongitudinalPlanResponse':
         dt = req.dt  # discrete time step size
+        v_initial = req.v_initial  # initial velocity
+
         s_0, *s = req.s  # positional constraints
         v = req.v  # velocity constraint
-        v_initial = req.v_initial  # initial velocity
         a = req.a  # acceleration constraints
+
+        v_ref = req.v_ref  # reference velocity
 
         N = len(s)  # number of time steps
         n = 4  # length of state vector
         m = 1  # length of input vector
-        v_ref = req.v.max  # reference velocity; TODO: configurable
 
         # Optimization problem variables
         x = cp.Variable(shape=(n, N+1))  # optimization vector x contains n states per time step
