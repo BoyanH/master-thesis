@@ -91,18 +91,18 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
-    // TODO: Have to extend planning horizon (50 steps?) in order to be able to handle 04-merge
-
     try {
         reachability_analysis = std::make_unique<reachability::ReachabilityAnalysis>(
             reachability_analyser->compute(parameters, base_config_));
+        LongitudinalPlanResponse lon_plan;
+        LateralPlanResponse  lat_plan;
 
         auto lon_dc_generator =
             driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*reachability_analysis->reachable_set);
 
         for (auto & lon_corridor : lon_dc_generator) {
             reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
-            auto lon_plan = planner->planLongitudinally(parameters, *reachability_analysis);
+            lon_plan = planner->planLongitudinally(parameters, *reachability_analysis);
 
             if (!lon_plan.success) {
                 continue;
@@ -113,16 +113,23 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
             for (auto & lat_corridor : lat_dc_generator) {
                 reachability_analysis->lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
 
-                // TODO: lateral plan
-                break;
+                lat_plan = planner->planLaterally(*reachability_analysis, lon_plan);
+                if (lat_plan.success) {
+                    break;
+                }
             }
             break;
         }
+
+        if (lat_plan.success) {
+            // TODO
+            ROS_WARN("Nice, we got a planned path!");
+        }
+
+        reachability_visualizer->visualize(reachability_analysis);
     } catch (std::exception & ex) {
         ROS_ERROR("Path planning failed: %s", ex.what());
     }
-
-    reachability_visualizer->visualize(reachability_analysis);
 
     return {};
 }

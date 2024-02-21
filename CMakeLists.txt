@@ -73,6 +73,7 @@ add_message_files(
 add_service_files(
     FILES
         LongitudinalPlan.srv
+        LateralPlan.srv
 )
 
 ## Generate added messages and services with any dependencies listed here

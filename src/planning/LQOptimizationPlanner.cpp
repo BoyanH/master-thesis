@@ -1,16 +1,17 @@
 #include "LQOptimizationPlanner.h"
+#include <autonomos_atlas_lib/Atlas.h>
+#include <fub_atlas_tools/HelperFunctions.h>
+#include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
 #include <numeric>
 #include <reachset/data_structure/configuration.hpp>
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include "fub_reachability_based_planner/LongitudinalPlan.h"
 #include "fub_reachability_based_planner/RangeConstraint.h"
-#include <autonomos_atlas_lib/Atlas.h>
-#include <fub_atlas_tools/HelperFunctions.h>
-#include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
 
 namespace fub_reachability_based_planner::planning {
 LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
-    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters, const reachability::ReachabilityAnalysis & analysis) {
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    const reachability::ReachabilityAnalysis & analysis) {
     if (!longitudinal_planner_client) {
         throw std::runtime_error(
             "LQOptimizationPlanner is not initialized! Did you forget to call its initialize method?");
@@ -41,22 +42,41 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     s_0.max = s_0.min;
 
     // reference velocity
-    auto route_v_ref = determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
+    auto route_v_ref =
+        determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
     request.v_ref = std::min(route_v_ref, vehicle_config.v_lon_max);
 
     longitudinal_planner_client->call(longitudinal_plan);
     return longitudinal_plan.response;
 }
 
+LateralPlan::Response LQOptimizationPlanner::planLaterally(const reachability::ReachabilityAnalysis & /*analysis*/,
+                                                           const LongitudinalPlanResponse & /*longitudinal_plan*/) {
+    if (!longitudinal_planner_client) {
+        throw std::runtime_error(
+            "LQOptimizationPlanner is not initialized! Did you forget to call its initialize method?");
+    }
+
+    LateralPlan lateral_plan;
+    // TODO: set request parameters
+
+    lateral_planner_client->call(lateral_plan);
+    return lateral_plan.response;
+}
+
 void LQOptimizationPlanner::initialize(ros::NodeHandle & node_handle, ros::NodeHandle & /*private_node_handle */) {
-    ros::ServiceClient python_planner_client = node_handle.serviceClient<LongitudinalPlan>("/path_plan/longitudinal");
-    longitudinal_planner_client = std::make_unique<ros::ServiceClient>(std::move(python_planner_client));
+    ros::ServiceClient python_longitudinal_planner_client =
+        node_handle.serviceClient<LongitudinalPlan>("/path_plan/longitudinal");
+    longitudinal_planner_client = std::make_unique<ros::ServiceClient>(std::move(python_longitudinal_planner_client));
+
+    ros::ServiceClient python_lateral_planner_client = node_handle.serviceClient<LateralPlan>("/path_plan/lateral");
+    lateral_planner_client = std::make_unique<ros::ServiceClient>(std::move(python_lateral_planner_client));
 }
 
 double LQOptimizationPlanner::determineReferenceVelocity(
     const vector<autonomos_navigation_msgs::RouteSegment> & segments,
     const shared_ptr<const autonomos::atlas::Atlas> & map,
-    const shared_ptr<autonomos::atlas::annotation::Annotations> & annotations)  {
+    const shared_ptr<autonomos::atlas::annotation::Annotations> & annotations) {
     double v_ref = std::numeric_limits<double>::infinity();
 
     for (auto & segment : segments) {

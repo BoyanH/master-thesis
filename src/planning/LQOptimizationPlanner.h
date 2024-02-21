@@ -1,10 +1,11 @@
 #pragma once
+#include <autonomos_navigation_msgs/RouteSegment.h>
+#include "fub_reachability_based_planner/LateralPlan.h"
+#include "fub_reachability_based_planner/LongitudinalPlan.h"
 #include "fwd/creach.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "ros/node_handle.h"
 #include "ros/service_client.h"
-#include "fub_reachability_based_planner/LongitudinalPlan.h"
-#include <autonomos_navigation_msgs/RouteSegment.h>
 
 // forward declarations
 namespace autonomos::atlas {
@@ -26,10 +27,16 @@ class LQOptimizationPlanner {
    public:
     void initialize(ros::NodeHandle & node_handle, ros::NodeHandle & private_node_handle);
 
-    LongitudinalPlan::Response planLongitudinally(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters, const reachability::ReachabilityAnalysis & analysis);
+    LongitudinalPlan::Response planLongitudinally(
+        const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+        const reachability::ReachabilityAnalysis & analysis);
+
+    LateralPlan::Response planLaterally(const reachability::ReachabilityAnalysis & analysis,
+                                        const LongitudinalPlanResponse & longitudinal_plan);
 
    private:
     std::unique_ptr<ros::ServiceClient> longitudinal_planner_client;
+    std::unique_ptr<ros::ServiceClient> lateral_planner_client;
 
     /**
      * Currently a constant speed limit is used for the entire plan.
@@ -40,8 +47,10 @@ class LQOptimizationPlanner {
         const std::shared_ptr<autonomos::atlas::Atlas const> & map,
         const std::shared_ptr<autonomos::atlas::annotation::Annotations> & annotations);
 
-    static double getMinReachNodeValueByKey(reach::ReachNodeList nodes, const std::function<double(const reach::ReachNodePtr &)> & key);
+    static double getMinReachNodeValueByKey(reach::ReachNodeList nodes,
+                                            const std::function<double(const reach::ReachNodePtr &)> & key);
 
-    static double getMaxReachNodeValueByKey(reach::ReachNodeList nodes, const std::function<double(const reach::ReachNodePtr &)> & key);
+    static double getMaxReachNodeValueByKey(reach::ReachNodeList nodes,
+                                            const std::function<double(const reach::ReachNodePtr &)> & key);
 };
 }  // namespace fub_reachability_based_planner::planning

@@ -1,0 +1,25 @@
+# Discrete time step size in seconds
+float64 dt
+
+# Velocities from longitudinal plan
+float64[] v
+
+# Initial vehicle orientation
+float64 theta_initial
+# Reference path orientation at each discrete time step
+# TODO: use CurvilinearCoordinateSystem::tanget or CurvilinearCoordinateSystem::normal to retrieve values
+float64[] theta_gamma
+
+# Min/max lateral distance from the reference path at each discrete time step
+# TODO: should later be d1, d2, d3. Deal with this after #18.
+RangeConstraint[] d
+
+# TODO: Where do we get reasonable values for these?
+# Min/Max curvature / steering angle of ego vehicle
+RangeConstraint kappa
+# Min/Max rate of change of kappa
+RangeConstraint d_kappa
+
+---
+bool success
+float64[] positions
