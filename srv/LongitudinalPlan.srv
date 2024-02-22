@@ -9,6 +9,8 @@ RangeConstraint[] s
 RangeConstraint v
 # Min/max acceleration
 RangeConstraint a
+# Max jerk
+float64 j
 
 # Reference velocity
 float64 v_ref

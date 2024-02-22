@@ -102,7 +102,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
 
         for (auto & lon_corridor : lon_dc_generator) {
             reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
-            lon_plan = planner->planLongitudinally(parameters, *reachability_analysis);
+            lon_plan = planner->planLongitudinally(parameters, base_config_, *reachability_analysis);
 
             if (!lon_plan.success) {
                 continue;

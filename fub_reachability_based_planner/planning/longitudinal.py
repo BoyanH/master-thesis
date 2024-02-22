@@ -19,6 +19,7 @@ class LongitudinalPlanner:
         s_0, *s = req.s  # positional constraints
         v = req.v  # velocity constraint
         a = req.a  # acceleration constraints
+        j = req.j  # jerk constraint
 
         v_ref = req.v_ref  # reference velocity
 
@@ -67,6 +68,10 @@ class LongitudinalPlanner:
             # acceleration constraints
             constraints.append(x[2, k+1] >= a.min)
             constraints.append(x[2, k+1] <= a.max)
+
+            # jerk constraints
+            constraints.append(x[3, k+1] >= -j)
+            constraints.append(x[3, k+1] <= j)
 
             # quadratic cost
             cost += cp.quad_form(x[:, k+1] - np.array([0, v_ref, 0, 0],), Q)

@@ -21,3 +21,9 @@ max_centrifugal_acceleration: 2.0
 #       as well as the soft_brake_acc_fact
 # Used to configure -reach_config.vehicle.ego.a_lon_min
 soft_brake_acc_const: 4.0
+
+# Used in longitudinal LQO planner to constraint the absolute
+# maximal jerk. The jerk is still optimized to be as small as
+# possible with its corresponding weight in the cost function
+# TODO: What is a good value for this?
+jerk: 2.0

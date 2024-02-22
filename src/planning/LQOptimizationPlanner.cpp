@@ -1,6 +1,7 @@
 #include "LQOptimizationPlanner.h"
 #include <autonomos_atlas_lib/Atlas.h>
 #include <fub_atlas_tools/HelperFunctions.h>
+#include <fub_trajectory_planner/TrajectoryPlannerConfig.h>
 #include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
 #include <numeric>
 #include <reachset/data_structure/configuration.hpp>
@@ -11,6 +12,7 @@
 namespace fub_reachability_based_planner::planning {
 LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
     const reachability::ReachabilityAnalysis & analysis) {
     if (!longitudinal_planner_client) {
         throw std::runtime_error(
@@ -45,6 +47,8 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     auto route_v_ref =
         determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
     request.v_ref = std::min(route_v_ref, vehicle_config.v_lon_max);
+    // jerk
+    request.j = base_config.jerk;
 
     longitudinal_planner_client->call(longitudinal_plan);
     return longitudinal_plan.response;

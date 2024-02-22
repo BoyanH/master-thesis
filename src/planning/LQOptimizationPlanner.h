@@ -17,6 +17,7 @@ class Annotations;
 }  // namespace autonomos::atlas
 namespace fub_trajectory_planner {
 struct TrajectoryPlannerParameters;
+class TrajectoryPlannerConfig;
 }
 
 namespace fub_reachability_based_planner::planning {
@@ -29,6 +30,7 @@ class LQOptimizationPlanner {
 
     LongitudinalPlan::Response planLongitudinally(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+        const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
         const reachability::ReachabilityAnalysis & analysis);
 
     LateralPlan::Response planLaterally(const reachability::ReachabilityAnalysis & analysis,
