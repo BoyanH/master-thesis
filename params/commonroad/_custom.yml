@@ -11,8 +11,10 @@ vehicle:
     width: 1.820
     length: 4.774
     wheelbase: 2.709  # "shaft_distance" in mig.urdf
-    wb_front_axle: 1.551  # "tire_distance" in mig.urdf, only single value available
-    wb_rear_axle: 1.551
+    # TODO: Don't know where to take these values from or why they are important
+    # This is distance from fron/rear axle to "center". Hence why I used `wheelbase/2`.
+    wb_front_axle: 1.3545
+    wb_rear_axle: 1.3545
 
     # NOTE: *ALL* parameters below are currently overwritten with the values from
     #       params/trajectoryPlanner.yaml, later by dynamic_reconfigure.
