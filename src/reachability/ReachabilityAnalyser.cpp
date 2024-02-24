@@ -208,27 +208,38 @@ void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometr
     reach_config.config_planning.p_lat_initial = position_in_cvln.y();
 
     // Compute the velocity in curvilinear coordinates.
-    // We first need the tangent vector to the reference path and the
-    // unit vector of direction of the vehicle. Then we can
-    // use the angle between these vectors to compute the velocities
-    // in the direction of the reference path.
-    auto ref_path_2d_vector = coordinate_system.tangent(position_in_cvln.x());
-    auto ref_path_vector = tf2::Vector3(ref_path_2d_vector.x(), ref_path_2d_vector.y(), 0);
+    // 1. Compute velocity at rear axle center point
+    // 2. Create a velocity vector based on vehicle orientation
+    // 3. Use scalar projections of that vector onto the reference path's
+    // tangential and normal vectors to compute longitudinal and lateral velocity respectively.
 
+    // 1. rear axle center point velocity
+    auto & linear_twist = odometry.twist.twist.linear;
+    auto yaw_rate = odometry.twist.twist.angular.z;
+    auto wheelbase_length = reach_config.vehicle().ego.wheelbase;
+    double front_axle_center_point_velocity = std::sqrt(std::pow(linear_twist.x, 2) + std::pow(linear_twist.y, 2));
+    auto virtual_front_wheel_angle = std::asin((wheelbase_length * yaw_rate)/front_axle_center_point_velocity);
+    double rear_axle_center_point_velocity = front_axle_center_point_velocity * cos(virtual_front_wheel_angle);
+
+    // 2. velocity vector
     auto orientation = odometry.pose.pose.orientation;
     tf2::Quaternion orientation_quaternion = tf2::Quaternion(orientation.x, orientation.y, orientation.z, orientation.w);
-    auto direction_vector = tf2::quatRotate(orientation_quaternion, {1, 0, 0});
+    auto velocity_vector = tf2::quatRotate(orientation_quaternion, {rear_axle_center_point_velocity, 0, 0});
 
-    auto cos_cvln_orientation = tf2::tf2Dot(ref_path_vector, direction_vector);
-    // We don't care about the sign here, the velocity shall always be positive!
-    auto sin_cvln_orientation = sqrt(1 - pow(cos_cvln_orientation, 2));
+    // 3. tangential and normal vector
+    auto ref_path_2d_normal = coordinate_system.normal(position_in_cvln.x());
+    auto ref_path_normal = tf2::Vector3(ref_path_2d_normal.x(), ref_path_2d_normal.y(), 0);
+    auto ref_path_2d_tangent = coordinate_system.tangent(position_in_cvln.x());
+    auto ref_path_tangent = tf2::Vector3(ref_path_2d_tangent.x(), ref_path_2d_tangent.y(), 0);
 
-    double velocity = odometry.twist.twist.linear.x;
-    reach_config.config_planning.v_lon_initial = velocity * cos_cvln_orientation;
-    reach_config.config_planning.v_lat_initial = velocity * sin_cvln_orientation;
+    // Finally, longitudinal and lateral velocity via scalar projections
+    reach_config.config_planning.v_lon_initial = velocity_vector.dot(ref_path_tangent);
+    reach_config.config_planning.v_lat_initial = velocity_vector.dot(ref_path_normal);
 }
 
 geometry_msgs::Point ReachabilityAnalyser::getRearAxlePosition(const nav_msgs::Odometry & odometry) {
+    // TODO: We're using wheelbase length and assuming odometry of front axle in setInitialPosition() anyways,
+    //       should this method be simplified not to use transforms?
     string source_frame = odometry.child_frame_id;
     string target_frame = "rear_base_link";
 
