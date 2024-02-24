@@ -3,11 +3,13 @@
 #include <fub_atlas_tools/HelperFunctions.h>
 #include <fub_trajectory_planner/TrajectoryPlannerConfig.h>
 #include <fub_trajectory_planner/TrajectoryPlannerParameters.h>
+#include <tf2/utils.h>
 #include <numeric>
 #include <reachset/data_structure/configuration.hpp>
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include "fub_reachability_based_planner/LongitudinalPlan.h"
 #include "fub_reachability_based_planner/RangeConstraint.h"
+#include "fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h"
 
 namespace fub_reachability_based_planner::planning {
 LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
@@ -54,15 +56,97 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     return longitudinal_plan.response;
 }
 
-LateralPlan::Response LQOptimizationPlanner::planLaterally(const reachability::ReachabilityAnalysis & /*analysis*/,
-                                                           const LongitudinalPlanResponse & /*longitudinal_plan*/) {
+LateralPlan::Response LQOptimizationPlanner::planLaterally(
+    const LongitudinalPlanResponse & longitudinal_plan,
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
+    const reachability::ReachabilityAnalysis & analysis) {
     if (!longitudinal_planner_client) {
         throw std::runtime_error(
             "LQOptimizationPlanner is not initialized! Did you forget to call its initialize method?");
     }
 
     LateralPlan lateral_plan;
-    // TODO: set request parameters
+    auto & req = lateral_plan.request;
+
+    req.dt = analysis.reach_config->planning().dt;
+
+    auto & ego_config = analysis.reach_config->vehicle().ego;
+    auto wheelbase_length = ego_config.wheelbase;
+    auto a_lat_max = analysis.reach_config->vehicle().ego.a_lat_max;
+
+    auto max_steering_angle = config.max_steering_angle;
+    auto max_steering_velocity = config.max_steering_velocity;
+    auto max_ego_curvature = std::tan(max_steering_angle) / wheelbase_length;
+    // TODO: Is this ok? Discuss.
+    // Linear approximation of maximum curvature rate.
+    // It should take the same amount of seconds to reach max_steering_angle with
+    // max_steering_velocity, as to reach max_ego_curvature with max_ego_curvature_rate.
+    auto max_ego_curvature_rate = (max_steering_angle / max_steering_velocity) * max_ego_curvature;
+    req.d_kappa.min = -max_ego_curvature_rate;
+    req.d_kappa.max = max_ego_curvature_rate;
+
+    auto & cvln_coordinate_system = analysis.coordinate_system;
+    double ref_path_orientation, mean_ref_path_curvature;
+    bool reached_projection_domain_border = false;
+    for (auto & s : longitudinal_plan.positions) {
+        // reference path orientation -- theta_gamma
+        if (reached_projection_domain_border) {
+            req.theta_gamma.emplace_back(ref_path_orientation);
+            req.kappa_gamma.emplace_back(mean_ref_path_curvature);
+            break;
+        }
+        try {
+            auto tangent = cvln_coordinate_system->tangent(s);
+            ref_path_orientation = std::atan2(tangent.y(), tangent.x());
+            req.theta_gamma.emplace_back(ref_path_orientation);
+
+            // reference path curvature -- kappa_gamma
+            // The reference path is discretized, we can only retrieve the curvatures at the two neighbouring points
+            auto [min_curvature, max_curvature] = cvln_coordinate_system->curvatureRange(s, s);
+            mean_ref_path_curvature = (min_curvature + max_curvature) / 2;
+            req.kappa_gamma.emplace_back(mean_ref_path_curvature);
+        } catch (std::invalid_argument & e) {
+            // Outside of projection domain
+            reached_projection_domain_border = true;
+            ROS_WARN("Reached projection domain border. Assuming constant orientation and curvature from now on.");
+        }
+    }
+
+    req.v = longitudinal_plan.velocities;
+    for (auto & v : longitudinal_plan.velocities) {
+        // TODO: describe alternative
+        // TODO: It's possible that max lateral acceleration is too low...
+        // Compute maximum curvature based on centripetal acceleration and set a_lat_max value
+        auto max_ego_curvature_at_v = std::min(a_lat_max / (std::pow(v + 0.001, 2)), max_ego_curvature);
+        RangeConstraint curvature_constraint;
+        curvature_constraint.min = -max_ego_curvature_at_v;
+        curvature_constraint.max = max_ego_curvature_at_v;
+        req.kappa.emplace_back(curvature_constraint);
+    }
+
+    for (auto & step : *analysis.lat_corridor) {
+        RangeConstraint d;
+        d.min = getMinReachNodeValueByKey(step, &reach::ReachNode::p_lat_min);
+        d.max = getMaxReachNodeValueByKey(step, &reach::ReachNode::p_lat_max);
+        req.d.emplace_back(d);
+    }
+    // initial positions as first s constraint
+    auto & d_0 = req.d.at(0);
+    d_0.min = analysis.reach_config->planning().p_lat_initial;
+    d_0.max = d_0.min;
+
+    auto orientation = parameters.start->pose.pose.orientation;
+    req.theta_initial = tf2::getYaw(orientation);
+
+    // Compute curvature at rear axle center point,
+    // assuming odometry at front axle and Ackermann model
+    auto yaw_rate = parameters.start->twist.twist.angular.z;
+    auto linear_twist = parameters.start->twist.twist.linear;
+    auto front_axle_center_point_velocity = std::sqrt(std::pow(linear_twist.x, 2) + std::pow(linear_twist.y, 2));
+    auto virtual_front_wheel_angle = std::asin((wheelbase_length * yaw_rate) / front_axle_center_point_velocity);
+    auto rear_axle_center_curvature = std::tan(virtual_front_wheel_angle) / wheelbase_length;
+    req.kappa_initial = rear_axle_center_curvature;
 
     lateral_planner_client->call(lateral_plan);
     return lateral_plan.response;

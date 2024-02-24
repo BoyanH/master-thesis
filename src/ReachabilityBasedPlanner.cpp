@@ -113,7 +113,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
             for (auto & lat_corridor : lat_dc_generator) {
                 reachability_analysis->lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
 
-                lat_plan = planner->planLaterally(*reachability_analysis, lon_plan);
+                lat_plan = planner->planLaterally(lon_plan, parameters, config_, *reachability_analysis);
                 if (lat_plan.success) {
                     break;
                 }
@@ -125,11 +125,11 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
             // TODO
             ROS_WARN("Nice, we got a planned path!");
         }
-
-        reachability_visualizer->visualize(reachability_analysis);
     } catch (std::exception & ex) {
         ROS_ERROR("Path planning failed: %s", ex.what());
     }
+
+    reachability_visualizer->visualize(reachability_analysis);
 
     return {};
 }

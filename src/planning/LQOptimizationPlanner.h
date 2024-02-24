@@ -18,7 +18,10 @@ class Annotations;
 namespace fub_trajectory_planner {
 struct TrajectoryPlannerParameters;
 class TrajectoryPlannerConfig;
-}
+}  // namespace fub_trajectory_planner
+namespace fub_reachability_based_planner {
+class ReachabilityBasedPlannerConfig;
+}  // namespace fub_reachability_based_planner
 
 namespace fub_reachability_based_planner::planning {
 /**
@@ -33,8 +36,10 @@ class LQOptimizationPlanner {
         const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
         const reachability::ReachabilityAnalysis & analysis);
 
-    LateralPlan::Response planLaterally(const reachability::ReachabilityAnalysis & analysis,
-                                        const LongitudinalPlanResponse & longitudinal_plan);
+    LateralPlan::Response planLaterally(const LongitudinalPlanResponse & longitudinal_plan,
+                                        const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+                                        const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
+                                        const reachability::ReachabilityAnalysis & analysis);
 
    private:
     std::unique_ptr<ros::ServiceClient> longitudinal_planner_client;
