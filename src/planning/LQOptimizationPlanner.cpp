@@ -144,7 +144,11 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     auto yaw_rate = parameters.start->twist.twist.angular.z;
     auto linear_twist = parameters.start->twist.twist.linear;
     auto front_axle_center_point_velocity = std::sqrt(std::pow(linear_twist.x, 2) + std::pow(linear_twist.y, 2));
-    auto virtual_front_wheel_angle = std::asin((wheelbase_length * yaw_rate) / front_axle_center_point_velocity);
+    double virtual_front_wheel_angle = 0;
+    // TODO: robuster
+    if (front_axle_center_point_velocity != 0) {
+        virtual_front_wheel_angle = std::asin((wheelbase_length * yaw_rate) / front_axle_center_point_velocity);
+    }
     auto rear_axle_center_curvature = std::tan(virtual_front_wheel_angle) / wheelbase_length;
     req.kappa_initial = rear_axle_center_curvature;
 
