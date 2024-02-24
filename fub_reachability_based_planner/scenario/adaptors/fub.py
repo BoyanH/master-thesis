@@ -34,6 +34,8 @@ class InitialPose(StationaryInitialPose):
     def __init__(self, initial_state: commonroad.InitialState):
         super().__init__(initial_state)
 
+        # TODO: Is this correct and complete?
+        #       angular.z has no influence on vehicle...
         self.twist.twist.linear.x = initial_state.velocity
         self.twist.twist.angular.x = initial_state.acceleration
         self.twist.twist.angular.z = initial_state.yaw_rate

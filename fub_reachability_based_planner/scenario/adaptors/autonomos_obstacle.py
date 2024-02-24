@@ -85,6 +85,7 @@ class ObstacleOdom(Odometry):
         self.pose.pose.position = fub.Point(*obstacle.position)
         self.pose.pose.orientation = fub.Quaternion(obstacle.orientation)
 
+        # TODO: Is this correct and complete?
         self.twist.twist.linear.x = obstacle.velocity
         self.twist.twist.angular.x = obstacle.acceleration
         self.twist.twist.angular.z = obstacle.yaw_rate
