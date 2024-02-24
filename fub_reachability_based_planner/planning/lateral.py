@@ -75,6 +75,7 @@ class LateralPlanner:
         return LateralPlanResponse(
             success=True,
             positions=x.value[0],
+            orientations=x.value[1],
         )
 
     @classmethod

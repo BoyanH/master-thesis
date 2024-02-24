@@ -6,6 +6,11 @@
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "reachability/ReachabilityVisualiser.h"
+#include <fub_trajectory_msgs/Trajectory.h>
+#include "fub_reachability_based_planner/LongitudinalPlanResponse.h"
+#include "fub_reachability_based_planner/LateralPlanResponse.h"
+#include <geometry/curvilinear_coordinate_system.h>
+#include <reachset/data_structure/configuration.hpp>
 
 namespace fub_reachability_based_planner {
 
@@ -91,7 +96,8 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
-    try {
+    fub_trajectory_msgs::TrajectoryPtr trajectory;
+//    try {
         reachability_analysis = std::make_unique<reachability::ReachabilityAnalysis>(
             reachability_analyser->compute(parameters, base_config_));
         LongitudinalPlanResponse lon_plan;
@@ -115,6 +121,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
 
                 lat_plan = planner->planLaterally(lon_plan, parameters, config_, *reachability_analysis);
                 if (lat_plan.success) {
+                    trajectory = createTrajectory(*reachability_analysis, lon_plan, lat_plan);
                     break;
                 }
             }
@@ -125,12 +132,63 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
             // TODO
             ROS_WARN("Nice, we got a planned path!");
         }
-    } catch (std::exception & ex) {
-        ROS_ERROR("Path planning failed: %s", ex.what());
-    }
+//    } catch (std::exception & ex) {
+//        ROS_ERROR("Path planning failed: %s", ex.what());
+//    }
 
     reachability_visualizer->visualize(reachability_analysis);
 
-    return {};
+    return trajectory;
+}
+fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
+    const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponse & lon_plan,
+    const LateralPlanResponse & lat_plan) {
+    if (lon_plan.positions.size() != lat_plan.positions.size()) {
+        throw std::invalid_argument("Longitudinal and lateral plan must have the same number of positions!");
+    }
+
+    auto dt = analysis.reach_config->planning().dt;
+    fub_trajectory_msgs::TrajectoryPtr trajectory_msg = boost::make_shared<fub_trajectory_msgs::Trajectory>();
+
+    for (size_t idx = 0; idx < lon_plan.positions.size(); idx++) {
+        auto lon_position = lon_plan.positions.at(idx);
+        auto lat_position = lat_plan.positions.at(idx);
+
+        fub_trajectory_msgs::TrajectoryPoint point;
+        auto & trajectory_position = point.pose.position;
+        try {
+            auto position = analysis.coordinate_system->convertToCurvilinearCoords(lon_position, lat_position);
+            trajectory_position.x = position.x();
+            trajectory_position.y = position.y();
+        }
+        catch (std::invalid_argument & e) {
+            if (trajectory_msg->trajectory.empty()) {
+                ROS_WARN("Perhaps first points are outside of projection domain...");
+                continue;
+            } else {
+                ROS_WARN("Reached coordinate system boundary. Skipping last trajectory positions. %s", e.what());
+                break;
+            }
+        }
+
+        tf2::Quaternion orientation;
+        orientation.setRPY(0, 0, lat_plan.orientations.at(idx));
+        // TODO: Ugly, but the version below didn't due to symbol lookup error
+        // point.pose.orientation = tf2::toMsg<tf2::Quaternion, geometry_msgs::Quaternion>(orientation);
+        point.pose.orientation.x = orientation.x();
+        point.pose.orientation.y = orientation.y();
+        point.pose.orientation.z = orientation.z();
+        point.pose.orientation.w = orientation.w();
+
+        point.velocity.linear.x = lon_plan.velocities.at(idx);
+        point.acceleration.linear.x = lon_plan.accelerations.at(idx);
+        point.time_from_start = ros::Duration(static_cast<double>(idx) * dt);
+
+        trajectory_msg->trajectory.emplace_back(point);
+        ROS_WARN("Planned trajectory with size %zu", trajectory_msg->trajectory.size());
+    }
+
+    ROS_WARN("Returning trajectory with size %zu", trajectory_msg->trajectory.size());
+    return trajectory_msg;
 }
 }  // namespace fub_reachability_based_planner

@@ -4,7 +4,6 @@
 #include <fub_trajectory_planner/TrajectoryPlanner.h>
 #include "planning/LQOptimizationPlanner.h"
 
-
 namespace fub_reachability_based_planner {
 
 // Forward declarations
@@ -12,7 +11,7 @@ namespace reachability {
 class ReachabilityAnalyser;
 class ReachabilityAnalysis;
 class ReachabilityVisualiser;
-}
+}  // namespace reachability
 
 /** ReachabilityBasedPlanner class. Contains the general functionality of this package.
  **
@@ -38,7 +37,7 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
 
     // TrajectoryPlanner interface
 
-    void initialize(ros::NodeHandle &node_handle, ros::NodeHandle &private_node_handle) override;
+    void initialize(ros::NodeHandle & node_handle, ros::NodeHandle & private_node_handle) override;
 
     bool check(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
@@ -48,11 +47,16 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
    private:
+    fub_trajectory_msgs::TrajectoryPtr createTrajectory(const reachability::ReachabilityAnalysis & analysis,
+                                                        const LongitudinalPlanResponse & lon_plan,
+                                                        const LateralPlanResponse & lat_plan);
+
     /// pointer to dynamic reconfigure service
-    boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>> config_server_;
+    boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>>
+        config_server_;
 
     /// dnyamic reconfigure callback
-    void onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig &config, uint32_t level);
+    void onNewConfig(fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config, uint32_t level);
 
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;

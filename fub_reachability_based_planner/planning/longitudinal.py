@@ -90,4 +90,5 @@ class LongitudinalPlanner:
             success=True,
             positions=x.value[0],
             velocities=x.value[1],
+            accelerations=x.value[2],
         )
