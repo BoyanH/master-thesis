@@ -149,6 +149,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
 
     auto dt = analysis.reach_config->planning().dt;
     fub_trajectory_msgs::TrajectoryPtr trajectory_msg = boost::make_shared<fub_trajectory_msgs::Trajectory>();
+    // TODO: not hard-coded
+    trajectory_msg->header.frame_id = "map";
 
     for (size_t idx = 0; idx < lon_plan.positions.size(); idx++) {
         auto lon_position = lon_plan.positions.at(idx);
