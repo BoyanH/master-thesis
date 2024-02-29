@@ -157,7 +157,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         fub_trajectory_msgs::TrajectoryPoint point;
         auto & trajectory_position = point.pose.position;
         try {
-            auto position = analysis.coordinate_system->convertToCurvilinearCoords(lon_position, lat_position);
+            auto position = analysis.coordinate_system->convertToCartesianCoords(lon_position, lat_position);
             trajectory_position.x = position.x();
             trajectory_position.y = position.y();
         }
