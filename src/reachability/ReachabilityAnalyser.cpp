@@ -79,6 +79,15 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(
     analysis.reach_config = reach_config;
 
     analysis.reachable_set = std::make_unique<reach::ReachableSet>(reach_config, collision_checker);
+
+    // TODO: Clean up as proper constraint
+    //       Currently, the planned longitudinal velocity can exceed the one of the reachability analysis.
+    //       Crashes badly, i.e. we can't catch the exception, hence throw a "nice" one here.
+    if (reach_config->vehicle().ego.v_lon_max < reach_config->planning().v_lon_initial ||
+        std::abs(reach_config->vehicle().ego.v_lat_max) < std::abs(reach_config->planning().v_lat_initial)) {
+        throw std::invalid_argument("Initial velocity is not within constraints!");
+    }
+
     analysis.reachable_set->compute(reach_config->planning().step_start, reach_config->planning().steps_computation);
 
     return analysis;
