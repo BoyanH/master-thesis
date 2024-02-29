@@ -190,6 +190,8 @@
 
     <!-- Reachability based planner -->
     <group if="$(eval arg('planner') == 'node')">
+        <!-- NOTE: If running from CLion, use `planned_path:=/planning/planned_path` as program arguments -->
+        <remap from="planned_path" to="/planning/planned_path" />
         <node unless="$(arg use_nodelets)"
               pkg="fub_reachability_based_planner"
               name="fub_reachability_based_planner"
