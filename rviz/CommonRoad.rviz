@@ -431,6 +431,26 @@ Visualization Manager:
       Topic: /planning/planned_path
       Unreliable: false
       Value: true
+    - Background Alpha: 0.12200000137090683
+      Background Color: 43; 146; 135
+      Class: autonomos_rviz_carstate/CarStateVisualization
+      Default Height: 72
+      Default Width: 128
+      Enabled: true
+      Name: CarStateVisualization
+      Plot properties:
+        Maximal stroke width: 25
+        Minimal stroke width: 2
+        Override colors:
+          Color 1: 255; 0; 0
+          Color 2: 0; 255; 0
+          Value: false
+        Plot stroke scale: 0.5
+        Value: ""
+      Raster Size: 8
+      Reset Positions: false
+      Scaling: 1
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
