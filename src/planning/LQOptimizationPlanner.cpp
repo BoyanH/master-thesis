@@ -46,9 +46,11 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     s_0.max = s_0.min;
 
     // reference velocity
+    // TODO: based on curvature of reference path and max centripetal acceleration as well!
     auto route_v_ref =
         determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
-    request.v_ref = std::min(route_v_ref, vehicle_config.v_lon_max);
+    // Plan for 90% of speed limit
+    request.v_ref = 0.9 * std::min(route_v_ref, base_config.constant_speed_limit);
     // jerk
     request.j = base_config.jerk;
 

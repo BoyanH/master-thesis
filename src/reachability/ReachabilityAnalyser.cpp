@@ -40,7 +40,7 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(
     const fub_trajectory_planner::TrajectoryPlannerConfig & base_config) {
     reachability::ReachabilityAnalysis analysis;
 
-    setCommonRoadReachConfig(base_config);
+    setCommonRoadReachConfig(base_config, parameters.start);
 
     geometry_msgs::Point rear_axle_position = getRearAxlePosition(*parameters.start);
     auto initial_lane = getInitialLane(parameters, rear_axle_position);
@@ -93,15 +93,18 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(
     return analysis;
 }
 
-void ReachabilityAnalyser::setCommonRoadReachConfig(
-    const fub_trajectory_planner::TrajectoryPlannerConfig & base_config) {
+void ReachabilityAnalyser::setCommonRoadReachConfig(const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+                                                    const nav_msgs::OdometryConstPtr & initial_odometry) {
     auto & planning = reach_config->planning();
     planning.dt = base_config.trajectory_step_duratition;
     planning.steps_computation =
         static_cast<int>(std::ceil(base_config.trajectory_duration / base_config.trajectory_step_duratition));
 
     auto & ego = reach_config->vehicle().ego;
-    ego.v_lon_max = base_config.constant_speed_limit;
+    auto linear_twist = initial_odometry->twist.twist.linear;
+    auto initial_velocity = tf2::Vector3(linear_twist.x, linear_twist.y, linear_twist.z).length();
+    // Allow for 10% higher speed (than wanted or current) in reachability analysis.
+    ego.v_lon_max = std::max(1.1 * base_config.constant_speed_limit, 1.1 * initial_velocity);
     ego.a_lon_max = base_config.max_longitudinal_acceleration;
     ego.a_lon_min = -base_config.soft_brake_acc_const;
     ego.a_lat_max = base_config.max_centrifugal_acceleration;

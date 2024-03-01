@@ -48,8 +48,11 @@ class ReachabilityAnalyser {
      * Use the base trajectory planner configuration to set certain reachability
      * analysis parameters such as discrete time step size, number of sets to compute
      * and vehicle dynamics.
+     * Use the initial odometry to adjust velocity constraints based on initial velocity
+     * to handle cases where the PID controller overshoot the desired maximum velocity.
      */
-    void setCommonRoadReachConfig(const fub_trajectory_planner::TrajectoryPlannerConfig & base_config);
+    void setCommonRoadReachConfig(const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+                                  const nav_msgs::OdometryConstPtr & initial_odometry);
 
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
