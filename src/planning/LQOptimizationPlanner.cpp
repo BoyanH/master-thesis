@@ -93,26 +93,24 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     bool reached_projection_domain_border = false;
     for (auto & s : longitudinal_plan.positions) {
         // reference path orientation -- theta_gamma
-        if (reached_projection_domain_border) {
-            req.theta_gamma.emplace_back(ref_path_orientation);
-            req.kappa_gamma.emplace_back(mean_ref_path_curvature);
-            break;
-        }
-        try {
-            auto tangent = cvln_coordinate_system->tangent(s);
-            ref_path_orientation = std::atan2(tangent.y(), tangent.x());
-            req.theta_gamma.emplace_back(ref_path_orientation);
+        if (!reached_projection_domain_border) {
+            try {
+                auto tangent = cvln_coordinate_system->tangent(s);
+                ref_path_orientation = std::atan2(tangent.y(), tangent.x());
 
-            // reference path curvature -- kappa_gamma
-            // The reference path is discretized, we can only retrieve the curvatures at the two neighbouring points
-            auto [min_curvature, max_curvature] = cvln_coordinate_system->curvatureRange(s, s);
-            mean_ref_path_curvature = (min_curvature + max_curvature) / 2;
-            req.kappa_gamma.emplace_back(mean_ref_path_curvature);
-        } catch (std::invalid_argument & e) {
-            // Outside of projection domain
-            reached_projection_domain_border = true;
-            ROS_WARN("Reached projection domain border. Assuming constant orientation and curvature from now on.");
+                // reference path curvature -- kappa_gamma
+                // The reference path is discretized, we can only retrieve the curvatures at the two neighbouring points
+                auto [min_curvature, max_curvature] = cvln_coordinate_system->curvatureRange(s, s);
+                mean_ref_path_curvature = (min_curvature + max_curvature) / 2;
+            } catch (std::invalid_argument & e) {
+                // Outside of projection domain
+                reached_projection_domain_border = true;
+                ROS_WARN("Reached projection domain border. Assuming constant orientation and curvature from now on.");
+            }
         }
+
+        req.theta_gamma.emplace_back(ref_path_orientation);
+        req.kappa_gamma.emplace_back(mean_ref_path_curvature);
     }
 
     req.v = longitudinal_plan.velocities;
