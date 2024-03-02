@@ -52,7 +52,8 @@ class LateralPlanner:
                 theta_gamma[i] += 2*np.pi*k
 
         # Apply same transformation to initial ego vehicle orientation
-        if theta_initial < 0:
+        gamma_diff = abs(theta_gamma[0] - theta_initial)
+        if gamma_diff > np.pi:
             theta_initial += 2*np.pi
 
         # Model formulation - constraints and costs
