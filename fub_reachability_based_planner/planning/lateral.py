@@ -38,6 +38,23 @@ class LateralPlanner:
         # Quadratic cost matrix
         Q = np.diag([self.w_d, self.w_theta, self.w_kappa, self.w_d_kappa])
 
+        # Ensure reference path orientation is continuous
+        # Instead of going from pi to -pi+delta, goes to pi+delta
+        # Instead of going from 2pi to delta, goes to 2pi+delta
+        theta_gamma = np.array(theta_gamma)
+        theta_gamma[theta_gamma < 0] += 2*np.pi
+        for i in range(1, len(theta_gamma)):
+            diff = abs(theta_gamma[i] - theta_gamma[i-1])
+
+            if diff > np.pi:
+                k = np.ceil((diff-np.pi) / (2*np.pi))
+
+                theta_gamma[i] += 2*np.pi*k
+
+        # Apply same transformation to initial ego vehicle orientation
+        if theta_initial < 0:
+            theta_initial += 2*np.pi
+
         # Model formulation - constraints and costs
         x_0 = np.array([d_0.min, theta_initial, kappa_initial, 0])
         constraints = [x[:, 0] == x_0]
@@ -72,10 +89,15 @@ class LateralPlanner:
                 success=False,
             )
 
+        # Reverse transformation in the form expected by odometry
+        orientations = np.array(x.value[1])
+        orientations %= 2*np.pi
+        orientations[orientations > np.pi] -= 2*np.pi
+
         return LateralPlanResponse(
             success=True,
             positions=x.value[0],
-            orientations=x.value[1],
+            orientations=orientations,
         )
 
     @classmethod
