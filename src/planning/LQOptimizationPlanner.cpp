@@ -15,6 +15,7 @@ namespace fub_reachability_based_planner::planning {
 LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+    const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
     const reachability::ReachabilityAnalysis & analysis) {
     if (!longitudinal_planner_client) {
         throw std::runtime_error(
@@ -33,11 +34,25 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     request.a.min = vehicle_config.a_lon_min;
     request.a.max = vehicle_config.a_lon_max;
 
+    double s_min = 0;
+    double s_max = 0;
     for (auto & step : *analysis.lon_corridor) {
         RangeConstraint position;
         position.min = getMinReachNodeValueByKey(step, &reach::ReachNode::p_lon_min);
         position.max = getMaxReachNodeValueByKey(step, &reach::ReachNode::p_lon_max);
         request.s.emplace_back(position);
+
+        s_min = std::min(s_min, position.min);
+        s_max = std::max(s_max, position.max);
+    }
+
+    double max_velocity_for_curvature = std::numeric_limits<double>::infinity();
+    if (config.consider_curvature_in_lon_plan) {
+        auto [min_signed_curvature, max_signed_curvature] =
+            analysis.coordinate_system->curvatureRange(std::clamp(s_min, 0.0, analysis.coordinate_system->length()),
+                                                       std::clamp(s_max, 0.0, analysis.coordinate_system->length()));
+        auto max_curvature = std::max(std::abs(min_signed_curvature), std::abs(max_signed_curvature));
+        max_velocity_for_curvature = std::sqrt(vehicle_config.a_lat_max / max_curvature);
     }
 
     // initial positions as first s constraint
@@ -46,11 +61,10 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     s_0.max = s_0.min;
 
     // reference velocity
-    // TODO: based on curvature of reference path and max centripetal acceleration as well!
     auto route_v_ref =
         determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
     // Plan for 90% of speed limit
-    request.v_ref = 0.9 * std::min(route_v_ref, base_config.constant_speed_limit);
+    request.v_ref = 0.9 * std::min({route_v_ref, base_config.constant_speed_limit, max_velocity_for_curvature});
     // jerk
     request.j = base_config.jerk;
 

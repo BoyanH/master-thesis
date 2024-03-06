@@ -34,6 +34,7 @@ class LQOptimizationPlanner {
     LongitudinalPlan::Response planLongitudinally(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+        const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
         const reachability::ReachabilityAnalysis & analysis);
 
     LateralPlan::Response planLaterally(const LongitudinalPlanResponse & longitudinal_plan,
