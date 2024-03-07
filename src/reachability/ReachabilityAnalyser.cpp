@@ -55,14 +55,16 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(
     analysis.coordinate_system->computeAndSetCurvature();
     reach_config->planning().CLCS = analysis.coordinate_system;
 
-    auto static_obstacles = createStaticObstacles(parameters.predicted_obstacles);
+    setInitialPosition(*parameters.start, rear_axle_position, *reach_config, *analysis.coordinate_system);
+
+    auto static_obstacles = createStaticObstacles(*parameters.predicted_obstacles, *reach_config, config_);
 
     auto road_boundaries = createRoadBoundaries(parameters, route_segments, config_);
     // road_boundaries are treated as static obstacles. Move them!
     static_obstacles.reserve(static_obstacles.size() + road_boundaries.size());
     std::move(road_boundaries.begin(), road_boundaries.end(), std::back_inserter(static_obstacles));
 
-    auto dynamic_obstacles = createDynamicObstacles(parameters.predicted_obstacles, reach_config->planning().dt, reach_config->planning().steps_computation);
+    auto dynamic_obstacles = createDynamicObstacles(*parameters.predicted_obstacles, *reach_config, config_);
 
     auto collision_checker = reach::create_curvilinear_collision_checker(
         static_obstacles,
@@ -73,8 +75,6 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(
         reach_config->reachable_set().rasterize_obstacles,
         reach_config->reachable_set().rasterize_exclude_static
     );
-
-    setInitialPosition(*parameters.start, rear_axle_position, *reach_config, *analysis.coordinate_system);
 
     analysis.reach_config = reach_config;
 
@@ -385,17 +385,18 @@ ReachabilityAnalyser::getLeftRightBoundary(const autonomos_navigation_msgs::Rout
 }
 
 std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(
-    const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg) {
+    const autonomos_obstacle_msgs::PredictedObstacles & obstacles_msg, const reach::Configuration & reach_config,
+    const ReachabilityBasedPlannerConfig & planner_config) {
     std::vector<reach::Polyline> obstacles;
 
-    for (const auto & autonomos_obstacle : obstacles_msg->obstacles) {
+    for (const auto & autonomos_obstacle : obstacles_msg.obstacles) {
         // We are only interested in static obstacles
         if (autonomos_obstacle.obstacle.motion_type != autonomos_obstacle_msgs::Obstacle::MT_STATIONARY) {
             continue;
         }
 
         const auto & bounding_box = autonomos_obstacle.obstacle.bounding_box;
-        auto obstacle = createObstacle(bounding_box, bounding_box.center_pose);
+        auto obstacle = createObstacle(bounding_box, bounding_box.center_pose, reach_config, planner_config);
         obstacles.emplace_back(obstacle);
     }
 
@@ -403,10 +404,14 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(
 }
 
 std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicObstacles(
-    const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount) {
+    const autonomos_obstacle_msgs::PredictedObstacles & obstacles_msg, const reach::Configuration & reach_config,
+    const ReachabilityBasedPlannerConfig & planner_config) {
+    auto step_size = reach_config.config_planning.dt;
+    auto steps_amount = reach_config.config_planning.steps_computation;
+
     std::map<int, std::vector<reach::Polyline>> dynamic_obstacles;
 
-    for (const auto & autonomos_obstacle : obstacles_msg->obstacles) {
+    for (const auto & autonomos_obstacle : obstacles_msg.obstacles) {
         // We are only interested in non-static obstacles
         if (autonomos_obstacle.obstacle.motion_type == autonomos_obstacle_msgs::Obstacle::MT_STATIONARY) {
             continue;
@@ -418,7 +423,7 @@ std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicO
 
         for (auto pose = trajectory.begin(); pose < trajectory.end(); pose++) {
             int index = static_cast<int>(pose - trajectory.begin());
-            auto obstacle = createObstacle(bounding_box, *pose);
+            auto obstacle = createObstacle(bounding_box, *pose, reach_config, planner_config);
             dynamic_obstacles[index].emplace_back(obstacle);
         }
     }
@@ -427,17 +432,39 @@ std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicO
 }
 
 reach::Polyline ReachabilityAnalyser::createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
-                                                     const geometry_msgs::Pose & pose) {
+                                                     const geometry_msgs::Pose & pose,
+                                                     const reach::Configuration & reach_config,
+                                                     const ReachabilityBasedPlannerConfig & planner_config) {
     // just aliases for the main attributes
     const auto & size = bounding_box.size;
     const auto & position = pose.position;
     const auto & orientation = pose.orientation;
 
+    auto size_x = size.x;
+    auto size_y = size.y;
+
+    if (planner_config.max_obstacle_inflation != 0) {
+        // Inflate obstacles based on their time-to-reach (TTR) in seconds
+        // and configured max inflation in meters. Inflation maps linearly
+        // (0, max ttr) -> (0, max inflation).
+        auto & planning_config = reach_config.config_planning;
+        auto & coordinate_system = planning_config.CLCS;
+        auto lon_position = coordinate_system->convertToCurvilinearCoords(position.x, position.y).x();
+        // time to reach obstacle, in seconds
+        auto ttr = std::abs(lon_position - planning_config.p_lon_initial) / planning_config.v_lon_initial;
+        double max_inflation = planner_config.max_obstacle_inflation;
+        double max_ttr = planner_config.max_obstacle_inflation_ttr;
+        auto inflation_factor = std::clamp(ttr, 0.0, max_ttr) / max_ttr;
+        auto inflation = inflation_factor * max_inflation;
+        size_x += inflation;
+        size_y += inflation;
+    }
+
     // create vectors from center to full obstacle size in "x" and "y" directions,
     // rotated to match obstacle orientation. Note that we don't care about z-coordinates.
     tf2::Quaternion orientation_quaternion{orientation.x, orientation.y, orientation.z, orientation.w};
-    auto vector_x_3d = tf2::quatRotate(orientation_quaternion, {size.x / 2, 0, 0});
-    auto vector_y_3d = tf2::quatRotate(orientation_quaternion, {0, size.y / 2, 0});
+    auto vector_x_3d = tf2::quatRotate(orientation_quaternion, {size_x / 2, 0, 0});
+    auto vector_y_3d = tf2::quatRotate(orientation_quaternion, {0, size_y / 2, 0});
 
     // create Eigen::Vector2d vectors from tf2::Vector3 instances
     Eigen::Vector2d vector_x{vector_x_3d.x(), vector_x_3d.y()};

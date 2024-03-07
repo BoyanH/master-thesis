@@ -70,6 +70,12 @@ class ReachabilityAnalyser {
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         const geometry_msgs::Point & rear_axle_position);
 
+    /**
+     * Sets the initial position of the ego vehicle in reach_config->planning, i.e. sets
+     * p_lon_initial, p_lat_initial, v_lon_initial, v_lat_initial.
+     * Does so by transforming the rear_axle_position and velocity from the odometry
+     * to curvilinear coordinates in the given coordinate_system.
+     */
     static void setInitialPosition(const nav_msgs::Odometry & odometry, const geometry_msgs::Point & rear_axle_position,
                                    reach::Configuration & reach_config,
                                    const geometry::CurvilinearCoordinateSystem & coordinate_system);
@@ -80,22 +86,33 @@ class ReachabilityAnalyser {
     geometry_msgs::Point getRearAxlePosition(const nav_msgs::Odometry & odometry);
 
     /**
+     * Expects initial ego position to be readily set in reach_config.
+     *
      * @return the static obstacles as expected by CommonRoad, created from the given obstacles_msg
      */
     static std::vector<reach::Polyline> createStaticObstacles(
-        const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg);
+        const autonomos_obstacle_msgs::PredictedObstacles & obstacles_msg, const reach::Configuration & reach_config,
+        const ReachabilityBasedPlannerConfig & planner_config);
 
     /**
+     * Expects dt, steps_computation, and initial ego position to be readily set in reach_config.
+     *
      * @return the dynamic obstacles as expected by CommonRoad, created from the given obstacles_msg
      */
     static std::map<int, std::vector<reach::Polyline>> createDynamicObstacles(
-        const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount);
+        const autonomos_obstacle_msgs::PredictedObstacles & obstacles_msg, const reach::Configuration & reach_config,
+        const ReachabilityBasedPlannerConfig & planner_config);
 
     /**
+     * If configured so, inflates the obstacle based on its time-to-reach, i.e. the amount
+     * of time it would take the ego vehicle to reach the obstacle's longitudinal position
+     * with its current velocity.
+     *
      * @return an obstacle, as expected by CommonRoad, created from the given bounding_box and pose.
      */
     static reach::Polyline createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
-                                          const geometry_msgs::Pose & pose);
+                                          const geometry_msgs::Pose & pose, const reach::Configuration & reach_config,
+                                          const ReachabilityBasedPlannerConfig & planner_config);
 
     /**
      *
