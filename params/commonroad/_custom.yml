@@ -2,8 +2,19 @@ reachable_set:
   # TODO: use "3" for 3-circle method. #18 needs to be resolved first.
   mode_inflation: 1
 
+  # Default: 0.7
+  # Significantly more computationally expensive, but makes solving 05-lane-change possible
+  # radius_terminal_split: 0.2
+
 planning:
   reference_point: REAR
+
+  # Default: 0.01;
+  # Not sufficient for higher curvatures and (lateral) PID controller overshoots.
+  # Or perhaps just numerical issues?
+  # TODO: investigate in more detail...
+  uncertainty_p_lat: 0.1
+  uncertainty_p_lon: 0.1
 
 vehicle:
   ego:
