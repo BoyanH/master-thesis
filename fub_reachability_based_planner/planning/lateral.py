@@ -44,12 +44,13 @@ class LateralPlanner:
         theta_gamma = np.array(theta_gamma)
         theta_gamma[theta_gamma < 0] += 2*np.pi
         for i in range(1, len(theta_gamma)):
-            diff = abs(theta_gamma[i] - theta_gamma[i-1])
+            diff = theta_gamma[i] - theta_gamma[i-1]
+            abs_diff = abs(diff)
 
-            if diff > np.pi:
-                k = np.ceil((diff-np.pi) / (2*np.pi))
+            if abs_diff > np.pi:
+                k = np.ceil((abs_diff-np.pi) / (2*np.pi))
 
-                theta_gamma[i] += 2*np.pi*k
+                theta_gamma[i] += 2*np.pi*k * -np.sign(diff)
 
         # Apply same transformation to initial ego vehicle orientation
         gamma_diff = abs(theta_gamma[0] - theta_initial)
