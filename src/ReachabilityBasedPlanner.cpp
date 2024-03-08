@@ -157,13 +157,12 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         auto lat_position = lat_plan.positions.at(idx);
 
         fub_trajectory_msgs::TrajectoryPoint point;
-        auto & trajectory_position = point.pose.position;
+        tf2::Vector3 rear_axle_position;
         try {
             auto position = analysis.coordinate_system->convertToCartesianCoords(lon_position, lat_position);
-            trajectory_position.x = position.x();
-            trajectory_position.y = position.y();
-        }
-        catch (std::invalid_argument & e) {
+            rear_axle_position.setX(position.x());
+            rear_axle_position.setY(position.y());
+        } catch (std::invalid_argument & e) {
             if (trajectory_msg->trajectory.empty()) {
                 ROS_WARN("Perhaps first points are outside of projection domain...");
                 continue;
@@ -182,15 +181,41 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         point.pose.orientation.z = orientation.z();
         point.pose.orientation.w = orientation.w();
 
-        point.velocity.linear.x = lon_plan.velocities.at(idx);
-        point.acceleration.linear.x = lon_plan.accelerations.at(idx);
+        // TODO: extract this functionality in e.g. geometry/ackermann.h
+        //       Done here, in ReachabilityAnalyser and in LQOptimizationPlanner
+        auto rear_axle_velocity = lon_plan.velocities.at(idx);
+        auto front_axle_velocity = rear_axle_velocity;  // fallback
+        auto rear_axle_acceleration = lon_plan.accelerations.at(idx);
+        auto front_axle_acceleration = rear_axle_acceleration;
+        auto rear_axle_curvature = lat_plan.curvatures.at(idx);
+        double virtual_front_wheel_angle = 0;
+        auto wheelbase = analysis.reach_config->config_vehicle.ego.wheelbase;
+        if (rear_axle_curvature != 0) {
+            virtual_front_wheel_angle = std::copysign(std::atan(wheelbase*rear_axle_curvature) , rear_axle_curvature);
+            auto front_axle_curvature = std::sin(virtual_front_wheel_angle) / wheelbase;
+
+            front_axle_velocity = rear_axle_velocity * (rear_axle_curvature/front_axle_curvature);
+            front_axle_acceleration = rear_axle_acceleration * (rear_axle_curvature/front_axle_curvature);
+        }
+
+        auto vector_to_front_axle = tf2::quatRotate(orientation, {wheelbase, 0, 0});
+        auto front_axle_position = rear_axle_position + vector_to_front_axle;
+        point.pose.position.x = front_axle_position.x();
+        point.pose.position.y = front_axle_position.y();
+
+        point.velocity.linear.x = std::cos(virtual_front_wheel_angle)*front_axle_velocity;
+        point.velocity.linear.y = std::sin(virtual_front_wheel_angle)*front_axle_velocity;
+
+        // TODO: Does this need to be set? What about angular velocities?
+        point.acceleration.linear.x = std::cos(virtual_front_wheel_angle)*front_axle_acceleration;
+        point.acceleration.linear.y = std::sin(virtual_front_wheel_angle)*front_axle_acceleration;
+
         point.time_from_start = ros::Duration(static_cast<double>(idx) * dt);
 
         trajectory_msg->trajectory.emplace_back(point);
-        ROS_WARN("Planned trajectory with size %zu", trajectory_msg->trajectory.size());
     }
 
-    ROS_WARN("Returning trajectory with size %zu", trajectory_msg->trajectory.size());
+    ROS_INFO("Returning trajectory with size %zu", trajectory_msg->trajectory.size());
     return trajectory_msg;
 }
 }  // namespace fub_reachability_based_planner

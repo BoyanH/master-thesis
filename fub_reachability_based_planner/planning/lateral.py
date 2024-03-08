@@ -100,6 +100,7 @@ class LateralPlanner:
             success=True,
             positions=x.value[0],
             orientations=orientations,
+            curvatures=x.value[2],
         )
 
     @classmethod
