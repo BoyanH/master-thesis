@@ -1,5 +1,6 @@
 import numpy as np
 import cvxpy as cp
+from typing import Tuple
 from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
 
 
@@ -38,24 +39,7 @@ class LateralPlanner:
         # Quadratic cost matrix
         Q = np.diag([self.w_d, self.w_theta, self.w_kappa, self.w_d_kappa])
 
-        # Ensure reference path orientation is continuous
-        # Instead of going from pi to -pi+delta, goes to pi+delta
-        # Instead of going from 2pi to delta, goes to 2pi+delta
-        theta_gamma = np.array(theta_gamma)
-        theta_gamma[theta_gamma < 0] += 2*np.pi
-        for i in range(1, len(theta_gamma)):
-            diff = theta_gamma[i] - theta_gamma[i-1]
-            abs_diff = abs(diff)
-
-            if abs_diff > np.pi:
-                k = np.ceil((abs_diff-np.pi) / (2*np.pi))
-
-                theta_gamma[i] += 2*np.pi*k * -np.sign(diff)
-
-        # Apply same transformation to initial ego vehicle orientation
-        gamma_diff = abs(theta_gamma[0] - theta_initial)
-        if gamma_diff > np.pi:
-            theta_initial += 2*np.pi
+        theta_gamma, theta_initial = self.get_continuous_orientations(theta_gamma, theta_initial)
 
         # Model formulation - constraints and costs
         x_0 = np.array([d_0.min, theta_initial, kappa_initial, 0])
@@ -91,10 +75,7 @@ class LateralPlanner:
                 success=False,
             )
 
-        # Reverse transformation in the form expected by odometry
-        orientations = np.array(x.value[1])
-        orientations %= 2*np.pi
-        orientations[orientations > np.pi] -= 2*np.pi
+        orientations = self.normalize_orientations(x.value[1])
 
         return LateralPlanResponse(
             success=True,
@@ -102,6 +83,52 @@ class LateralPlanner:
             orientations=orientations,
             curvatures=x.value[2],
         )
+
+    @classmethod
+    def get_continuous_orientations(
+            cls,
+            theta_gamma: np.ndarray,
+            theta_initial: float,
+    ) -> Tuple[np.ndarray, float]:
+        """
+        Ensure reference path orientation is continuous
+        Instead of going from pi to -pi+delta, goes to pi+delta
+        Instead of going from 2pi to delta, goes to 2pi+delta
+
+        Returns
+        -------
+            continuous reference path orientation and
+            corresponding initial orientation
+        """
+        theta_gamma = np.array(theta_gamma)
+        theta_gamma[theta_gamma < 0] += 2*np.pi
+        for i in range(1, len(theta_gamma)):
+            diff = theta_gamma[i] - theta_gamma[i-1]
+            abs_diff = abs(diff)
+
+            if abs_diff > np.pi:
+                k = np.ceil((abs_diff-np.pi) / (2*np.pi))
+
+                theta_gamma[i] += 2*np.pi*k * -np.sign(diff)
+
+        # Apply same transformation to initial ego vehicle orientation
+        gamma_diff = abs(theta_gamma[0] - theta_initial)
+        if gamma_diff > np.pi:
+            theta_initial += 2*np.pi
+
+        return theta_gamma, theta_initial
+
+    @classmethod
+    def normalize_orientations(cls, orientations):
+        """
+        Ensure orientations are in the form expected by odometry,
+        i.e. in (-PI, PI), and not as normalized by get_continuous_curvatures
+        """
+        # Reverse transformation in the form expected by odometry
+        orientations = np.array(orientations)
+        orientations %= 2*np.pi
+        orientations[orientations > np.pi] -= 2*np.pi
+        return orientations
 
     @classmethod
     def A(cls, v, dt):
