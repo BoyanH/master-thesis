@@ -1,87 +1,258 @@
 import numpy as np
+import scipy as sp
 import cvxpy as cp
-from typing import Tuple
+import scipy.linalg
+from typing import Tuple, List
 from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
 
 
 class LateralPlanner:
-    def __init__(self):
-        self.w_d = 1
-        self.w_theta = 1
-        self.w_kappa = 1
-        self.w_d_kappa = 1
+    def __init__(
+            self,
+            dt: float,
+            T: int,
+            w_d: float = 1,
+            w_theta: float = 1,
+            w_kappa: float = 1,
+            w_d_kappa: float = 1,
+            w_u: float = 1,
+    ):
+        # Problem settings
+        # Discrete time step size
+        self.dt = dt
+        # Length of planning horizon
+        self.T = T
+        # State cost weights
+        self.w_d = w_d
+        self.w_theta = w_theta
+        self.w_kappa = w_kappa
+        self.w_d_kappa = w_d_kappa
+        # Input cost weights
+        self.w_u = w_u
+
+        # System variable shapes
+        # length of state vector
+        n = 4
+        # length of input vector
+        m = 1
+        # length of disturbance vector
+        p = 2
+
+        # System variables
+        # state
+        self.x = cp.Variable((n, T+1))
+        # input
+        self.u = cp.Variable((m, T))
+        # disturbance/noise
+        self.z = [cp.Parameter(n) for _ in range(T)]
+
+        # Matrices for linear time-variant dynamics
+        self.A_t = [cp.Parameter((n, n)) for _ in range(T)]
+        self.B_t = [cp.Parameter((n, m)) for _ in range(T)]
+
+        # Constraint parameters
+        # Initial state
+        self.x_0 = cp.Parameter(n)
+        # TODO: unify with x_0
+        self.x_target = cp.Parameter((n, T))
+        # Min/max deviation from reference path
+        self.d_min = cp.Parameter(T)
+        self.d_max = cp.Parameter(T)
+        # Min/max ego vehicle curvature
+        self.kappa_min = cp.Parameter(T)
+        self.kappa_max = cp.Parameter(T)
+        # Min/max ego vehicle curvature rate
+        self.d_kappa_min = cp.Parameter()
+        self.d_kappa_max = cp.Parameter()
+
+        # Quadratic forms for cost functions
+        # using matrix square root to formulate a DPP-conform problem
+        # See https://www.cvxpy.org/tutorial/advanced/index.html#the-dpp-ruleset
+        # TODO: this could be time-variant, as in paper
+        self.Q_sqrt = np.diag([self.w_d, self.w_theta, self.w_kappa, self.w_d_kappa])
+        self.R_sqrt = np.diag([self.w_u])
+        # self.Q_sqrt = cp.Parameter((n, n), PSD=True)
+        # self.R_sqrt = cp.Parameter((m, m), PSD=True)
+
+        # Matrices required for building problem parameters
+        self.A_k = self._duplicated_in_3d(
+            np.array([
+                [1, 1 / 24, 1 / 1152, dt ** 3 / 2],
+                [0, 1, 1 / 24, dt ** 2 / 120],
+                [0, 0, 1, dt],
+                [0, 0, 0, 1],
+            ]),
+            T,
+        )
+        self.a_tilde_k = np.array([dt**4, 4*dt**3, 12*dt**2, 24*dt]).T
+        self.a_hat_k = np.array([4*dt**3, 15*dt**2, 40*dt, 60]).T
+        self.a_check_k = np.array([
+            [1/810*dt**6, 3/320*dt**5, 2/315*dt**4, 7/180*dt**3],
+            [0, 1/56*dt**4, 7/72*dt**3, 3/20*dt**2],
+            [0, 0, 2/15*dt**2, 5/12*dt],
+            [0, 0, 0, 1/3],
+        ])
+        self.B_k = self._duplicated_in_3d(
+            np.array([[dt**4/2, dt**3/360, dt**2/2, dt]]).T,
+            T,
+        )
+        self.b_tilde_k = np.array([
+            [1/2160*dt**6, 11/3240*dt**5, 5/576*dt**4, 1/84*dt**3],
+            [0, 1/160*dt**4, 9/280*dt**3, 2/45*dt**2],
+            [0, 0, 1/24*dt**2, 7/60*dt],
+            [0, 0, 0, 1/12],
+        ])
+        self.b_hat_k = np.array([5*dt**5, 18*dt**2, 45*dt, 60]).T
+        self.D_k = self._duplicated_in_3d(
+            np.array([
+                [-dt/120, 0, 0, 0],
+                [-dt/120, 0, 0, 0]
+            ]).T,
+            T,
+        )
+        self.d_tilde_k = np.array([dt**3, 5*dt**2, 20*dt, 60]).T
+        self.d_hat_k = np.array([4*dt**3, 15*dt**2, 40*dt, 60]).T
+
+        self.problem = self.build_problem()
+        # self.set_costs(w_d, w_theta, w_kappa, w_d_kappa, w_u)
+
+    def build_problem(
+            self,
+    ) -> cp.Problem:
+        """
+        Returns
+        -------
+            The quadratic programming problem constructed
+            from all variables and parameters set in the constructor.
+        """
+
+        constraints = [self.x[:, 0] == self.x_0]
+        cost = 0
+
+        for t in range(self.T):
+            # linear time-invariant system constraint
+            constraints.append(self.x[:, t+1] == (
+                    self.A_t[t] @ self.x[:, t]
+                    + self.B_t[t] @ self.u[:, t]
+                    + self.z[t]
+            ))
+
+            # corridor constraints
+            # TODO: should be d1, d2, d3
+            constraints.append(self.x[0, t+1] >= self.d_min[t])
+            constraints.append(self.x[0, t+1] <= self.d_max[t])
+
+            # curvature constraints
+            constraints.append(self.x[2, t+1] >= self.kappa_min[t])
+            constraints.append(self.x[2, t+1] <= self.kappa_max[t])
+
+            # curvature rate constraints
+            constraints.append(self.x[3, t+1] >= self.d_kappa_min)
+            constraints.append(self.x[3, t+1] <= self.d_kappa_max)
+
+            # quadratic costs
+            cost += cp.sum_squares(self.Q_sqrt @ (self.x[:, t+1] - self.x_target[:, t]))
+            cost += cp.sum_squares(self.R_sqrt @ self.u[:, t])
+
+        return cp.Problem(cp.Minimize(cost), constraints)
+
+    def set_costs(
+            self,
+            w_d: float = 1,
+            w_theta: float = 10000,
+            w_kappa: float = 1,
+            w_d_kappa: float = 1,
+            w_u: float = 1,
+    ):
+        self.Q_sqrt.value = self._get_cost_matrix_root([
+            w_d,
+            w_theta,
+            w_kappa,
+            w_d_kappa,
+        ])
+        self.R_sqrt.value = self._get_cost_matrix_root([w_u])
 
     def plan(self, req: 'LateralPlanRequest') -> 'LateralPlanResponse':
         dt = req.dt
         v = req.v
         theta_initial = req.theta_initial
-        theta_gamma = req.theta_gamma
+        # TODO: same as below...
+        _, *theta_gamma = req.theta_gamma
         d_0, *d = req.d
         kappa_initial = req.kappa_initial
-        kappa = req.kappa
+        # TODO: pass kapa_initial as first value of kappa, as we do for d?
+        _, *kappa = req.kappa
         d_kappa = req.d_kappa
         kappa_gamma = req.kappa_gamma
 
-        N = len(d)  # number of time steps
-        n = 4  # length of state vector
-        m = 1  # length of input vector
-
-        # Optimization problem variables
-        x = cp.Variable(shape=(n, N+1))  # optimization vector x contains n states per time step
-        u = cp.Variable(shape=(N, m))  # optimization vector u contains 1 state
-
-        # Linear system matrices
-        # See self.A(v), self.z(v)
-        # TODO: As d_kappa is derivative of kappa, I added the (dt**2)/2 part from intergration.
-        #       Ensure this is correct and nothing needs to be added for other state variables.
-        B = np.array([0, 0, (dt**2)/2, dt])
-
-        # Quadratic cost matrix
-        Q = np.diag([self.w_d, self.w_theta, self.w_kappa, self.w_d_kappa])
-
+        # Set constraint parameters
         theta_gamma, theta_initial = self.get_continuous_orientations(theta_gamma, theta_initial)
+        self.x_0.value = np.array([d_0.min, theta_initial, kappa_initial, 0])
+        self.x_target.value = np.array([
+            [0, theta, 0, 0]
+            for theta in theta_gamma
+        ]).T
+        self.d_min.value = np.array([d_t.min for d_t in d])
+        self.d_max.value = np.array([d_t.max for d_t in d])
+        self.kappa_min.value = np.array([k.min for k in kappa])
+        self.kappa_max.value = np.array([k.max for k in kappa])
+        self.d_kappa_min.value = d_kappa.min
+        self.d_kappa_max.value = d_kappa.max
 
-        # Model formulation - constraints and costs
-        x_0 = np.array([d_0.min, theta_initial, kappa_initial, 0])
-        constraints = [x[:, 0] == x_0]
-        cost = 0
-        for k in range(N):
-            # system constraint of linear time-invariant system
-            z_t = theta_gamma[k+1]
-            constraints.append(x[:, k+1] == self.A(v[k], dt) @ x[:, k] + B * u[k] + self.z(v[k], dt) * z_t)
+        # Compute system matrix parameters
+        phi = np.array([
+            # TODO: pass jounce, jerk, acceleration, velocity to planning
+            [0, 0, 0, v_t]
+            # TODO: fix this nonesense with initial state sometimes passed sometimes not
+            for v_t in v[1:]
+        ]).T
+        # A
+        a_tilde = self.a_tilde_k.dot(phi)
+        a_hat = self.a_hat_k.dot(phi)
+        a_check = self._quad_form(phi, self.a_check_k)
+        A = self.A_k.copy()
+        A[0, 1] *= a_tilde
+        A[0, 2] *= a_tilde**2
+        A[0, 3] *= a_check
+        A[1, 2] *= a_tilde
+        A[1, 3] *= a_hat
+        # B
+        b_tilde = self._quad_form(phi, self.b_tilde_k)
+        b_hat = self.b_hat_k.dot(phi)
+        B = self.B_k.copy()
+        B[0, 0] *= b_tilde
+        B[1, 0] *= b_hat
+        # D
+        d_tilde = self.d_tilde_k.dot(phi)
+        d_hat = self.d_hat_k.dot(phi)
+        D = self.D_k.copy()
+        D[0, 0] *= d_tilde
+        D[0, 1] *= d_hat
 
-            # corridor constraints
-            # TODO: should be d1, d2, d3
-            constraints.append(x[0, k+1] >= d[k].min)
-            constraints.append(x[0, k+1] <= d[k].max)
+        # Set system state matrix parameters
+        for t in range(self.T):
+            self.A_t[t].value = A[:, :, t]
+            self.B_t[t].value = B[:, :, t]
 
-            # curvature constraints
-            constraints.append(x[2, k+1] >= kappa[k].min)
-            constraints.append(x[2, k+1] <= kappa[k].max)
+            # TODO: Use linear interpolation as in paper; quick hack to get up and running
+            z_t = np.array([theta_gamma[t], theta_gamma[t]])
+            self.z[t].value = D[:, :, t].dot(z_t)
 
-            # curvature rate constraints
-            constraints.append(x[3, k+1] >= d_kappa.min)
-            constraints.append(x[3, k+1] <= d_kappa.max)
+        # Solve problem and pack response
+        self.problem.solve(solver='ECOS', verbose=True)
 
-            # quadratic cost
-            cost += cp.quad_form(x[:, k+1] - np.array([0, theta_gamma[k+1], kappa_gamma[k+1], 0],), Q)
-
-        # Construct and solve LQO problem
-        problem = cp.Problem(cp.Minimize(cost), constraints)
-        problem.solve(solver='ECOS', verbose=True)
-
-        if not problem.status.startswith('optimal'):
+        if not self.problem.status.startswith('optimal'):
             return LateralPlanResponse(
                 success=False,
             )
 
-        orientations = self.normalize_orientations(x.value[1])
+        orientations = self.normalize_orientations(self.x.value[1])
 
         return LateralPlanResponse(
             success=True,
-            positions=x.value[0],
+            positions=self.x.value[0],
             orientations=orientations,
-            curvatures=x.value[2],
+            curvatures=self.x.value[2],
         )
 
     @classmethod
@@ -131,14 +302,32 @@ class LateralPlanner:
         return orientations
 
     @classmethod
-    def A(cls, v, dt):
-        return np.array([
-            [1, v*dt, 0, 0],
-            [0, 1, v*dt, 0],
-            [0, 0, 1, dt],
-            [0, 0, 0, 1],
-        ])
+    def _get_cost_matrix_root(cls, costs: List[float]):
+        cost_matrix = np.diag(costs)
+        return sp.linalg.sqrtm(cost_matrix)
 
     @classmethod
-    def z(cls, v, dt):
-        return np.array([-v*dt, 0, 0, 0])
+    def _duplicated_in_3d(cls, A: np.ndarray, n: int):
+        """
+        Returns
+        -------
+            the matrix A duplicated n times in the 3. dimension
+        """
+        return np.repeat(A[:, :, np.newaxis], n, axis=2)
+
+    @classmethod
+    def _quad_form(cls, X: np.ndarray, A: np.ndarray) -> np.ndarray:
+        """
+        Computes the quadratic form of an array of x vectors X
+        with the matrix A.
+        Parameters
+        ----------
+        X
+            an array of x vectors
+        A
+            matrix to compute x.T @ A @ x for
+        Returns
+        -------
+            vector of quadratic form results
+        """
+        return (X.T.dot(A) * X.T).sum(axis=1)
