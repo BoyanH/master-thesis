@@ -80,46 +80,7 @@ class LateralPlanner:
         # Q(x-x_t) = Qx - Qx_t
         self.Q_sqrt_dot_x_target = cp.Parameter((n, T))
 
-        # Matrices required for building problem parameters
-        # See Appendix 4 in the PhD of Benjamin Gutjahr
-        # https://publikationen.bibliothek.kit.edu/1000093098/36215719
-        self.A_k = self._duplicated_in_3d(
-            np.array([
-                [1, 1 / 24, 1 / 1152, dt ** 3 / 2],
-                [0, 1, 1 / 24, dt ** 2 / 120],
-                [0, 0, 1, dt],
-                [0, 0, 0, 1],
-            ]),
-            T,
-        )
-        self.a_tilde_k = np.array([dt**4, 4*dt**3, 12*dt**2, 24*dt]).T
-        self.a_hat_k = np.array([4*dt**3, 15*dt**2, 40*dt, 60]).T
-        self.a_check_k = np.array([
-            [1/810*dt**6, 3/320*dt**5, 2/315*dt**4, 7/180*dt**3],
-            [0, 1/56*dt**4, 7/72*dt**3, 3/20*dt**2],
-            [0, 0, 2/15*dt**2, 5/12*dt],
-            [0, 0, 0, 1/3],
-        ])
-        self.B_k = self._duplicated_in_3d(
-            np.array([[dt**4/2, dt**3/360, dt**2/2, dt]]).T,
-            T,
-        )
-        self.b_tilde_k = np.array([
-            [1/2160*dt**6, 11/3240*dt**5, 5/576*dt**4, 1/84*dt**3],
-            [0, 1/160*dt**4, 9/280*dt**3, 2/45*dt**2],
-            [0, 0, 1/24*dt**2, 7/60*dt],
-            [0, 0, 0, 1/12],
-        ])
-        self.b_hat_k = np.array([5*dt**5, 18*dt**2, 45*dt, 60]).T
-        self.D_k = self._duplicated_in_3d(
-            np.array([
-                [-dt/120, 0, 0, 0],
-                [-dt/120, 0, 0, 0]
-            ]).T,
-            T,
-        )
-        self.d_tilde_k = np.array([dt**3, 5*dt**2, 20*dt, 60]).T
-        self.d_hat_k = np.array([4*dt**3, 15*dt**2, 40*dt, 60]).T
+        self._dynamics_calculator = _SystemDynamicsCalculator(dt, T)
 
         self.problem = self.build_problem()
 
@@ -218,46 +179,15 @@ class LateralPlanner:
         ]).T
         self.Q_sqrt_dot_x_target.value = self.Q_sqrt.value @ x_target
 
-        # Compute system matrix parameters
-        phi = np.array([
-            # TODO: pass jounce, jerk, acceleration, velocity to planning
-            [0, 0, 0, v_t]
-            # TODO: fix this nonesense with initial state sometimes passed sometimes not
-            for v_t in v[1:]
-        ]).T
-        # A
-        # Note these are all vectors
-        a_tilde = self.a_tilde_k.dot(phi)
-        a_hat = self.a_hat_k.dot(phi)
-        a_check = self._quad_form(phi, self.a_check_k)
-        A = self.A_k.copy()
-        # And we're setting them down the 3. dimension
-        A[0, 1] *= a_tilde
-        A[0, 2] *= a_tilde**2
-        A[0, 3] *= a_check
-        A[1, 2] *= a_tilde
-        A[1, 3] *= a_hat
-        # B
-        b_tilde = self._quad_form(phi, self.b_tilde_k)
-        b_hat = self.b_hat_k.dot(phi)
-        B = self.B_k.copy()
-        B[0, 0] *= b_tilde
-        B[1, 0] *= b_hat
-        # D
-        d_tilde = self.d_tilde_k.dot(phi)
-        d_hat = self.d_hat_k.dot(phi)
-        D = self.D_k.copy()
-        D[0, 0] *= d_tilde
-        D[0, 1] *= d_hat
-
         # Set system state matrix parameters
+        dynamics = self._dynamics_calculator.compute(v[1:])
         for t in range(self.T):
-            self.A_t[t].value = A[:, :, t]
-            self.B_t[t].value = B[:, :, t]
+            self.A_t[t].value = dynamics.A[t]
+            self.B_t[t].value = dynamics.B[t]
 
             # TODO: Use linear interpolation as in paper; quick hack to get up and running
             z_t = np.array([theta_gamma[t], theta_gamma[t]])
-            self.z[t].value = D[:, :, t].dot(z_t)
+            self.z[t].value = dynamics.D[t].dot(z_t)
 
         # Solve problem and pack response
         self.problem.solve(solver='ECOS', verbose=True)
@@ -327,6 +257,125 @@ class LateralPlanner:
         cost_matrix = np.diag(costs)
         return sp.linalg.sqrtm(cost_matrix)
 
+
+@dataclass
+class _SystemDynamics:
+    """
+    Contains the system dynamics of a linear time-varying system.
+    Matrices can be indexed with a given time step t,
+    to yield the system matrix for that step, e.g. dynamics.A[t].
+    """
+    A: '_TimeVariantMatrix'
+    B: '_TimeVariantMatrix'
+    D: '_TimeVariantMatrix'
+
+
+class _SystemDynamicsCalculator:
+    """
+    Responsible for building linear time-varying
+    system matrices.
+    See Appendix 4 in the PhD of Benjamin Gutjahr
+    https://publikationen.bibliothek.kit.edu/1000093098/36215719
+    """
+    def __init__(self, dt: float, T: int):
+        """
+        Constructs the static matrices from the appendix.
+        """
+        self._A_k = self._duplicated_in_3d(
+            np.array([
+                [1, 1 / 24, 1 / 1152, dt ** 3 / 2],
+                [0, 1, 1 / 24, dt ** 2 / 120],
+                [0, 0, 1, dt],
+                [0, 0, 0, 1],
+            ]),
+            T,
+        )
+        self._a_tilde_k = np.array([dt ** 4, 4 * dt ** 3, 12 * dt ** 2, 24 * dt]).T
+        self._a_hat_k = np.array([4 * dt ** 3, 15 * dt ** 2, 40 * dt, 60]).T
+        self._a_check_k = np.array([
+            [1/810*dt**6, 3/320*dt**5, 2/315*dt**4, 7/180*dt**3],
+            [0, 1/56*dt**4, 7/72*dt**3, 3/20*dt**2],
+            [0, 0, 2/15*dt**2, 5/12*dt],
+            [0, 0, 0, 1/3],
+        ])
+        self._B_k = self._duplicated_in_3d(
+            np.array([[dt**4/2, dt**3/360, dt**2/2, dt]]).T,
+            T,
+        )
+        self._b_tilde_k = np.array([
+            [1/2160*dt**6, 11/3240*dt**5, 5/576*dt**4, 1/84*dt**3],
+            [0, 1/160*dt**4, 9/280*dt**3, 2/45*dt**2],
+            [0, 0, 1/24*dt**2, 7/60*dt],
+            [0, 0, 0, 1/12],
+        ])
+        self._b_hat_k = np.array([5 * dt ** 5, 18 * dt ** 2, 45 * dt, 60]).T
+        self._D_k = self._duplicated_in_3d(
+            np.array([
+                [-dt/120, 0, 0, 0],
+                [-dt/120, 0, 0, 0]
+            ]).T,
+            T,
+        )
+        self._d_tilde_k = np.array([dt ** 3, 5 * dt ** 2, 20 * dt, 60]).T
+        self._d_hat_k = np.array([4 * dt ** 3, 15 * dt ** 2, 40 * dt, 60]).T
+
+    def compute(
+            self,
+            v: List[float],
+    ) -> '_SystemDynamics':
+        """
+        Notes
+        -----
+        Computes the system dynamics using the static matrices precomputed
+        in the constructor and the state matrix phi constructed from give
+        longitudinal plan.
+        The implementation is vectorized, so we compute vectors
+        a_tilde instead of scalars as in paper. We use these vectors
+        to then set certain matrix entries for all time steps at once
+        by using 3d matrices.
+        """
+        phi = np.array([
+            # TODO: pass jounce, jerk, acceleration, velocity to planning
+            [0, 0, 0, v_t]
+            # TODO: fix this nonesense with initial state sometimes passed sometimes not
+            for v_t in v
+        ]).T
+
+        # A
+        # Note these are all vectors
+        a_tilde = self._a_tilde_k.dot(phi)
+        a_hat = self._a_hat_k.dot(phi)
+        a_check = self._quad_form(phi, self._a_check_k)
+        A = self._A_k.copy()
+        # And we're setting them down the 3. dimension
+        A[0, 1] *= a_tilde
+        A[0, 2] *= a_tilde**2
+        A[0, 3] *= a_check
+        A[1, 2] *= a_tilde
+        A[1, 3] *= a_hat
+
+        # B
+        b_tilde = self._quad_form(phi, self._b_tilde_k)
+        b_hat = self._b_hat_k.dot(phi)
+        B = self._B_k.copy()
+        B[0, 0] *= b_tilde
+        B[1, 0] *= b_hat
+
+        # D
+        d_tilde = self._d_tilde_k.dot(phi)
+        d_hat = self._d_hat_k.dot(phi)
+        D = self._D_k.copy()
+        D[0, 0] *= d_tilde
+        D[0, 1] *= d_hat
+
+        # In the returned system dynamics,
+        # dynamics.A[t] is equivalent to A[..., t]
+        # This hides the fact we are internally working with 3d matrices
+        return _SystemDynamics(*(
+            _TimeVariantMatrix(matrix)
+            for matrix in (A, B, D)
+        ))
+
     @classmethod
     def _duplicated_in_3d(cls, A: np.ndarray, n: int):
         """
@@ -352,3 +401,19 @@ class LateralPlanner:
             vector of quadratic form results
         """
         return (X.T.dot(A) * X.T).sum(axis=1)
+
+
+class _TimeVariantMatrix:
+    """
+    Indexing this matrix at time step t (matrix[t])
+    yields the corresponding system matrix at time step t.
+    """
+
+    # This class hides the fact that _DynamicsCalculator
+    # is working with 3d matrices.
+
+    def __init__(self, element):
+        self._element = element
+
+    def __getitem__(self, item):
+        return self._element[..., item]
