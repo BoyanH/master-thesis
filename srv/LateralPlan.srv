@@ -1,8 +1,12 @@
 # Discrete time step size in seconds
 float64 dt
 
-# Velocities from longitudinal plan
-float64[] v
+# Longitudinal plan
+float64[] velocities
+float64[] accelerations
+float64[] jerks
+float64[] jounces
+
 
 # Initial vehicle orientation
 float64 theta_initial

@@ -127,7 +127,10 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
         req.kappa_gamma.emplace_back(mean_ref_path_curvature);
     }
 
-    req.v = longitudinal_plan.velocities;
+    req.velocities = longitudinal_plan.velocities;
+    req.accelerations = longitudinal_plan.accelerations;
+    req.jerks = longitudinal_plan.jerks;
+    req.jounces = longitudinal_plan.jounces;
     for (auto & v : longitudinal_plan.velocities) {
         // TODO: describe alternative
         // TODO: It's possible that max lateral acceleration is too low...
@@ -137,6 +140,8 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
         curvature_constraint.min = -max_ego_curvature_at_v;
         curvature_constraint.max = max_ego_curvature_at_v;
         req.kappa.emplace_back(curvature_constraint);
+
+        // TODO: Initial curvature might be higher that that. Have to allow for higher values here...
     }
 
     for (auto & step : *analysis.lat_corridor) {
@@ -167,6 +172,11 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     req.kappa_initial = rear_axle_center_curvature;
 
     lateral_planner_client->call(lateral_plan);
+
+    if (!lateral_plan.response.success) {
+        ROS_ERROR("Lateral plan infeasible");
+    }
+
     return lateral_plan.response;
 }
 

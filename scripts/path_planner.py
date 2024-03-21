@@ -50,7 +50,7 @@ class PathPlanner:
         return self.longitudinal_planner.plan(req)
 
     def plan_laterally(self, req: LateralPlanRequest) -> LateralPlanResponse:
-        T = len(req.v) - 1  # TODO: can be part of request
+        T = len(req.velocities) - 1  # TODO: can be part of request
         planner = self._get_lateral_planner(req.dt, T)
         planner.costs = self.lateral_costs
         return planner.plan(req)

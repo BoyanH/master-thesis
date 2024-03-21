@@ -88,8 +88,6 @@ class LateralPlanner:
         self._set_cost_parameters(costs)
 
     def plan(self, req: 'LateralPlanRequest') -> 'LateralPlanResponse':
-        dt = req.dt
-        v = req.v
         theta_initial = req.theta_initial
         # TODO: same as below...
         _, *theta_gamma = req.theta_gamma
@@ -119,7 +117,15 @@ class LateralPlanner:
         p.Q_sqrt_dot_x_target.value = p.Q_sqrt.value @ x_target
 
         # Set system state matrix parameters
-        dynamics = self._dynamics_calculator.compute(v[1:])
+        dynamics = self._dynamics_calculator.compute(
+            # We don't care about the final longitudinal state,
+            # as we don't need the system dynamics at that point
+            req.velocities[:-1],
+            req.accelerations[:-1],
+            req.jerks[:-1],
+            # jounces are controls, so only T of them
+            req.jounces,
+        )
         for t in range(self.T):
             p.A_t[t].value = dynamics.A[t]
             p.B_t[t].value = dynamics.B[t]
@@ -382,7 +388,10 @@ class _SystemDynamicsCalculator:
 
     def compute(
             self,
-            v: List[float],
+            velocities: List[float],
+            accelerations: List[float],
+            jerks: List[float],
+            jounces: List[float],
     ) -> '_SystemDynamics':
         """
         Notes
@@ -396,11 +405,11 @@ class _SystemDynamicsCalculator:
         by using 3d matrices.
         """
         phi = np.array([
-            # TODO: pass jounce, jerk, acceleration, velocity to planning
-            [0, 0, 0, v_t]
-            # TODO: fix this nonesense with initial state sometimes passed sometimes not
-            for v_t in v
-        ]).T
+            jounces,
+            jerks,
+            accelerations,
+            velocities,
+        ])
 
         # A
         # Note these are all vectors

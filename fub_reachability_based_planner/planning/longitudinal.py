@@ -91,4 +91,6 @@ class LongitudinalPlanner:
             positions=x.value[0],
             velocities=x.value[1],
             accelerations=x.value[2],
+            jerks=x.value[3],
+            jounces=u.value,
         )
