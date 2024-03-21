@@ -5,6 +5,14 @@ import scipy.linalg
 from typing import Tuple, List
 from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
 
+# TODO:
+#   * Implement reference path orientation interpolation as in paper
+#   * Also pass acceleration, jerk and jounce
+#   * Clean up request parameters and variable handling (T vs T+1 values).
+#   * Make planner configurable.
+#     Weights are parameters so this should be easy.
+#     Perhaps just recreate planner on new dt and T?
+
 
 class LateralPlanner:
     def __init__(
@@ -53,8 +61,6 @@ class LateralPlanner:
         # Constraint parameters
         # Initial state
         self.x_0 = cp.Parameter(n)
-        # TODO: unify with x_0
-        self.x_target = cp.Parameter((n, T))
         # Min/max deviation from reference path
         self.d_min = cp.Parameter(T)
         self.d_max = cp.Parameter(T)
@@ -68,13 +74,17 @@ class LateralPlanner:
         # Quadratic forms for cost functions
         # using matrix square root to formulate a DPP-conform problem
         # See https://www.cvxpy.org/tutorial/advanced/index.html#the-dpp-ruleset
-        # TODO: this could be time-variant, as in paper
-        self.Q_sqrt = np.diag([self.w_d, self.w_theta, self.w_kappa, self.w_d_kappa])
-        self.R_sqrt = np.diag([self.w_u])
-        # self.Q_sqrt = cp.Parameter((n, n), PSD=True)
-        # self.R_sqrt = cp.Parameter((m, m), PSD=True)
+        # TODO: these could be time-variant, as in paper
+        self.Q_sqrt = cp.Parameter((n, n))
+        self.R_sqrt = cp.Parameter((m, m))
+        # Parameter multiplications is not affine and thus not DPP-conform
+        # But we can use a parameter for the result of the product
+        # Q(x-x_t) = Qx - Qx_t
+        self.Q_sqrt_dot_x_target = cp.Parameter((n, T))
 
         # Matrices required for building problem parameters
+        # See Appendix 4 in the PhD of Benjamin Gutjahr
+        # https://publikationen.bibliothek.kit.edu/1000093098/36215719
         self.A_k = self._duplicated_in_3d(
             np.array([
                 [1, 1 / 24, 1 / 1152, dt ** 3 / 2],
@@ -114,7 +124,7 @@ class LateralPlanner:
         self.d_hat_k = np.array([4*dt**3, 15*dt**2, 40*dt, 60]).T
 
         self.problem = self.build_problem()
-        # self.set_costs(w_d, w_theta, w_kappa, w_d_kappa, w_u)
+        self.set_costs(w_d, w_theta, w_kappa, w_d_kappa, w_u)
 
     def build_problem(
             self,
@@ -151,7 +161,8 @@ class LateralPlanner:
             constraints.append(self.x[3, t+1] <= self.d_kappa_max)
 
             # quadratic costs
-            cost += cp.sum_squares(self.Q_sqrt @ (self.x[:, t+1] - self.x_target[:, t]))
+            # See comments in parameter definition. This is just a quadratic form, reformulated to be DPP-compliant.
+            cost += cp.sum_squares(self.Q_sqrt @ self.x[:, t+1] - self.Q_sqrt_dot_x_target[:, t])
             cost += cp.sum_squares(self.R_sqrt @ self.u[:, t])
 
         return cp.Problem(cp.Minimize(cost), constraints)
@@ -188,16 +199,19 @@ class LateralPlanner:
         # Set constraint parameters
         theta_gamma, theta_initial = self.get_continuous_orientations(theta_gamma, theta_initial)
         self.x_0.value = np.array([d_0.min, theta_initial, kappa_initial, 0])
-        self.x_target.value = np.array([
-            [0, theta, 0, 0]
-            for theta in theta_gamma
-        ]).T
         self.d_min.value = np.array([d_t.min for d_t in d])
         self.d_max.value = np.array([d_t.max for d_t in d])
         self.kappa_min.value = np.array([k.min for k in kappa])
         self.kappa_max.value = np.array([k.max for k in kappa])
         self.d_kappa_min.value = d_kappa.min
         self.d_kappa_max.value = d_kappa.max
+
+        # Set cost parameter
+        x_target = np.array([
+            [0, theta, 0, 0]
+            for theta in theta_gamma
+        ]).T
+        self.Q_sqrt_dot_x_target.value = self.Q_sqrt.value @ x_target
 
         # Compute system matrix parameters
         phi = np.array([
@@ -207,10 +221,12 @@ class LateralPlanner:
             for v_t in v[1:]
         ]).T
         # A
+        # Note these are all vectors
         a_tilde = self.a_tilde_k.dot(phi)
         a_hat = self.a_hat_k.dot(phi)
         a_check = self._quad_form(phi, self.a_check_k)
         A = self.A_k.copy()
+        # And we're setting them down the 3. dimension
         A[0, 1] *= a_tilde
         A[0, 2] *= a_tilde**2
         A[0, 3] *= a_check
