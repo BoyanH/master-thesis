@@ -1,3 +1,27 @@
+"""
+Implements the lateral planner via constrained convex optimization.
+More specifically, we are in the affine constrained linear quadratic regulator (LQR)
+setting. We are using CVXPY to formulate the problem and the solver ECOS.
+To avoid recompiling the problem on each iteration, we are using
+disciplined parameterized programming (DPP).
+
+For the theoretical background, see:
+* PhD of Benjamin Gutjahr - https://publikationen.bibliothek.kit.edu/1000093098/36215719
+    * That's the best resource, but of course a bit lengthy.
+    * The linear time-varying matrices can be found in the appendix.
+    * Chapter 5 discusses the lateral planning.
+* Computationally Efficient Fail-safe Trajectory Planning for
+  Self-driving Vehicles Using Convex Optimization
+  - https://mediatum.ub.tum.de/doc/1454226/546305656605.pdf
+    * A good overview of the system
+
+For CVXPY, see:
+* Example on control (constrained LQR)
+  - https://colab.research.google.com/github/cvxgrp/cvx_short_course/blob/master/book/docs/intro/notebooks/control.ipynb
+* Documentation on DPP
+  - https://www.cvxpy.org/tutorial/advanced/index.html#disciplined-parametrized-programming
+"""
+
 import numpy as np
 import scipy as sp
 import cvxpy as cp
@@ -30,25 +54,221 @@ class LateralPlanner:
             T: int,
             costs: Optional[LateralPlannerCosts] = None,
     ):
-        # Problem settings
-        # Discrete time step size
+        """
+        Parameters
+        ----------
+        dt
+            discrete time step size in seconds
+        T
+            length of planning horizon, i.e. number of discrete time steps
+        costs
+            weights for the quadratic cost terms
+        """
         self.dt = dt
-        # Length of planning horizon
         self.T = T
 
-        # System variable shapes
-        # length of state vector
-        n = 4
-        # length of input vector
-        m = 1
-        # length of disturbance vector
-        p = 2
+        self._vars = _OptimizationProblemVariables(T)
+        self._params = _OptimizationProblemParameters(T)
+        self._dynamics_calculator = _SystemDynamicsCalculator(dt, T)
+        self._problem = self._build_problem(T, self._vars, self._params)
 
-        # System variables
-        # state
-        self.x = cp.Variable((n, T+1))
-        # input
-        self.u = cp.Variable((m, T))
+        self._costs = costs or LateralPlannerCosts()
+        self._set_cost_parameters(self._costs)
+
+    @property
+    def costs(self):
+        return self._costs
+
+    @costs.setter
+    def costs(self, costs: LateralPlannerCosts):
+        if costs == self._costs:
+            return
+
+        self._costs = costs
+        self._set_cost_parameters(costs)
+
+    def plan(self, req: 'LateralPlanRequest') -> 'LateralPlanResponse':
+        dt = req.dt
+        v = req.v
+        theta_initial = req.theta_initial
+        # TODO: same as below...
+        _, *theta_gamma = req.theta_gamma
+        d_0, *d = req.d
+        kappa_initial = req.kappa_initial
+        # TODO: pass kapa_initial as first value of kappa, as we do for d?
+        _, *kappa = req.kappa
+        d_kappa = req.d_kappa
+        kappa_gamma = req.kappa_gamma
+
+        # Set constraint parameters
+        theta_gamma, theta_initial = self._get_continuous_orientations(theta_gamma, theta_initial)
+        p = self._params
+        p.x_0.value = np.array([d_0.min, theta_initial, kappa_initial, 0])
+        p.d_min.value = np.array([d_t.min for d_t in d])
+        p.d_max.value = np.array([d_t.max for d_t in d])
+        p.kappa_min.value = np.array([k.min for k in kappa])
+        p.kappa_max.value = np.array([k.max for k in kappa])
+        p.d_kappa_min.value = d_kappa.min
+        p.d_kappa_max.value = d_kappa.max
+
+        # Set cost parameter
+        x_target = np.array([
+            [0, theta, 0, 0]
+            for theta in theta_gamma
+        ]).T
+        p.Q_sqrt_dot_x_target.value = p.Q_sqrt.value @ x_target
+
+        # Set system state matrix parameters
+        dynamics = self._dynamics_calculator.compute(v[1:])
+        for t in range(self.T):
+            p.A_t[t].value = dynamics.A[t]
+            p.B_t[t].value = dynamics.B[t]
+
+            # TODO: Use linear interpolation as in paper; quick hack to get up and running
+            z_t = np.array([theta_gamma[t], theta_gamma[t]])
+            p.z[t].value = dynamics.D[t].dot(z_t)
+
+        # Solve problem and pack response
+        self._problem.solve(solver='ECOS', verbose=True)
+
+        if not self._problem.status.startswith('optimal'):
+            return LateralPlanResponse(
+                success=False,
+            )
+
+        v = self._vars
+        orientations = self._normalize_orientations(v.x.value[1])
+        return LateralPlanResponse(
+            success=True,
+            positions=v.x.value[0],
+            orientations=orientations,
+            curvatures=v.x.value[2],
+        )
+
+    @classmethod
+    def _build_problem(
+            cls,
+            T: int,
+            v: '_OptimizationProblemVariables',
+            p: '_OptimizationProblemParameters',
+    ) -> cp.Problem:
+        """
+        Returns
+        -------
+        any
+            The affine time-varying constrained LQR planning problem constructed
+            from given variables and parameters.
+        """
+        constraints = [v.x[:, 0] == p.x_0]
+        cost = 0
+
+        for t in range(T):
+            # linear time-invariant system constraint
+            constraints.append(
+                v.x[:, t+1] == p.A_t[t] @ v.x[:, t] + p.B_t[t] @ v.u[:, t] + p.z[t]
+            )
+
+            # corridor constraints
+            # TODO: should be d1, d2, d3
+            constraints.append(v.x[0, t+1] >= p.d_min[t])
+            constraints.append(v.x[0, t+1] <= p.d_max[t])
+
+            # curvature constraints
+            constraints.append(v.x[2, t+1] >= p.kappa_min[t])
+            constraints.append(v.x[2, t+1] <= p.kappa_max[t])
+
+            # curvature rate constraints
+            constraints.append(v.x[3, t+1] >= p.d_kappa_min)
+            constraints.append(v.x[3, t+1] <= p.d_kappa_max)
+
+            # quadratic costs
+            # See comments in parameter definition. This is just a quadratic form, reformulated to be DPP-compliant.
+            cost += cp.sum_squares(p.Q_sqrt @ v.x[:, t+1] - p.Q_sqrt_dot_x_target[:, t])
+            cost += cp.sum_squares(p.R_sqrt @ v.u[:, t])
+
+        return cp.Problem(cp.Minimize(cost), constraints)
+
+    def _set_cost_parameters(self, costs: Optional[LateralPlannerCosts]):
+        self._params.Q_sqrt.value = self._get_cost_matrix_root([
+            costs.w_d,
+            costs.w_theta,
+            costs.w_kappa,
+            costs.w_d_kappa,
+        ])
+        self._params.R_sqrt.value = self._get_cost_matrix_root([costs.w_u])
+
+    @classmethod
+    def _get_continuous_orientations(
+            cls,
+            theta_gamma: np.ndarray,
+            theta_initial: float,
+    ) -> Tuple[np.ndarray, float]:
+        """
+        Ensure reference path orientation is continuous
+        Instead of going from pi to -pi+delta, goes to pi+delta
+        Instead of going from 2pi to delta, goes to 2pi+delta
+
+        Returns
+        -------
+        any
+            continuous reference path orientation and
+            corresponding initial orientation
+        """
+        theta_gamma = np.array(theta_gamma)
+        theta_gamma[theta_gamma < 0] += 2*np.pi
+        for i in range(1, len(theta_gamma)):
+            diff = theta_gamma[i] - theta_gamma[i-1]
+            abs_diff = abs(diff)
+
+            if abs_diff > np.pi:
+                k = np.ceil((abs_diff-np.pi) / (2*np.pi))
+
+                theta_gamma[i] += 2*np.pi*k * -np.sign(diff)
+
+        # Apply same transformation to initial ego vehicle orientation
+        gamma_diff = abs(theta_gamma[0] - theta_initial)
+        if gamma_diff > np.pi:
+            theta_initial += 2*np.pi
+
+        return theta_gamma, theta_initial
+
+    @classmethod
+    def _normalize_orientations(cls, orientations: np.ndarray) -> np.ndarray:
+        """
+        Ensure orientations are in the form expected by odometry,
+        i.e. in (-PI, PI), and not as normalized by get_continuous_curvatures
+        """
+        # Reverse transformation in the form expected by odometry
+        orientations = np.array(orientations)
+        orientations %= 2*np.pi
+        orientations[orientations > np.pi] -= 2*np.pi
+        return orientations
+
+    @classmethod
+    def _get_cost_matrix_root(cls, costs: List[float]) -> np.ndarray:
+        """
+        Returns
+        -------
+        np.ndarray
+            the matrix square root of the
+            diagonal matrix constructed from given cost weights.
+        """
+        cost_matrix = np.diag(costs)
+        return sp.linalg.sqrtm(cost_matrix)
+
+
+class _OptimizationProblemParameters:
+    def __init__(self, T, n=4, m=1):
+        """
+        Parameters
+        ----------
+        T
+            number of discrete time steps
+        n
+            size of state vector
+        m
+            size of input vector
+        """
         # disturbance/noise
         self.z = [cp.Parameter(n) for _ in range(T)]
 
@@ -80,182 +300,23 @@ class LateralPlanner:
         # Q(x-x_t) = Qx - Qx_t
         self.Q_sqrt_dot_x_target = cp.Parameter((n, T))
 
-        self._dynamics_calculator = _SystemDynamicsCalculator(dt, T)
 
-        self.problem = self.build_problem()
-
-        self._costs = costs or LateralPlannerCosts()
-        self._set_cost_parameters(self._costs)
-
-    def build_problem(
-            self,
-    ) -> cp.Problem:
+class _OptimizationProblemVariables:
+    def __init__(self, T, n=4, m=1):
         """
-        Returns
-        -------
-            The quadratic programming problem constructed
-            from all variables and parameters set in the constructor.
+        Parameters
+        ----------
+        T
+            number of discrete time steps
+        n
+            size of state vector
+        m
+            size of input vector
         """
-
-        constraints = [self.x[:, 0] == self.x_0]
-        cost = 0
-
-        for t in range(self.T):
-            # linear time-invariant system constraint
-            constraints.append(self.x[:, t+1] == (
-                    self.A_t[t] @ self.x[:, t]
-                    + self.B_t[t] @ self.u[:, t]
-                    + self.z[t]
-            ))
-
-            # corridor constraints
-            # TODO: should be d1, d2, d3
-            constraints.append(self.x[0, t+1] >= self.d_min[t])
-            constraints.append(self.x[0, t+1] <= self.d_max[t])
-
-            # curvature constraints
-            constraints.append(self.x[2, t+1] >= self.kappa_min[t])
-            constraints.append(self.x[2, t+1] <= self.kappa_max[t])
-
-            # curvature rate constraints
-            constraints.append(self.x[3, t+1] >= self.d_kappa_min)
-            constraints.append(self.x[3, t+1] <= self.d_kappa_max)
-
-            # quadratic costs
-            # See comments in parameter definition. This is just a quadratic form, reformulated to be DPP-compliant.
-            cost += cp.sum_squares(self.Q_sqrt @ self.x[:, t+1] - self.Q_sqrt_dot_x_target[:, t])
-            cost += cp.sum_squares(self.R_sqrt @ self.u[:, t])
-
-        return cp.Problem(cp.Minimize(cost), constraints)
-
-    @property
-    def costs(self):
-        return self._costs
-
-    @costs.setter
-    def costs(self, costs: LateralPlannerCosts):
-        if costs == self._costs:
-            return
-
-        self._costs = costs
-        self._set_cost_parameters(costs)
-
-    def _set_cost_parameters(self, costs: Optional[LateralPlannerCosts]):
-        self.Q_sqrt.value = self._get_cost_matrix_root([
-            costs.w_d,
-            costs.w_theta,
-            costs.w_kappa,
-            costs.w_d_kappa,
-        ])
-        self.R_sqrt.value = self._get_cost_matrix_root([costs.w_u])
-
-    def plan(self, req: 'LateralPlanRequest') -> 'LateralPlanResponse':
-        dt = req.dt
-        v = req.v
-        theta_initial = req.theta_initial
-        # TODO: same as below...
-        _, *theta_gamma = req.theta_gamma
-        d_0, *d = req.d
-        kappa_initial = req.kappa_initial
-        # TODO: pass kapa_initial as first value of kappa, as we do for d?
-        _, *kappa = req.kappa
-        d_kappa = req.d_kappa
-        kappa_gamma = req.kappa_gamma
-
-        # Set constraint parameters
-        theta_gamma, theta_initial = self.get_continuous_orientations(theta_gamma, theta_initial)
-        self.x_0.value = np.array([d_0.min, theta_initial, kappa_initial, 0])
-        self.d_min.value = np.array([d_t.min for d_t in d])
-        self.d_max.value = np.array([d_t.max for d_t in d])
-        self.kappa_min.value = np.array([k.min for k in kappa])
-        self.kappa_max.value = np.array([k.max for k in kappa])
-        self.d_kappa_min.value = d_kappa.min
-        self.d_kappa_max.value = d_kappa.max
-
-        # Set cost parameter
-        x_target = np.array([
-            [0, theta, 0, 0]
-            for theta in theta_gamma
-        ]).T
-        self.Q_sqrt_dot_x_target.value = self.Q_sqrt.value @ x_target
-
-        # Set system state matrix parameters
-        dynamics = self._dynamics_calculator.compute(v[1:])
-        for t in range(self.T):
-            self.A_t[t].value = dynamics.A[t]
-            self.B_t[t].value = dynamics.B[t]
-
-            # TODO: Use linear interpolation as in paper; quick hack to get up and running
-            z_t = np.array([theta_gamma[t], theta_gamma[t]])
-            self.z[t].value = dynamics.D[t].dot(z_t)
-
-        # Solve problem and pack response
-        self.problem.solve(solver='ECOS', verbose=True)
-
-        if not self.problem.status.startswith('optimal'):
-            return LateralPlanResponse(
-                success=False,
-            )
-
-        orientations = self.normalize_orientations(self.x.value[1])
-
-        return LateralPlanResponse(
-            success=True,
-            positions=self.x.value[0],
-            orientations=orientations,
-            curvatures=self.x.value[2],
-        )
-
-    @classmethod
-    def get_continuous_orientations(
-            cls,
-            theta_gamma: np.ndarray,
-            theta_initial: float,
-    ) -> Tuple[np.ndarray, float]:
-        """
-        Ensure reference path orientation is continuous
-        Instead of going from pi to -pi+delta, goes to pi+delta
-        Instead of going from 2pi to delta, goes to 2pi+delta
-
-        Returns
-        -------
-            continuous reference path orientation and
-            corresponding initial orientation
-        """
-        theta_gamma = np.array(theta_gamma)
-        theta_gamma[theta_gamma < 0] += 2*np.pi
-        for i in range(1, len(theta_gamma)):
-            diff = theta_gamma[i] - theta_gamma[i-1]
-            abs_diff = abs(diff)
-
-            if abs_diff > np.pi:
-                k = np.ceil((abs_diff-np.pi) / (2*np.pi))
-
-                theta_gamma[i] += 2*np.pi*k * -np.sign(diff)
-
-        # Apply same transformation to initial ego vehicle orientation
-        gamma_diff = abs(theta_gamma[0] - theta_initial)
-        if gamma_diff > np.pi:
-            theta_initial += 2*np.pi
-
-        return theta_gamma, theta_initial
-
-    @classmethod
-    def normalize_orientations(cls, orientations):
-        """
-        Ensure orientations are in the form expected by odometry,
-        i.e. in (-PI, PI), and not as normalized by get_continuous_curvatures
-        """
-        # Reverse transformation in the form expected by odometry
-        orientations = np.array(orientations)
-        orientations %= 2*np.pi
-        orientations[orientations > np.pi] -= 2*np.pi
-        return orientations
-
-    @classmethod
-    def _get_cost_matrix_root(cls, costs: List[float]):
-        cost_matrix = np.diag(costs)
-        return sp.linalg.sqrtm(cost_matrix)
+        # state
+        self.x = cp.Variable((n, T+1))
+        # input
+        self.u = cp.Variable((m, T))
 
 
 @dataclass
@@ -327,10 +388,10 @@ class _SystemDynamicsCalculator:
         Notes
         -----
         Computes the system dynamics using the static matrices precomputed
-        in the constructor and the state matrix phi constructed from give
-        longitudinal plan.
+        in the constructor and the state matrix phi constructed from
+        the given longitudinal plan.
         The implementation is vectorized, so we compute vectors
-        a_tilde instead of scalars as in paper. We use these vectors
+        a_tilde instead of scalars as in the paper. We use these vectors
         to then set certain matrix entries for all time steps at once
         by using 3d matrices.
         """
