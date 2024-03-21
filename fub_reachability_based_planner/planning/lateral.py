@@ -2,16 +2,25 @@ import numpy as np
 import scipy as sp
 import cvxpy as cp
 import scipy.linalg
-from typing import Tuple, List
+from typing import Tuple, List, Optional
 from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
+from dataclasses import dataclass
 
 # TODO:
 #   * Implement reference path orientation interpolation as in paper
 #   * Also pass acceleration, jerk and jounce
 #   * Clean up request parameters and variable handling (T vs T+1 values).
-#   * Make planner configurable.
-#     Weights are parameters so this should be easy.
-#     Perhaps just recreate planner on new dt and T?
+
+
+@dataclass
+class LateralPlannerCosts:
+    # State cost weights
+    w_d: float = 1
+    w_theta: float = 1
+    w_kappa: float = 1
+    w_d_kappa: float = 1
+    # Input cost weights
+    w_u: float = 1
 
 
 class LateralPlanner:
@@ -19,24 +28,13 @@ class LateralPlanner:
             self,
             dt: float,
             T: int,
-            w_d: float = 1,
-            w_theta: float = 1,
-            w_kappa: float = 1,
-            w_d_kappa: float = 1,
-            w_u: float = 1,
+            costs: Optional[LateralPlannerCosts] = None,
     ):
         # Problem settings
         # Discrete time step size
         self.dt = dt
         # Length of planning horizon
         self.T = T
-        # State cost weights
-        self.w_d = w_d
-        self.w_theta = w_theta
-        self.w_kappa = w_kappa
-        self.w_d_kappa = w_d_kappa
-        # Input cost weights
-        self.w_u = w_u
 
         # System variable shapes
         # length of state vector
@@ -124,7 +122,9 @@ class LateralPlanner:
         self.d_hat_k = np.array([4*dt**3, 15*dt**2, 40*dt, 60]).T
 
         self.problem = self.build_problem()
-        self.set_costs(w_d, w_theta, w_kappa, w_d_kappa, w_u)
+
+        self._costs = costs or LateralPlannerCosts()
+        self._set_cost_parameters(self._costs)
 
     def build_problem(
             self,
@@ -167,21 +167,26 @@ class LateralPlanner:
 
         return cp.Problem(cp.Minimize(cost), constraints)
 
-    def set_costs(
-            self,
-            w_d: float = 1,
-            w_theta: float = 10000,
-            w_kappa: float = 1,
-            w_d_kappa: float = 1,
-            w_u: float = 1,
-    ):
+    @property
+    def costs(self):
+        return self._costs
+
+    @costs.setter
+    def costs(self, costs: LateralPlannerCosts):
+        if costs == self._costs:
+            return
+
+        self._costs = costs
+        self._set_cost_parameters(costs)
+
+    def _set_cost_parameters(self, costs: Optional[LateralPlannerCosts]):
         self.Q_sqrt.value = self._get_cost_matrix_root([
-            w_d,
-            w_theta,
-            w_kappa,
-            w_d_kappa,
+            costs.w_d,
+            costs.w_theta,
+            costs.w_kappa,
+            costs.w_d_kappa,
         ])
-        self.R_sqrt.value = self._get_cost_matrix_root([w_u])
+        self.R_sqrt.value = self._get_cost_matrix_root([costs.w_u])
 
     def plan(self, req: 'LateralPlanRequest') -> 'LateralPlanResponse':
         dt = req.dt

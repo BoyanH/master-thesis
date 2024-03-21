@@ -1,4 +1,5 @@
 import rospy
+from functools import lru_cache
 from dynamic_reconfigure.server import Server
 from fub_reachability_based_planner.cfg import LQOptimizationConfig
 from fub_reachability_based_planner.srv import LongitudinalPlan
@@ -6,7 +7,7 @@ from fub_reachability_based_planner.srv import LongitudinalPlanRequest, Longitud
 from fub_reachability_based_planner.srv import LateralPlan
 from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
 from fub_reachability_based_planner.planning.longitudinal import LongitudinalPlanner
-from fub_reachability_based_planner.planning.lateral import LateralPlanner
+from fub_reachability_based_planner.planning.lateral import LateralPlanner, LateralPlannerCosts
 
 
 class PathPlanner:
@@ -18,7 +19,7 @@ class PathPlanner:
     def __init__(self):
         # initialize planners
         self.longitudinal_planner = LongitudinalPlanner()
-        self.lateral_planner = LateralPlanner()
+        self.lateral_costs = LateralPlannerCosts()
 
         # advertise services
         rospy.Service('/path_plan/longitudinal', LongitudinalPlan, self.plan_longitudinally)
@@ -35,10 +36,13 @@ class PathPlanner:
         self.longitudinal_planner.w_u = config['lon_w_u']
 
         # Configure lateral planner
-        self.lateral_planner.w_d = config['lat_w_d']
-        self.lateral_planner.w_theta = config['lat_w_theta']
-        self.lateral_planner.w_kappa = config['lat_w_kappa']
-        self.lateral_planner.w_d_kappa = config['lat_w_d_kappa']
+        self.lateral_costs = LateralPlannerCosts(
+            w_d=config['lat_w_d'],
+            w_theta=config['lat_w_theta'],
+            w_kappa=config['lat_w_kappa'],
+            w_d_kappa=config['lat_w_d_kappa'],
+            w_u=config['lat_w_u'],
+        )
 
         return config
 
@@ -46,7 +50,21 @@ class PathPlanner:
         return self.longitudinal_planner.plan(req)
 
     def plan_laterally(self, req: LateralPlanRequest) -> LateralPlanResponse:
-        return self.lateral_planner.plan(req)
+        T = len(req.v) - 1  # TODO: can be part of request
+        planner = self._get_lateral_planner(req.dt, T)
+        planner.costs = self.lateral_costs
+        return planner.plan(req)
+
+    @lru_cache(maxsize=1)
+    def _get_lateral_planner(self, dt: float, T: int) -> LateralPlanner:
+        """
+        Caches planners based on dt and T, so optimization problem is not always recompiled.
+
+        Returns
+        -------
+            the lateral planner for the given discrete time step and planning horizon.
+        """
+        return LateralPlanner(dt, T, self.lateral_costs)
 
 
 if __name__ == '__main__':
