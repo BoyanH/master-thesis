@@ -47,9 +47,10 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
    private:
-    fub_trajectory_msgs::TrajectoryPtr createTrajectory(const reachability::ReachabilityAnalysis & analysis,
-                                                        const LongitudinalPlanResponse & lon_plan,
-                                                        const LateralPlanResponse & lat_plan);
+    fub_trajectory_msgs::TrajectoryPtr createTrajectory(
+        const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+        const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponse & lon_plan,
+        const LateralPlanResponse & lat_plan);
 
     /// pointer to dynamic reconfigure service
     boost::shared_ptr<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>>

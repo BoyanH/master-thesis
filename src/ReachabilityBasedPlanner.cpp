@@ -127,7 +127,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
                 lat_plan = planner->planLaterally(lon_plan, parameters, config_, *reachability_analysis);
                 ROS_INFO("Planned laterally.");
                 if (lat_plan.success) {
-                    trajectory = createTrajectory(*reachability_analysis, lon_plan, lat_plan);
+                    trajectory = createTrajectory(parameters, *reachability_analysis, lon_plan, lat_plan);
                     break;
                 }
             }
@@ -147,6 +147,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     return trajectory;
 }
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponse & lon_plan,
     const LateralPlanResponse & lat_plan) {
     if (lon_plan.positions.size() != lat_plan.positions.size()) {
@@ -158,7 +159,14 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     // TODO: not hard-coded
     trajectory_msg->header.frame_id = "map";
 
-    for (size_t idx = 0; idx < lon_plan.positions.size(); idx++) {
+    fub_trajectory_msgs::TrajectoryPoint start_position;
+    start_position.pose = parameters.start->pose.pose;
+    start_position.velocity = parameters.start->twist.twist;
+    start_position.acceleration.linear.x = parameters.accel;
+    start_position.time_from_start = ros::Duration(0);
+    trajectory_msg->trajectory.emplace_back(start_position);
+
+    for (size_t idx = 1; idx < lon_plan.positions.size(); idx++) {
         auto lon_position = lon_plan.positions.at(idx);
         auto lat_position = lat_plan.positions.at(idx);
 
