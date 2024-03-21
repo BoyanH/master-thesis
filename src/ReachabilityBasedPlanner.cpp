@@ -97,9 +97,11 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
     fub_trajectory_msgs::TrajectoryPtr trajectory;
-//    try {
+    try {
+        ROS_INFO("Started reachability analysis.");
         reachability_analysis = std::make_unique<reachability::ReachabilityAnalysis>(
             reachability_analyser->compute(parameters, base_config_));
+        ROS_INFO("Finished reachability analysis.");
         LongitudinalPlanResponse lon_plan;
         LateralPlanResponse  lat_plan;
 
@@ -108,7 +110,9 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
 
         for (auto & lon_corridor : lon_dc_generator) {
             reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
+            ROS_INFO("Found longitudinal corridor.");
             lon_plan = planner->planLongitudinally(parameters, base_config_, config_, *reachability_analysis);
+            ROS_INFO("Planned longitudinally.");
 
             if (!lon_plan.success) {
                 continue;
@@ -117,9 +121,11 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
             auto lat_dc_generator =
                 driving_corridor::DrivingCorridorExtractor::extractLateral(lon_corridor, lon_plan.positions);
             for (auto & lat_corridor : lat_dc_generator) {
+                ROS_INFO("Found lateral corridor.");
                 reachability_analysis->lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
 
                 lat_plan = planner->planLaterally(lon_plan, parameters, config_, *reachability_analysis);
+                ROS_INFO("Planned laterally.");
                 if (lat_plan.success) {
                     trajectory = createTrajectory(*reachability_analysis, lon_plan, lat_plan);
                     break;
@@ -132,9 +138,9 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
             // TODO
             ROS_WARN("Nice, we got a planned path!");
         }
-//    } catch (std::exception & ex) {
-//        ROS_ERROR("Path planning failed: %s", ex.what());
-//    }
+    } catch (std::exception & ex) {
+        ROS_ERROR("Path planning failed: %s", ex.what());
+    }
 
     reachability_visualizer->visualize(reachability_analysis);
 
