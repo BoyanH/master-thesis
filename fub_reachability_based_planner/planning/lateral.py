@@ -32,19 +32,22 @@ from dataclasses import dataclass
 
 # TODO:
 #   * Implement reference path orientation interpolation as in paper
-#   * Also pass acceleration, jerk and jounce
 #   * Clean up request parameters and variable handling (T vs T+1 values).
 
 
-@dataclass
+@dataclass(frozen=True)
 class LateralPlannerCosts:
     # State cost weights
     w_d: float = 1
     w_theta: float = 1
     w_kappa: float = 1
     w_d_kappa: float = 1
+
     # Input cost weights
     w_u: float = 1
+
+    # Slack variables cost
+    w_slack: float = 1000
 
 
 class LateralPlanner:
@@ -52,6 +55,7 @@ class LateralPlanner:
             self,
             dt: float,
             T: int,
+            Ts: int,
             costs: Optional[LateralPlannerCosts] = None,
     ):
         """
@@ -61,6 +65,8 @@ class LateralPlanner:
             discrete time step size in seconds
         T
             length of planning horizon, i.e. number of discrete time steps
+        Ts
+            length of planning horizon to apply slack variables as constraints for
         costs
             weights for the quadratic cost terms
         """
@@ -70,7 +76,7 @@ class LateralPlanner:
         self._vars = _OptimizationProblemVariables(T)
         self._params = _OptimizationProblemParameters(T)
         self._dynamics_calculator = _SystemDynamicsCalculator(dt, T)
-        self._problem = self._build_problem(T, self._vars, self._params)
+        self._problem = self._build_problem(T, Ts, self._vars, self._params)
 
         self._costs = costs or LateralPlannerCosts()
         self._set_cost_parameters(self._costs)
@@ -155,6 +161,7 @@ class LateralPlanner:
     def _build_problem(
             cls,
             T: int,
+            Ts: int,
             v: '_OptimizationProblemVariables',
             p: '_OptimizationProblemParameters',
     ) -> cp.Problem:
@@ -174,23 +181,29 @@ class LateralPlanner:
                 v.x[:, t+1] == p.A_t[t] @ v.x[:, t] + p.B_t[t] @ v.u[:, t] + p.z[t]
             )
 
+            # slack for "soft" constraints
+            slack = v.s if t < Ts else 0
+
             # corridor constraints
             # TODO: should be d1, d2, d3
-            constraints.append(v.x[0, t+1] >= p.d_min[t])
-            constraints.append(v.x[0, t+1] <= p.d_max[t])
+            constraints.append(v.x[0, t+1] >= p.d_min[t] - slack)
+            constraints.append(v.x[0, t+1] <= p.d_max[t] + slack)
 
             # curvature constraints
-            constraints.append(v.x[2, t+1] >= p.kappa_min[t])
-            constraints.append(v.x[2, t+1] <= p.kappa_max[t])
+            constraints.append(v.x[2, t+1] >= p.kappa_min[t] - slack)
+            constraints.append(v.x[2, t+1] <= p.kappa_max[t] + slack)
 
             # curvature rate constraints
-            constraints.append(v.x[3, t+1] >= p.d_kappa_min)
-            constraints.append(v.x[3, t+1] <= p.d_kappa_max)
+            constraints.append(v.x[3, t+1] >= p.d_kappa_min - slack)
+            constraints.append(v.x[3, t+1] <= p.d_kappa_max + slack)
 
             # quadratic costs
             # See comments in parameter definition. This is just a quadratic form, reformulated to be DPP-compliant.
             cost += cp.sum_squares(p.Q_sqrt @ v.x[:, t+1] - p.Q_sqrt_dot_x_target[:, t])
             cost += cp.sum_squares(p.R_sqrt @ v.u[:, t])
+
+        # costs for slack variables
+        cost += cp.sum_squares(p.S_sqrt @ v.s)
 
         return cp.Problem(cp.Minimize(cost), constraints)
 
@@ -202,6 +215,7 @@ class LateralPlanner:
             costs.w_d_kappa,
         ])
         self._params.R_sqrt.value = self._get_cost_matrix_root([costs.w_u])
+        self._params.S_sqrt.value = self._get_cost_matrix_root([costs.w_slack])
 
     @classmethod
     def _get_continuous_orientations(
@@ -264,7 +278,7 @@ class LateralPlanner:
 
 
 class _OptimizationProblemParameters:
-    def __init__(self, T, n=4, m=1):
+    def __init__(self, T, n=4, m=1, s=1):
         """
         Parameters
         ----------
@@ -274,6 +288,8 @@ class _OptimizationProblemParameters:
             size of state vector
         m
             size of input vector
+        s
+            number of slack variables
         """
         # disturbance/noise
         self.z = [cp.Parameter(n) for _ in range(T)]
@@ -305,10 +321,12 @@ class _OptimizationProblemParameters:
         # But we can use a parameter for the result of the product
         # Q(x-x_t) = Qx - Qx_t
         self.Q_sqrt_dot_x_target = cp.Parameter((n, T))
+        # Slack costs
+        self.S_sqrt = cp.Parameter((s, s))
 
 
 class _OptimizationProblemVariables:
-    def __init__(self, T, n=4, m=1):
+    def __init__(self, T, n=4, m=1, s=1):
         """
         Parameters
         ----------
@@ -318,11 +336,15 @@ class _OptimizationProblemVariables:
             size of state vector
         m
             size of input vector
+        s
+            number of slack variables
         """
         # state
         self.x = cp.Variable((n, T+1))
         # input
         self.u = cp.Variable((m, T))
+        # slack
+        self.s = cp.Variable(s, nonneg=True)
 
 
 @dataclass

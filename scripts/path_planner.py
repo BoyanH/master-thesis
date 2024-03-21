@@ -20,6 +20,7 @@ class PathPlanner:
         # initialize planners
         self.longitudinal_planner = LongitudinalPlanner()
         self.lateral_costs = LateralPlannerCosts()
+        self.lateral_slack_duration = 0
 
         # advertise services
         rospy.Service('/path_plan/longitudinal', LongitudinalPlan, self.plan_longitudinally)
@@ -42,7 +43,9 @@ class PathPlanner:
             w_kappa=config['lat_w_kappa'],
             w_d_kappa=config['lat_w_d_kappa'],
             w_u=config['lat_w_u'],
+            w_slack=config['lat_w_slack'],
         )
+        self.lateral_slack_duration = config['lat_slack_duration']
 
         return config
 
@@ -51,20 +54,20 @@ class PathPlanner:
 
     def plan_laterally(self, req: LateralPlanRequest) -> LateralPlanResponse:
         T = len(req.velocities) - 1  # TODO: can be part of request
-        planner = self._get_lateral_planner(req.dt, T)
+        planner = self._get_lateral_planner(req.dt, T, self.lateral_slack_duration)
         planner.costs = self.lateral_costs
         return planner.plan(req)
 
     @lru_cache(maxsize=1)
-    def _get_lateral_planner(self, dt: float, T: int) -> LateralPlanner:
+    def _get_lateral_planner(self, dt: float, T: int, Ts: int) -> LateralPlanner:
         """
-        Caches planners based on dt and T, so optimization problem is not always recompiled.
+        Caches planners based on dt, T and Ts, so optimization problem is not always recompiled.
 
         Returns
         -------
             the lateral planner for the given discrete time step and planning horizon.
         """
-        return LateralPlanner(dt, T, self.lateral_costs)
+        return LateralPlanner(dt, T, Ts, self.lateral_costs)
 
 
 if __name__ == '__main__':
