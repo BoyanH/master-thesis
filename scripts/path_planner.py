@@ -6,7 +6,7 @@ from fub_reachability_based_planner.srv import LongitudinalPlan
 from fub_reachability_based_planner.srv import LongitudinalPlanRequest, LongitudinalPlanResponse
 from fub_reachability_based_planner.srv import LateralPlan
 from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
-from fub_reachability_based_planner.planning.longitudinal import LongitudinalPlanner
+from fub_reachability_based_planner.planning.longitudinal import LongitudinalPlanner, LongitudinalPlannerCosts
 from fub_reachability_based_planner.planning.lateral import LateralPlanner, LateralPlannerCosts
 
 
@@ -18,7 +18,7 @@ class PathPlanner:
 
     def __init__(self):
         # initialize planners
-        self.longitudinal_planner = LongitudinalPlanner()
+        self.longitudinal_costs = LongitudinalPlannerCosts()
         self.lateral_costs = LateralPlannerCosts()
         self.lateral_slack_duration = 0
 
@@ -31,10 +31,12 @@ class PathPlanner:
 
     def on_new_config(self, config, level):
         # Configure longitudinal planner
-        self.longitudinal_planner.w_v = config['lon_w_v']
-        self.longitudinal_planner.w_a = config['lon_w_a']
-        self.longitudinal_planner.w_j = config['lon_w_j']
-        self.longitudinal_planner.w_u = config['lon_w_u']
+        self.longitudinal_costs = LongitudinalPlannerCosts(
+            w_v=config['lon_w_v'],
+            w_a=config['lon_w_a'],
+            w_j=config['lon_w_j'],
+            w_u=config['lon_w_u'],
+        )
 
         # Configure lateral planner
         self.lateral_costs = LateralPlannerCosts(
@@ -50,7 +52,10 @@ class PathPlanner:
         return config
 
     def plan_longitudinally(self, req: LongitudinalPlanRequest) -> LongitudinalPlanResponse:
-        return self.longitudinal_planner.plan(req)
+        T = len(req.s) - 1  # TODO: can be part of request
+        planner = self._get_longitudinal_planner(req.dt, T)
+        planner.costs = self.longitudinal_costs
+        return planner.plan(req)
 
     def plan_laterally(self, req: LateralPlanRequest) -> LateralPlanResponse:
         T = len(req.velocities) - 1  # TODO: can be part of request
@@ -59,12 +64,25 @@ class PathPlanner:
         return planner.plan(req)
 
     @lru_cache(maxsize=1)
+    def _get_longitudinal_planner(self, dt: float, T: int) -> LongitudinalPlanner:
+        """
+        Caches planners based on dt and T, so optimization problem is not always recompiled.
+
+        Returns
+        -------
+        LongitudinalPlanner
+            the longitudinal planner for the given discrete time step and planning horizon.
+        """
+        return LongitudinalPlanner(dt, T, self.longitudinal_costs)
+
+    @lru_cache(maxsize=1)
     def _get_lateral_planner(self, dt: float, T: int, Ts: int) -> LateralPlanner:
         """
         Caches planners based on dt, T and Ts, so optimization problem is not always recompiled.
 
         Returns
         -------
+        LateralPlanner
             the lateral planner for the given discrete time step and planning horizon.
         """
         return LateralPlanner(dt, T, Ts, self.lateral_costs)
