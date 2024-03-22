@@ -141,7 +141,11 @@ class LateralPlanner:
             p.z[t].value = dynamics.D[t].dot(z_t)
 
         # Solve problem and pack response
-        self._problem.solve(solver='ECOS', verbose=True)
+        self._problem.solve(
+            solver='ECOS',
+            enforce_dpp=True,
+            verbose=True,
+        )
 
         if not self._problem.status.startswith('optimal'):
             return LateralPlanResponse(

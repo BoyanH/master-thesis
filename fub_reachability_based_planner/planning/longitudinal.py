@@ -96,7 +96,11 @@ class LongitudinalPlanner:
         p.Q_sqrt_dot_x_target.value = p.Q_sqrt.value @ x_target
 
         # Solve problem and pack response
-        self._problem.solve(solver='ECOS', verbose=True)
+        self._problem.solve(
+            solver='ECOS',
+            enforce_dpp=True,
+            verbose=True,
+        )
 
         if not self._problem.status.startswith('optimal'):
             return LongitudinalPlanResponse(
