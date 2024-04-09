@@ -81,10 +81,16 @@
             <arg name="nodelet_manager"  value="/$(arg nodelet_manager)" />
         </include>
 
+        <!-- Controller with custom parameters -->
         <include file="$(find fub_controller)/launch/ControllerMig.launch" ns="control">
             <arg name="use_nodelets"     value="$(arg use_nodelets)" />
             <arg name="nodelet_manager"  value="/$(arg nodelet_manager)" />
         </include>
+        <rosparam
+                command="load"
+                file="$(find fub_reachability_based_planner)/params/pidController.yaml"
+                ns="/control/fub_controller_mig/PathFollowing"
+        />
 
         <!-- obstacle prediction -->
         <include file="$(find fub_obstacle_prediction)/launch/ObstaclePrediction.launch">
