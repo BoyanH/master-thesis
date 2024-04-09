@@ -6,7 +6,6 @@ and better showcases the structure used for the implementation.
 
 import cvxpy as cp
 import numpy as np
-import scipy as sp
 from dataclasses import dataclass
 from typing import Optional, List
 from fub_reachability_based_planner.srv import LongitudinalPlanRequest, LongitudinalPlanResponse
@@ -177,8 +176,7 @@ class LongitudinalPlanner:
             the matrix square root of the
             diagonal matrix constructed from given cost weights.
         """
-        cost_matrix = np.diag(costs)
-        return sp.linalg.sqrtm(cost_matrix)
+        return np.diag(np.sqrt(costs))
 
 
 class _OptimizationProblemVariables:

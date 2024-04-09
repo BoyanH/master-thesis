@@ -44,6 +44,10 @@ class PathPlanner:
             w_theta=config['lat_w_theta'],
             w_kappa=config['lat_w_kappa'],
             w_d_kappa=config['lat_w_d_kappa'],
+            fw_d=config['lat_fw_d'],
+            fw_theta=config['lat_fw_theta'],
+            fw_kappa=config['lat_fw_kappa'],
+            fw_d_kappa=config['lat_fw_d_kappa'],
             w_u=config['lat_w_u'],
             w_slack=config['lat_w_slack'],
         )

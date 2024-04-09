@@ -23,9 +23,7 @@ For CVXPY, see:
 """
 
 import numpy as np
-import scipy as sp
 import cvxpy as cp
-import scipy.linalg
 from typing import Tuple, List, Optional
 from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
 from dataclasses import dataclass
@@ -42,6 +40,12 @@ class LateralPlannerCosts:
     w_theta: float = 1
     w_kappa: float = 1
     w_d_kappa: float = 1
+
+    # Final state cost weights
+    fw_d: float = 1
+    fw_theta: float = 1
+    fw_kappa: float = 1
+    fw_d_kappa: float = 1
 
     # Input cost weights
     w_u: float = 1
@@ -121,6 +125,7 @@ class LateralPlanner:
             for theta in theta_gamma
         ]).T
         p.Q_sqrt_dot_x_target.value = p.Q_sqrt.value @ x_target
+        p.F_sqrt_dot_x_target.value = p.F_sqrt.value @ x_target[:, -1]
 
         # Set system state matrix parameters
         dynamics = self._dynamics_calculator.compute(
@@ -209,6 +214,9 @@ class LateralPlanner:
         # costs for slack variables
         cost += cp.sum_squares(p.S_sqrt @ v.s)
 
+        # final costs
+        cost += cp.sum_squares(p.F_sqrt @ v.x[:, T] - p.F_sqrt_dot_x_target)
+
         return cp.Problem(cp.Minimize(cost), constraints)
 
     def _set_cost_parameters(self, costs: Optional[LateralPlannerCosts]):
@@ -217,6 +225,12 @@ class LateralPlanner:
             costs.w_theta,
             costs.w_kappa,
             costs.w_d_kappa,
+        ])
+        self._params.F_sqrt.value = self._get_cost_matrix_root([
+            costs.fw_d,
+            costs.fw_theta,
+            costs.fw_kappa,
+            costs.fw_d_kappa,
         ])
         self._params.R_sqrt.value = self._get_cost_matrix_root([costs.w_u])
         self._params.S_sqrt.value = self._get_cost_matrix_root([costs.w_slack])
@@ -277,8 +291,7 @@ class LateralPlanner:
             the matrix square root of the
             diagonal matrix constructed from given cost weights.
         """
-        cost_matrix = np.diag(costs)
-        return sp.linalg.sqrtm(cost_matrix)
+        return np.diag(np.sqrt(costs))
 
 
 class _OptimizationProblemParameters:
@@ -319,12 +332,14 @@ class _OptimizationProblemParameters:
         # using matrix square root to formulate a DPP-conform problem
         # See https://www.cvxpy.org/tutorial/advanced/index.html#the-dpp-ruleset
         # TODO: these could be time-variant, as in paper
-        self.Q_sqrt = cp.Parameter((n, n))
-        self.R_sqrt = cp.Parameter((m, m))
+        self.Q_sqrt = cp.Parameter((n, n))  # state costs
+        self.F_sqrt = cp.Parameter((n, n))  # final state costs
+        self.R_sqrt = cp.Parameter((m, m))  # input costs
         # Parameter multiplications is not affine and thus not DPP-conform
         # But we can use a parameter for the result of the product
         # Q(x-x_t) = Qx - Qx_t
         self.Q_sqrt_dot_x_target = cp.Parameter((n, T))
+        self.F_sqrt_dot_x_target = cp.Parameter(n)
         # Slack costs
         self.S_sqrt = cp.Parameter((s, s))
 
