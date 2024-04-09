@@ -166,6 +166,10 @@ class InitialState:
     def yaw_rate(self) -> float:
         return self._state.yaw_rate
 
+    @property
+    def time(self) -> int:
+        return self._state.time_step
+
 
 class GoalRegion:
     """
