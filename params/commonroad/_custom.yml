@@ -9,13 +9,6 @@ reachable_set:
 planning:
   reference_point: REAR
 
-  # Default: 0.01;
-  # Not sufficient for higher curvatures and (lateral) PID controller overshoots.
-  # Or perhaps just numerical issues?
-  # TODO: investigate in more detail...
-  uncertainty_p_lat: 0.1
-  uncertainty_p_lon: 0.1
-
 vehicle:
   ego:
     # Taken from fub_mig/urdf/mig.urdf
