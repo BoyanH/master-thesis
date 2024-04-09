@@ -254,6 +254,9 @@ class ReachabilityAnalyser {
 
     reach::ConfigurationPtr reach_config;
 
+    /// last computed reference path when using reference path freezing
+    std::shared_ptr<geometry::EigenPolyline> last_reference_path_;
+
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
 

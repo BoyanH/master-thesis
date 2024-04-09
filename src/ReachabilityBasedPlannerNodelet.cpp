@@ -32,8 +32,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         subscriber_route_planned =
             nh.subscribe("/planning/lane_route", 10, &ReachabilityBasedPlannerNodelet::onRoutePlanned, this);
         subscriber_obstacles_predicted_ =
-            nh.subscribe("predicted_obstacles", 1, &ReachabilityBasedPlannerNodelet::onObstaclesPredicted, this);
-        subscriber_odometry_ = nh.subscribe("odom", 1, &ReachabilityBasedPlannerNodelet::onOdometryMessage, this);
+            nh.subscribe("/predicted_obstacles", 1, &ReachabilityBasedPlannerNodelet::onObstaclesPredicted, this);
+        subscriber_odometry_ = nh.subscribe("/odom", 1, &ReachabilityBasedPlannerNodelet::onOdometryMessage, this);
         /// Subscribing to Atlas is a bit different
         atlas_receiver_.setup(getNodeHandle(), std::bind(&ReachabilityBasedPlannerNodelet::onNewMap, this,
                                                          std::placeholders::_1, std::placeholders::_2));

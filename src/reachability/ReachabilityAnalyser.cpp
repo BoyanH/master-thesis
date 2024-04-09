@@ -46,8 +46,11 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(
     auto initial_lane = getInitialLane(parameters, rear_axle_position);
     auto route_segments = getRouteSegmentsIncludingInitialLane(parameters, initial_lane);
 
-    analysis.reference_path = std::make_unique<geometry::EigenPolyline>(
-        createReferencePath(initial_lane, route_segments, parameters.map, config_.reference_path_resolution));
+    if (!last_reference_path_  || !config_.freeze_reference_path) {
+        last_reference_path_ = std::make_shared<geometry::EigenPolyline>(
+            createReferencePath(initial_lane, route_segments, parameters.map, config_.reference_path_resolution));
+    }
+    analysis.reference_path = last_reference_path_;
     analysis.coordinate_system = std::make_shared<geometry::CurvilinearCoordinateSystem>(
         *analysis.reference_path
     );

@@ -12,7 +12,7 @@ struct ReachabilityAnalysis {
     ReachabilityAnalysis & operator=(ReachabilityAnalysis &&) noexcept;
 
     reach::ConfigurationPtr reach_config;
-    std::unique_ptr<geometry::EigenPolyline> reference_path;
+    std::shared_ptr<geometry::EigenPolyline> reference_path;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> coordinate_system;
     std::unique_ptr<reach::ReachableSet> reachable_set;
 
