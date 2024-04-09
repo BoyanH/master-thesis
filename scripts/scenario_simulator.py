@@ -261,7 +261,7 @@ class ScenarioSimulator(rospy.SubscribeListener):
         """
         self.assert_scenario_has_been_loaded()
 
-        self.simulation_step = 0
+        self.simulation_step = self.planning_problem.initial_time_step
 
         # Reset goals and trajectory to ensure the car will stay still
         self.goal_publisher.publish(self.planning_problem.fub_initial_pose_as_goal)
