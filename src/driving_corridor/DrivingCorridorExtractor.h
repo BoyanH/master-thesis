@@ -21,21 +21,23 @@ class DrivingCorridorExtractor {
     /**
      * Simply delegates to extractLongitudinal with the corresponding reach::ReachAnalysis
      */
-    static coroutine::Generator<DrivingCorridor> extractLongitudinal(const reach::ReachableSet & reachable_set);
+    static coroutine::Generator<DrivingCorridor> extractLongitudinal(const reach::ReachableSet & reachable_set,
+                                                                     int threshold_pre_dfs);
 
     /**
      * Yields longitudinal driving corridors, better ones first.
      * The returned object can (and should) be simply iterated using `for (auto & dc : result) {...}`.
      * Uses lazy evaluation, i.e. the next driving corridor will only be computed when the iterator is advanced.
      */
-    static coroutine::Generator<DrivingCorridor> extractLongitudinal(const reach::ReachAnalysis & analysis);
+    static coroutine::Generator<DrivingCorridor> extractLongitudinal(const reach::ReachAnalysis & analysis,
+                                                                     int threshold_pre_dfs);
 
     /**
      * Similarly to extractLongitudinal, yields lateral driving corridors based on
      * a previously extracted longitudinal driving corridor and a plan for driving on it.
      */
     static coroutine::Generator<DrivingCorridor> extractLateral(const DrivingCorridor & corridor,
-                                                                const LongitudinalPlan & plan);
+                                                                const LongitudinalPlan & plan, int threshold_pre_dfs);
 
    private:
     /**
@@ -60,7 +62,7 @@ class DrivingCorridorExtractor {
     /**
      * Yields the paths, shortest first, from a root node in `roots` to a leaf node.
      */
-    static coroutine::Generator<DrivingCorridor> yieldShortestPaths(const CCGraphNodePtr & root);
+    static coroutine::Generator<DrivingCorridor> yieldShortestPaths(const CCGraphNodePtr & root, int threshold_pre_dfs);
 
     /**
      * Constructs a driving corridor from a leaf node by
@@ -102,13 +104,14 @@ class DrivingCorridorExtractor {
      * Implementation of extractLongitudinal
      */
     static void extractLongitudinalImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
-                                                  const reach::ReachAnalysis & analysis);
+                                                  const reach::ReachAnalysis & analysis, int threshold_pre_dfs);
 
     /**
      * Implementation of extractLateral
      */
     static void extractLateralImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
-                                             const DrivingCorridor & corridor, const LongitudinalPlan & plan);
+                                             const DrivingCorridor & corridor, const LongitudinalPlan & plan,
+                                             int threshold_pre_dfs);
 
     /**
      * Implementation of yieldLongitudinalCCGraphRoots
@@ -125,6 +128,7 @@ class DrivingCorridorExtractor {
     /**
      * Implementation of yieldShortestPaths
      */
-    static void yieldShortestPathsImplementation(coroutine::Yield<DrivingCorridor> yield, const CCGraphNodePtr & root);
+    static void yieldShortestPathsImplementation(coroutine::Yield<DrivingCorridor> yield, const CCGraphNodePtr & root,
+                                                 int threshold_pre_dfs);
 };
 }  // namespace fub_reachability_based_planner::driving_corridor

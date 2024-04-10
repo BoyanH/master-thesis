@@ -128,7 +128,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
     int remaining_corridors = config_.max_corridors;
     LongitudinalPlanResponse lon_plan;
     LateralPlanResponse lat_plan;
-    auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*analysis.reachable_set);
+    auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*analysis.reachable_set,
+                                                                                            config_.max_nodes_pre_dfs);
     for (auto & lon_corridor : lon_dc_generator) {
         analysis.lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
         remaining_corridors--;
@@ -140,8 +141,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
             continue;
         }
 
-        auto lat_dc_generator =
-            driving_corridor::DrivingCorridorExtractor::extractLateral(lon_corridor, lon_plan.positions);
+        auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(
+            lon_corridor, lon_plan.positions, config_.max_nodes_pre_dfs);
         for (auto & lat_corridor : lat_dc_generator) {
             ROS_INFO("Found lateral corridor.");
             analysis.lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
