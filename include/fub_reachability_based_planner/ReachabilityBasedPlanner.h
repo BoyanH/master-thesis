@@ -47,7 +47,24 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) override;
 
    private:
-    fub_trajectory_msgs::TrajectoryPtr createTrajectory(
+    /**
+     * Uses the reachability analysis to extract driving corridors
+     * and use these as constraints to a convex optimization problem.
+     * 1. Extract longitudinal driving corridor
+     * 2. Plan longitudinally
+     * 3. Extract lateral driving corridor
+     * 4. Plan laterally
+     *
+     * Then uses the planning parameters to create
+     * a trajectory based on the longitudinal and lateral plan.
+     *
+     * Assigns the extracted corridors to the reachability analysis, so they can be visualized.
+     */
+    fub_trajectory_msgs::TrajectoryPtr planViaReachabilityAnalysis(
+        const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+        reachability::ReachabilityAnalysis & analysis);
+
+    static fub_trajectory_msgs::TrajectoryPtr createTrajectory(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponse & lon_plan,
         const LateralPlanResponse & lat_plan);
@@ -65,9 +82,6 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
     /// pointers to algorithm implementations
     std::unique_ptr<reachability::ReachabilityAnalyser> reachability_analyser;
     std::unique_ptr<planning::LQOptimizationPlanner> planner;
-
-    /// pointers to algorithm results
-    std::shared_ptr<reachability::ReachabilityAnalysis> reachability_analysis;
 
     /// pointers to visualization implementations
     std::shared_ptr<reachability::ReachabilityVisualiser> reachability_visualizer;

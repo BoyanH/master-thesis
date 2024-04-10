@@ -1,16 +1,16 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlanner.h>
+#include <fub_trajectory_msgs/Trajectory.h>
+#include <geometry/curvilinear_coordinate_system.h>
 #include <ros/package.h>
+#include <reachset/data_structure/configuration.hpp>
 #include "coroutine/collectors.h"
 #include "driving_corridor/DrivingCorridorExtractor.h"
+#include "fub_reachability_based_planner/LateralPlanResponse.h"
+#include "fub_reachability_based_planner/LongitudinalPlanResponse.h"
 #include "reachability/NullReachabilityVisualiser.h"
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "reachability/ReachabilityVisualiser.h"
-#include <fub_trajectory_msgs/Trajectory.h>
-#include "fub_reachability_based_planner/LongitudinalPlanResponse.h"
-#include "fub_reachability_based_planner/LateralPlanResponse.h"
-#include <geometry/curvilinear_coordinate_system.h>
-#include <reachset/data_structure/configuration.hpp>
 
 namespace fub_reachability_based_planner {
 
@@ -96,56 +96,66 @@ void ReachabilityBasedPlanner::update(const fub_trajectory_planner::TrajectoryPl
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters) {
-    fub_trajectory_msgs::TrajectoryPtr trajectory;
+    // Compute reachability analysis
+    std::shared_ptr<reachability::ReachabilityAnalysis> analysis;
     try {
-        ROS_INFO("Started reachability analysis.");
-        reachability_analysis = std::make_unique<reachability::ReachabilityAnalysis>(
+        ROS_INFO("Started reachability analysis...");
+        analysis = std::make_shared<reachability::ReachabilityAnalysis>(
             reachability_analyser->compute(parameters, base_config_));
-        ROS_INFO("Finished reachability analysis.");
-        LongitudinalPlanResponse lon_plan;
-        LateralPlanResponse  lat_plan;
-
-        auto lon_dc_generator =
-            driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*reachability_analysis->reachable_set);
-
-        for (auto & lon_corridor : lon_dc_generator) {
-            reachability_analysis->lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
-            ROS_INFO("Found longitudinal corridor.");
-            lon_plan = planner->planLongitudinally(parameters, base_config_, config_, *reachability_analysis);
-            ROS_INFO("Planned longitudinally.");
-
-            if (!lon_plan.success) {
-                continue;
-            }
-
-            auto lat_dc_generator =
-                driving_corridor::DrivingCorridorExtractor::extractLateral(lon_corridor, lon_plan.positions);
-            for (auto & lat_corridor : lat_dc_generator) {
-                ROS_INFO("Found lateral corridor.");
-                reachability_analysis->lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
-
-                lat_plan = planner->planLaterally(lon_plan, parameters, config_, *reachability_analysis);
-                ROS_INFO("Planned laterally.");
-                if (lat_plan.success) {
-                    trajectory = createTrajectory(parameters, *reachability_analysis, lon_plan, lat_plan);
-                    break;
-                }
-            }
-            break;
-        }
-
-        if (lat_plan.success) {
-            // TODO
-            ROS_WARN("Nice, we got a planned path!");
-        }
+        ROS_INFO("Completed reachability analysis.");
     } catch (std::exception & ex) {
-        ROS_ERROR("Path planning failed: %s", ex.what());
+        ROS_ERROR("Reachability analysis failed: %s", ex.what());
+        return {};
     }
 
-    reachability_visualizer->visualize(reachability_analysis);
+    // Plan in computed reachable sets by extracting driving corridors
+    // and using them as constraints in a convex optimization problem.
+    fub_trajectory_msgs::TrajectoryPtr trajectory;
+    try {
+        trajectory = planViaReachabilityAnalysis(parameters, *analysis);
+    } catch (std::exception & ex) {
+        ROS_ERROR("Path planning via reachability analysis failed: %s", ex.what());
+    }
+
+    reachability_visualizer->visualize(analysis);
 
     return trajectory;
 }
+
+fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachabilityAnalysis(
+    const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    reachability::ReachabilityAnalysis & analysis) {
+    LongitudinalPlanResponse lon_plan;
+    LateralPlanResponse lat_plan;
+    auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*analysis.reachable_set);
+    for (auto & lon_corridor : lon_dc_generator) {
+        analysis.lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
+        ROS_INFO("Found longitudinal corridor.");
+        lon_plan = planner->planLongitudinally(parameters, base_config_, config_, analysis);
+        ROS_INFO("Planned longitudinally.");
+
+        if (!lon_plan.success) {
+            continue;
+        }
+
+        auto lat_dc_generator =
+            driving_corridor::DrivingCorridorExtractor::extractLateral(lon_corridor, lon_plan.positions);
+        for (auto & lat_corridor : lat_dc_generator) {
+            ROS_INFO("Found lateral corridor.");
+            analysis.lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
+
+            lat_plan = planner->planLaterally(lon_plan, parameters, config_, analysis);
+            ROS_INFO("Planned laterally.");
+            if (lat_plan.success) {
+                return createTrajectory(parameters, analysis, lon_plan, lat_plan);
+            }
+        }
+    }
+
+    ROS_ERROR("Couldn't find a feasible plan.");
+    return {};
+}
+
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponse & lon_plan,
@@ -205,11 +215,11 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         double virtual_front_wheel_angle = 0;
         auto wheelbase = analysis.reach_config->config_vehicle.ego.wheelbase;
         if (rear_axle_curvature != 0) {
-            virtual_front_wheel_angle = std::copysign(std::atan(wheelbase*rear_axle_curvature) , rear_axle_curvature);
+            virtual_front_wheel_angle = std::copysign(std::atan(wheelbase * rear_axle_curvature), rear_axle_curvature);
             auto front_axle_curvature = std::sin(virtual_front_wheel_angle) / wheelbase;
 
-            front_axle_velocity = rear_axle_velocity * (rear_axle_curvature/front_axle_curvature);
-            front_axle_acceleration = rear_axle_acceleration * (rear_axle_curvature/front_axle_curvature);
+            front_axle_velocity = rear_axle_velocity * (rear_axle_curvature / front_axle_curvature);
+            front_axle_acceleration = rear_axle_acceleration * (rear_axle_curvature / front_axle_curvature);
         }
 
         auto vector_to_front_axle = tf2::quatRotate(orientation, {wheelbase, 0, 0});
@@ -217,12 +227,12 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         point.pose.position.x = front_axle_position.x();
         point.pose.position.y = front_axle_position.y();
 
-        point.velocity.linear.x = std::cos(virtual_front_wheel_angle)*front_axle_velocity;
-        point.velocity.linear.y = std::sin(virtual_front_wheel_angle)*front_axle_velocity;
+        point.velocity.linear.x = std::cos(virtual_front_wheel_angle) * front_axle_velocity;
+        point.velocity.linear.y = std::sin(virtual_front_wheel_angle) * front_axle_velocity;
 
         // TODO: Does this need to be set? What about angular velocities?
-        point.acceleration.linear.x = std::cos(virtual_front_wheel_angle)*front_axle_acceleration;
-        point.acceleration.linear.y = std::sin(virtual_front_wheel_angle)*front_axle_acceleration;
+        point.acceleration.linear.x = std::cos(virtual_front_wheel_angle) * front_axle_acceleration;
+        point.acceleration.linear.y = std::sin(virtual_front_wheel_angle) * front_axle_acceleration;
 
         point.time_from_start = ros::Duration(static_cast<double>(idx) * dt);
 
