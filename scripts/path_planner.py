@@ -21,7 +21,6 @@ class PathPlanner:
         self.longitudinal_costs = LongitudinalPlannerCosts()
         self.lateral_costs = LateralPlannerCosts()
         self.lateral_slack_duration = 0
-        self.lateral_target_margin = 0
 
         # advertise services
         rospy.Service('/path_plan/longitudinal', LongitudinalPlan, self.plan_longitudinally)
@@ -50,11 +49,9 @@ class PathPlanner:
             fw_kappa=config['lat_fw_kappa'],
             fw_d_kappa=config['lat_fw_d_kappa'],
             w_u=config['lat_w_u'],
-            w_margin=config['lat_w_margin'],
             w_slack=config['lat_w_slack'],
         )
         self.lateral_slack_duration = config['lat_slack_duration']
-        self.lateral_target_margin = config['lat_target_margin']
 
         return config
 
@@ -68,7 +65,6 @@ class PathPlanner:
         T = len(req.velocities) - 1  # TODO: can be part of request
         planner = self._get_lateral_planner(req.dt, T, self.lateral_slack_duration)
         planner.costs = self.lateral_costs
-        planner.target_margin = self.lateral_target_margin
         return planner.plan(req)
 
     @lru_cache(maxsize=1)
