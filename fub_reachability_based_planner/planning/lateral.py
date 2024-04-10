@@ -50,6 +50,9 @@ class LateralPlannerCosts:
     # Input cost weights
     w_u: float = 1
 
+    # Cost of being closer to reachability border
+    w_margin: float = 1
+
     # Slack variables cost
     w_slack: float = 1000
 
@@ -60,6 +63,7 @@ class LateralPlanner:
             dt: float,
             T: int,
             Ts: int,
+            target_margin: int = 0,
             costs: Optional[LateralPlannerCosts] = None,
     ):
         """
@@ -83,6 +87,7 @@ class LateralPlanner:
         self._problem = self._build_problem(T, Ts, self._vars, self._params)
 
         self._costs = costs or LateralPlannerCosts()
+        self._target_margin = target_margin
         self._set_cost_parameters(self._costs)
 
     @property
@@ -96,6 +101,14 @@ class LateralPlanner:
 
         self._costs = costs
         self._set_cost_parameters(costs)
+
+    @property
+    def target_margin(self) -> int:
+        return self._target_margin
+
+    @target_margin.setter
+    def target_margin(self, margin: int):
+        self._target_margin = margin
 
     def plan(self, req: 'LateralPlanRequest') -> 'LateralPlanResponse':
         theta_initial = req.theta_initial
@@ -126,6 +139,7 @@ class LateralPlanner:
         ]).T
         p.Q_sqrt_dot_x_target.value = p.Q_sqrt.value @ x_target
         p.F_sqrt_dot_x_target.value = p.F_sqrt.value @ x_target[:, -1]
+        p.M_sqrt_dot_m_target.value = p.M_sqrt.value @ np.array([self._target_margin])
 
         # Set system state matrix parameters
         dynamics = self._dynamics_calculator.compute(
@@ -156,6 +170,8 @@ class LateralPlanner:
             return LateralPlanResponse(
                 success=False,
             )
+
+        print(f'margin: {self._vars.margin.value}')
 
         v = self._vars
         orientations = self._normalize_orientations(v.x.value[1])
@@ -195,8 +211,8 @@ class LateralPlanner:
 
             # corridor constraints
             # TODO: should be d1, d2, d3
-            constraints.append(v.x[0, t+1] >= p.d_min[t] - slack)
-            constraints.append(v.x[0, t+1] <= p.d_max[t] + slack)
+            constraints.append(v.x[0, t+1] >= p.d_min[t] - slack + v.margin[:, t])
+            constraints.append(v.x[0, t+1] <= p.d_max[t] + slack - v.margin[:, t])
 
             # curvature constraints
             constraints.append(v.x[2, t+1] >= p.kappa_min[t] - slack)
@@ -210,6 +226,9 @@ class LateralPlanner:
             # See comments in parameter definition. This is just a quadratic form, reformulated to be DPP-compliant.
             cost += cp.sum_squares(p.Q_sqrt @ v.x[:, t+1] - p.Q_sqrt_dot_x_target[:, t])
             cost += cp.sum_squares(p.R_sqrt @ v.u[:, t])
+
+            # cost for lesser margin to reachability border
+            cost += cp.sum_squares(p.M_sqrt @ v.margin[:, t] * 5 - p.M_sqrt_dot_m_target)
 
         # costs for slack variables
         cost += cp.sum_squares(p.S_sqrt @ v.s)
@@ -233,6 +252,7 @@ class LateralPlanner:
             costs.fw_d_kappa,
         ])
         self._params.R_sqrt.value = self._get_cost_matrix_root([costs.w_u])
+        self._params.M_sqrt.value = self._get_cost_matrix_root([costs.w_margin])
         self._params.S_sqrt.value = self._get_cost_matrix_root([costs.w_slack])
 
     @classmethod
@@ -340,6 +360,10 @@ class _OptimizationProblemParameters:
         # Q(x-x_t) = Qx - Qx_t
         self.Q_sqrt_dot_x_target = cp.Parameter((n, T))
         self.F_sqrt_dot_x_target = cp.Parameter(n)
+
+        # Cost for being closer to reachability border
+        self.M_sqrt = cp.Parameter((1, 1))
+        self.M_sqrt_dot_m_target = cp.Parameter(1)
         # Slack costs
         self.S_sqrt = cp.Parameter((s, s))
 
@@ -364,6 +388,8 @@ class _OptimizationProblemVariables:
         self.u = cp.Variable((m, T))
         # slack
         self.s = cp.Variable(s, nonneg=True)
+        # margin
+        self.margin = cp.Variable((1, T), nonneg=True)
 
 
 @dataclass
