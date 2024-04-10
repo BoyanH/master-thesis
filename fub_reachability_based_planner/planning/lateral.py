@@ -199,12 +199,12 @@ class LateralPlanner:
             constraints.append(v.x[0, t+1] <= p.d_max[t] + slack)
 
             # curvature constraints
-            constraints.append(v.x[2, t+1] >= p.kappa_min[t] - slack)
-            constraints.append(v.x[2, t+1] <= p.kappa_max[t] + slack)
+            constraints.append(v.x[2, t+1] >= p.kappa_min[t])
+            constraints.append(v.x[2, t+1] <= p.kappa_max[t])
 
             # curvature rate constraints
-            constraints.append(v.x[3, t+1] >= p.d_kappa_min - slack)
-            constraints.append(v.x[3, t+1] <= p.d_kappa_max + slack)
+            constraints.append(v.x[3, t+1] >= p.d_kappa_min)
+            constraints.append(v.x[3, t+1] <= p.d_kappa_max)
 
             # quadratic costs
             # See comments in parameter definition. This is just a quadratic form, reformulated to be DPP-compliant.
