@@ -125,11 +125,13 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachabilityAnalysis(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     reachability::ReachabilityAnalysis & analysis) {
+    int remaining_corridors = config_.max_corridors;
     LongitudinalPlanResponse lon_plan;
     LateralPlanResponse lat_plan;
     auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*analysis.reachable_set);
     for (auto & lon_corridor : lon_dc_generator) {
         analysis.lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
+        remaining_corridors--;
         ROS_INFO("Found longitudinal corridor.");
         lon_plan = planner->planLongitudinally(parameters, base_config_, config_, analysis);
         ROS_INFO("Planned longitudinally.");
@@ -143,11 +145,16 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
         for (auto & lat_corridor : lat_dc_generator) {
             ROS_INFO("Found lateral corridor.");
             analysis.lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
+            remaining_corridors--;
 
             lat_plan = planner->planLaterally(lon_plan, parameters, config_, analysis);
             ROS_INFO("Planned laterally.");
             if (lat_plan.success) {
                 return createTrajectory(parameters, analysis, lon_plan, lat_plan);
+            }
+
+            if (remaining_corridors <= 0) {
+                return {};
             }
         }
     }
