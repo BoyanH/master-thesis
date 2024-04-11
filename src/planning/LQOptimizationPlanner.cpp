@@ -140,8 +140,6 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
         curvature_constraint.min = -max_ego_curvature_at_v;
         curvature_constraint.max = max_ego_curvature_at_v;
         req.kappa.emplace_back(curvature_constraint);
-
-        // TODO: Initial curvature might be higher that that. Have to allow for higher values here...
     }
 
     for (auto & step : *analysis.lat_corridor) {
