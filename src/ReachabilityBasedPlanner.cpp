@@ -174,8 +174,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
 
     auto dt = analysis.reach_config->planning().dt;
     fub_trajectory_msgs::TrajectoryPtr trajectory_msg = boost::make_shared<fub_trajectory_msgs::Trajectory>();
-    // TODO: not hard-coded
-    trajectory_msg->header.frame_id = "map";
+    trajectory_msg->header.frame_id = parameters.start->header.frame_id;
+    trajectory_msg->child_frame_id = parameters.start->child_frame_id;
 
     fub_trajectory_msgs::TrajectoryPoint start_position;
     start_position.pose = parameters.start->pose.pose;
