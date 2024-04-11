@@ -148,7 +148,7 @@ class LateralPlanner:
         self._problem.solve(
             solver='ECOS',
             enforce_dpp=True,
-            verbose=True,
+            verbose=False,
         )
 
         if not self._problem.status.startswith('optimal'):
