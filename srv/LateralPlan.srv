@@ -23,8 +23,6 @@ float64 kappa_initial
 RangeConstraint[] kappa
 # Min/Max rate of change of kappa
 RangeConstraint d_kappa
-# Reference path curvature
-float64[] kappa_gamma
 
 ---
 bool success

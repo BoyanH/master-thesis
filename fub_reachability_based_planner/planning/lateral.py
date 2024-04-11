@@ -106,7 +106,6 @@ class LateralPlanner:
         # TODO: pass kapa_initial as first value of kappa, as we do for d?
         _, *kappa = req.kappa
         d_kappa = req.d_kappa
-        kappa_gamma = req.kappa_gamma
 
         # Set constraint parameters
         theta_gamma, theta_initial = self._get_continuous_orientations(theta_gamma, theta_initial)
