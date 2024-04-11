@@ -25,6 +25,7 @@ class StationaryInitialPose(Odometry):
         super().__init__()
 
         self.header.frame_id = 'map'
+        self.child_frame_id = 'base_link'
 
         self.pose.pose.position = Point(*initial_state.position)
         self.pose.pose.orientation = Quaternion(initial_state.orientation)

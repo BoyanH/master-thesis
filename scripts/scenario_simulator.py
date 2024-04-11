@@ -265,14 +265,14 @@ class ScenarioSimulator(rospy.SubscribeListener):
 
         # Reset goals and trajectory to ensure the car will stay still
         self.goal_publisher.publish(self.planning_problem.fub_initial_pose_as_goal)
-        self.path_publisher.publish(Trajectory())
+        self.path_publisher.publish(self.empty_trajectory())
         self.initial_pose_srv(self.planning_problem.fub_stationary_initial_pose)
 
         # Recreate simulation timer, as the discrete time step could have changed
         if self.simulation_timer:
             self.simulation_timer.shutdown()
         self.simulation_timer = rospy.Timer(rospy.Duration.from_sec(self.scenario.dt), self.on_simulation_timer_tick)
-        # Timer without a running clock is useless
+        # Without a running clock, vehicle is not visualized properly.
         self.enforce_clock_running()
 
         # Start scenario if needed, mark status.
@@ -377,6 +377,13 @@ class ScenarioSimulator(rospy.SubscribeListener):
         """
         rospy.wait_for_service(name)
         return rospy.ServiceProxy(name, service_class)
+
+    @classmethod
+    def empty_trajectory(cls):
+        trajectory = Trajectory()
+        trajectory.header.frame_id = 'map'
+        trajectory.child_frame_id = 'base_link'
+        return trajectory
 
 
 if __name__ == '__main__':
