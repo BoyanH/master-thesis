@@ -46,6 +46,12 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
         s_max = std::max(s_max, position.max);
     }
 
+    // Compute max velocity constraint based on reference path curvature,
+    // corresponding centripetal acceleration and max configured lateral acceleration.
+    // Alternatively, this can be done via max total acceleration (friction circle).
+    // The value is used in the reference velocity, so that the problem isn't suddenly
+    // infeasible when a new road section with tighter corners is entered. This would
+    // otherwise be the case, since we are using **one hard velocity constraint** for all time steps.
     double max_velocity_for_curvature = std::numeric_limits<double>::infinity();
     if (config.consider_curvature_in_lon_plan) {
         auto [min_signed_curvature, max_signed_curvature] =
@@ -102,7 +108,7 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     req.d_kappa.max = max_ego_curvature_rate;
 
     auto & cvln_coordinate_system = analysis.coordinate_system;
-    double ref_path_orientation;
+    double ref_path_orientation = 0;
     bool reached_projection_domain_border = false;
     for (auto & s : longitudinal_plan.positions) {
         // reference path orientation -- theta_gamma
@@ -112,6 +118,15 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
                 ref_path_orientation = std::atan2(tangent.y(), tangent.x());
             } catch (std::invalid_argument & e) {
                 // Outside of projection domain
+
+                if (req.theta_gamma.empty()) {
+                    // If no orientations were determined yet, it must be that the initial position
+                    // in the longitudinal plan is outside the projection domain border.
+                    // This should never happen if the longitudinal planning constraints are correct.
+                    throw std::runtime_error(
+                        "First position in longitudinal plan is outside the projection domain border!");
+                }
+
                 reached_projection_domain_border = true;
                 ROS_WARN("Reached projection domain border. Assuming constant reference path orientation from now on.");
             }

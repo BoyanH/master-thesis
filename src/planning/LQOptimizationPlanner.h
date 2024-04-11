@@ -38,6 +38,13 @@ class LQOptimizationPlanner {
     /**
      * Computes the parameters for the longitudinal planning optimization problem
      * and delegates solving to the corresponding ROS service, i.e. python implementation.
+     *
+     * Planning (optimizing) for 90% of the allowed velocity, based on reference path curvature,
+     * configuration and speed limit. We call this the reference velocity.
+     * Using the same values from the reachability analysis
+     * as hard velocity constraints. With conservative enough speed limits and accelerations
+     * used to compute the reference velocity, there should be enough room for a
+     * feasible lateral plan.
      */
     LongitudinalPlan::Response planLongitudinally(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
@@ -48,6 +55,9 @@ class LQOptimizationPlanner {
     /**
      * Computes the parameters for the lateral planning optimization problem
      * and delegates solving to the corresponding ROS service, i.e. python implementation.
+     * Currently using the same lateral acceleration constraints that were used to determine
+     * the reference velocity in the longitudinal plan. If this ever leads to infeasible
+     * plans, consider using more conservative values longitudinally and less so laterally.
      */
     LateralPlan::Response planLaterally(const LongitudinalPlanResponse & longitudinal_plan,
                                         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
