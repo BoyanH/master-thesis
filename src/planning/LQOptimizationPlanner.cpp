@@ -132,9 +132,10 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     req.jerks = longitudinal_plan.jerks;
     req.jounces = longitudinal_plan.jounces;
     for (auto & v : longitudinal_plan.velocities) {
-        // TODO: describe alternative
-        // TODO: It's possible that max lateral acceleration is too low...
         // Compute maximum curvature based on centripetal acceleration and set a_lat_max value
+        // TODO: Can alternatively use friction circle,
+        //       i.e. compute from maximum total acceleration and centripetal acceleration.
+        //       The current setting is easier to debug in the early stages of the planner's implementation.
         auto max_ego_curvature_at_v = std::min(a_lat_max / (std::pow(v + 0.001, 2)), max_ego_curvature);
         RangeConstraint curvature_constraint;
         curvature_constraint.min = -max_ego_curvature_at_v;
