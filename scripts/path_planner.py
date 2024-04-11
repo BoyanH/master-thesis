@@ -30,6 +30,11 @@ class PathPlanner:
         Server(LQOptimizationConfig, self.on_new_config)
 
     def on_new_config(self, config, level):
+        """
+        Stores the configured parameters, which will be used
+        the next time the path_plan service is used.
+        """
+
         # Configure longitudinal planner
         self.longitudinal_costs = LongitudinalPlannerCosts(
             w_v=config['lon_w_v'],
