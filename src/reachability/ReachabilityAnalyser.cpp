@@ -234,8 +234,7 @@ void ReachabilityAnalyser::setInitialPosition(const nav_msgs::Odometry & odometr
     auto wheelbase_length = reach_config.vehicle().ego.wheelbase;
     double front_axle_center_point_velocity = std::sqrt(std::pow(linear_twist.x, 2) + std::pow(linear_twist.y, 2));
     double virtual_front_wheel_angle = 0;
-    // TODO: robuster
-    if (front_axle_center_point_velocity != 0) {
+    if (front_axle_center_point_velocity > 0.1) {
         virtual_front_wheel_angle = std::asin((wheelbase_length * yaw_rate)/front_axle_center_point_velocity);
     }
     double rear_axle_center_point_velocity = front_axle_center_point_velocity * cos(virtual_front_wheel_angle);
