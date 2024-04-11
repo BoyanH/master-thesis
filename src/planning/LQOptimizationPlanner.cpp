@@ -94,7 +94,6 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     auto max_steering_angle = config.max_steering_angle;
     auto max_steering_velocity = config.max_steering_velocity;
     auto max_ego_curvature = std::tan(max_steering_angle) / wheelbase_length;
-    // TODO: Is this ok? Discuss.
     // Linear approximation of maximum curvature rate.
     // It should take the same amount of seconds to reach max_steering_angle with
     // max_steering_velocity, as to reach max_ego_curvature with max_ego_curvature_rate.
