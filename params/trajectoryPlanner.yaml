@@ -17,8 +17,6 @@ max_longitudinal_acceleration: 1.5
 # and              -reach_config.vehicle.ego.a_lat_min
 max_centrifugal_acceleration: 2.0
 
-# TODO: Ask Stephan what this was meant to do,
-#       as well as the soft_brake_acc_fact
 # Used to configure -reach_config.vehicle.ego.a_lon_min
 soft_brake_acc_const: 4.0
 

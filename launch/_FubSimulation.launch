@@ -120,7 +120,7 @@
                     file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
                     ns="/fub_reachability_based_planner/base"
             />
-            <!-- TODO: Or from CLion -->
+            <!-- Or from CLion -->
             <rosparam
                     command="load"
                     file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
