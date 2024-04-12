@@ -2,7 +2,8 @@
 
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_trajectory_planner/TrajectoryPlanner.h>
-#include "planning/LQOptimizationPlanner.h"
+#include "fub_reachability_based_planner/LateralPlanResponse.h"
+#include "fub_reachability_based_planner/LongitudinalPlanResponse.h"
 
 namespace fub_reachability_based_planner {
 
@@ -12,6 +13,9 @@ class ReachabilityAnalyser;
 class ReachabilityAnalysis;
 class ReachabilityVisualiser;
 }  // namespace reachability
+namespace planning {
+class LQOptimizationPlanner;
+}  // namespace planning
 
 /** ReachabilityBasedPlanner class. Contains the general functionality of this package.
  **

@@ -5,8 +5,7 @@
 #include <reachset/data_structure/configuration.hpp>
 #include "coroutine/collectors.h"
 #include "driving_corridor/DrivingCorridorExtractor.h"
-#include "fub_reachability_based_planner/LateralPlanResponse.h"
-#include "fub_reachability_based_planner/LongitudinalPlanResponse.h"
+#include "planning/LQOptimizationPlanner.h"
 #include "reachability/NullReachabilityVisualiser.h"
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
@@ -126,8 +125,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     reachability::ReachabilityAnalysis & analysis) {
     int remaining_corridors = config_.max_corridors;
-    LongitudinalPlanResponse lon_plan;
-    LateralPlanResponse lat_plan;
+    LongitudinalPlan lon_plan;
+    LateralPlan lat_plan;
     auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*analysis.reachable_set,
                                                                                             config_.max_nodes_pre_dfs);
     for (auto & lon_corridor : lon_dc_generator) {
@@ -137,21 +136,21 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
         lon_plan = planner->planLongitudinally(parameters, base_config_, config_, analysis);
         ROS_INFO("Planned longitudinally.");
 
-        if (!lon_plan.success) {
+        if (!lon_plan.response.success) {
             continue;
         }
 
         auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(
-            lon_corridor, lon_plan.positions, config_.max_nodes_pre_dfs);
+            lon_corridor, lon_plan.response.positions, config_.max_nodes_pre_dfs);
         for (auto & lat_corridor : lat_dc_generator) {
             ROS_INFO("Found lateral corridor.");
             analysis.lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
             remaining_corridors--;
 
-            lat_plan = planner->planLaterally(lon_plan, parameters, config_, analysis);
+            lat_plan = planner->planLaterally(lon_plan.response, parameters, config_, analysis);
             ROS_INFO("Planned laterally.");
-            if (lat_plan.success) {
-                return createTrajectory(parameters, analysis, lon_plan, lat_plan);
+            if (lat_plan.response.success) {
+                return createTrajectory(parameters, analysis, lon_plan.response, lat_plan.response);
             }
 
             if (remaining_corridors <= 0) {

@@ -12,7 +12,7 @@
 #include "fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h"
 
 namespace fub_reachability_based_planner::planning {
-LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
+LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
     const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
@@ -76,10 +76,10 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     request.j = base_config.jerk;
 
     longitudinal_planner_client->call(longitudinal_plan);
-    return longitudinal_plan.response;
+    return longitudinal_plan;
 }
 
-LateralPlan::Response LQOptimizationPlanner::planLaterally(
+LateralPlan LQOptimizationPlanner::planLaterally(
     const LongitudinalPlanResponse & longitudinal_plan,
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
@@ -186,7 +186,7 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
         ROS_ERROR("Lateral plan infeasible");
     }
 
-    return lateral_plan.response;
+    return lateral_plan;
 }
 
 void LQOptimizationPlanner::initialize(ros::NodeHandle & node_handle, ros::NodeHandle & /*private_node_handle */) {
