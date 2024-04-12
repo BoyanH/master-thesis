@@ -10,6 +10,7 @@
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "reachability/ReachabilityVisualiser.h"
+#include "fub_reachability_based_planner/PlanningStep.h"
 
 namespace fub_reachability_based_planner {
 
@@ -39,6 +40,8 @@ void ReachabilityBasedPlanner::initialize(ros::NodeHandle & node_handle, ros::No
     dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityBasedPlannerConfig>::CallbackType cb;
     cb = [this](auto && PH1, auto && PH2) { onNewConfig(PH1, PH2); };
     config_server_->setCallback(cb);
+
+    pub_planning_step_ = pnh_.advertise<PlanningStep>("/analytics/planning_step", 1);
 
     // initialize planner
     planner->initialize(node_handle, private_node_handle);
@@ -139,18 +142,22 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
         if (!lon_plan.response.success) {
             continue;
         }
+        auto & lon_plan_response = lon_plan.response.payload;
 
         auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(
-            lon_corridor, lon_plan.response.positions, config_.max_nodes_pre_dfs);
+            lon_corridor, lon_plan_response.positions, config_.max_nodes_pre_dfs);
         for (auto & lat_corridor : lat_dc_generator) {
             ROS_INFO("Found lateral corridor.");
             analysis.lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
             remaining_corridors--;
 
-            lat_plan = planner->planLaterally(lon_plan.response, parameters, config_, analysis);
+            lat_plan = planner->planLaterally(lon_plan_response, parameters, config_, analysis);
             ROS_INFO("Planned laterally.");
             if (lat_plan.response.success) {
-                return createTrajectory(parameters, analysis, lon_plan.response, lat_plan.response);
+                auto & lat_plan_response = lat_plan.response.payload;
+                auto trajectory = createTrajectory(parameters, analysis, lon_plan_response, lat_plan_response);
+                publishPlanningStep(*parameters.start, *trajectory, lon_plan, lat_plan);
+                return trajectory;
             }
 
             if (remaining_corridors <= 0) {
@@ -160,13 +167,14 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
     }
 
     ROS_ERROR("Couldn't find a feasible plan.");
+    publishPlanningStep(*parameters.start);
     return {};
 }
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-    const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponse & lon_plan,
-    const LateralPlanResponse & lat_plan) {
+    const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponsePayload & lon_plan,
+    const LateralPlanResponsePayload & lat_plan) {
     if (lon_plan.positions.size() != lat_plan.positions.size()) {
         throw std::invalid_argument("Longitudinal and lateral plan must have the same number of positions!");
     }
@@ -248,5 +256,27 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
 
     ROS_INFO("Returning trajectory with size %zu", trajectory_msg->trajectory.size());
     return trajectory_msg;
+}
+
+void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & odometry,
+                                                   const fub_trajectory_msgs::Trajectory & trajectory,
+                                                   const LongitudinalPlan & longitudinal_plan,
+                                                   const LateralPlan & lateral_plan) {
+    if (!config_.publish_planning_step) {
+        return;
+    }
+
+    PlanningStep msg;
+    msg.odom = odometry;
+    msg.trajectory = trajectory;
+    msg.longitudinal_plan_request = longitudinal_plan.request.payload;
+    msg.longitudinal_plan_response = longitudinal_plan.response.payload;
+    msg.lateral_plan_request = lateral_plan.request.payload;
+    msg.lateral_plan_response = lateral_plan.response.payload;
+    pub_planning_step_.publish(msg);
+}
+
+void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & odometry) {
+    publishPlanningStep(odometry, {}, {}, {});
 }
 }  // namespace fub_reachability_based_planner

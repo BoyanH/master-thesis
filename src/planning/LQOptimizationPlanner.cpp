@@ -23,17 +23,17 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     }
 
     LongitudinalPlan longitudinal_plan;
-    auto & request = longitudinal_plan.request;
+    auto & req = longitudinal_plan.request.payload;
     auto & config_planning = analysis.reach_config->planning();
-    request.T = config_planning.steps_computation;
-    request.dt = config_planning.dt;
-    request.v_initial = config_planning.v_lon_initial;
+    req.T = config_planning.steps_computation;
+    req.dt = config_planning.dt;
+    req.v_initial = config_planning.v_lon_initial;
 
     auto & vehicle_config = analysis.reach_config->vehicle().ego;
-    request.v.min = vehicle_config.v_lon_min;
-    request.v.max = vehicle_config.v_lon_max;
-    request.a.min = vehicle_config.a_lon_min;
-    request.a.max = vehicle_config.a_lon_max;
+    req.v.min = vehicle_config.v_lon_min;
+    req.v.max = vehicle_config.v_lon_max;
+    req.a.min = vehicle_config.a_lon_min;
+    req.a.max = vehicle_config.a_lon_max;
 
     double s_min = 0;
     double s_max = 0;
@@ -41,7 +41,7 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
         RangeConstraint position;
         position.min = getMinReachNodeValueByKey(step, &reach::ReachNode::p_lon_min);
         position.max = getMaxReachNodeValueByKey(step, &reach::ReachNode::p_lon_max);
-        request.s.emplace_back(position);
+        req.s.emplace_back(position);
 
         s_min = std::min(s_min, position.min);
         s_max = std::max(s_max, position.max);
@@ -63,7 +63,7 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     }
 
     // initial positions as first s constraint
-    auto & s_0 = request.s.at(0);
+    auto & s_0 = req.s.at(0);
     s_0.min = config_planning.p_lon_initial;
     s_0.max = s_0.min;
 
@@ -71,16 +71,16 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     auto route_v_ref =
         determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
     // Plan for 90% of speed limit
-    request.v_ref = 0.9 * std::min({route_v_ref, base_config.constant_speed_limit, max_velocity_for_curvature});
+    req.v_ref = 0.9 * std::min({route_v_ref, base_config.constant_speed_limit, max_velocity_for_curvature});
     // jerk
-    request.j = base_config.jerk;
+    req.j = base_config.jerk;
 
     longitudinal_planner_client->call(longitudinal_plan);
     return longitudinal_plan;
 }
 
 LateralPlan LQOptimizationPlanner::planLaterally(
-    const LongitudinalPlanResponse & longitudinal_plan,
+    const LongitudinalPlanResponsePayload & longitudinal_plan,
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
     const reachability::ReachabilityAnalysis & analysis) {
@@ -90,7 +90,7 @@ LateralPlan LQOptimizationPlanner::planLaterally(
     }
 
     LateralPlan lateral_plan;
-    auto & req = lateral_plan.request;
+    auto & req = lateral_plan.request.payload;
 
     auto & config_planning = analysis.reach_config->planning();
     req.T = config_planning.steps_computation;
