@@ -28,10 +28,6 @@ from typing import Tuple, List, Optional
 from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
 from dataclasses import dataclass
 
-# TODO:
-#   * Implement reference path orientation interpolation as in paper
-#   * Clean up request parameters and variable handling (T vs T+1 values).
-
 
 @dataclass(frozen=True)
 class LateralPlannerCosts:
@@ -99,11 +95,9 @@ class LateralPlanner:
 
     def plan(self, req: 'LateralPlanRequest') -> 'LateralPlanResponse':
         theta_initial = req.theta_initial
-        # TODO: same as below...
         _, *theta_gamma = req.theta_gamma
         d_0, *d = req.d
         kappa_initial = req.kappa_initial
-        # TODO: pass kapa_initial as first value of kappa, as we do for d?
         _, *kappa = req.kappa
         d_kappa = req.d_kappa
 
@@ -140,7 +134,10 @@ class LateralPlanner:
             p.A_t[t].value = dynamics.A[t]
             p.B_t[t].value = dynamics.B[t]
 
-            # TODO: Use linear interpolation as in paper; quick hack to get up and running
+            # TODO: Implement reference path orientation interpolation
+            #       as in appendix of PhD thesis of Benjamin Gutjahr.
+            #       Current implementation is equivalent to
+            #       formulation in Manzinger 2020 and Pek 2018.
             z_t = np.array([theta_gamma[t], theta_gamma[t]])
             p.z[t].value = dynamics.D[t].dot(z_t)
 
@@ -193,7 +190,8 @@ class LateralPlanner:
             slack = v.s if t < Ts else 0
 
             # corridor constraints
-            # TODO: should be d1, d2, d3
+            # TODO: Should be d1, d2, d3; Need to resolve #18 first.
+            #       See e.g. Manzinger 2020
             constraints.append(v.x[0, t+1] >= p.d_min[t] - slack)
             constraints.append(v.x[0, t+1] <= p.d_max[t] + slack)
 
@@ -330,7 +328,8 @@ class _OptimizationProblemParameters:
         # Quadratic forms for cost functions
         # using matrix square root to formulate a DPP-conform problem
         # See https://www.cvxpy.org/tutorial/advanced/index.html#the-dpp-ruleset
-        # TODO: these could be time-variant, as in paper
+        # TODO: These could be dependent on velocity or even time-variant,
+        #       hence why they are parametrized. See PhD thesis of Benjamin Gutjahr.
         self.Q_sqrt = cp.Parameter((n, n))  # state costs
         self.F_sqrt = cp.Parameter((n, n))  # final state costs
         self.R_sqrt = cp.Parameter((m, m))  # input costs
