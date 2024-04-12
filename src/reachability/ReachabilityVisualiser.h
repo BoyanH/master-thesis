@@ -2,7 +2,7 @@
 
 namespace fub_reachability_based_planner {
 
-class ReachabilityBasedPlannerConfig;
+class ReachabilityVisualizerConfig;
 
 namespace reachability {
 // forward declarations
@@ -12,15 +12,9 @@ class ReachabilityVisualiser {
    public:
     virtual ~ReachabilityVisualiser() = default;
 
-    virtual void visualise(const ReachabilityAnalysis & analysis) = 0;
+    virtual void visualize(std::shared_ptr<ReachabilityAnalysis> analysis) = 0;
 
     virtual void clear() = 0;
-
-    /** Sets the current dynamic configuration.
-     **
-     ** @param config
-     */
-    virtual void setConfig(ReachabilityBasedPlannerConfig & config) = 0;
 };
 }  // namespace reachability
 }  // namespace fub_reachability_based_planner

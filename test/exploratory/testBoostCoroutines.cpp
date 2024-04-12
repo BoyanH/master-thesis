@@ -39,9 +39,7 @@ void rangeSimple(std::function<void(const int &)> yield, int n) {
  * such as rangeSimple above. The wrapped function accepts just arguments and returns a pull_type
  * that can be iterated.
  *
- * TODO: why does the argument to generator have to be a function pointer (via signature) and not a std::function
- * TODO: We should be able to extract this functionality in a Generator class, providing a virtual method
- *       instead of wrapping a function with another (which is more of a thing in Python but as evident ugly in C++)
+ * This was the first prototype for what's now in coroutine::GeneratorFunction
  */
 template<typename R, typename ...Args>
 std::function<typename boost::coroutines2::coroutine<R>::pull_type(Args...)> generator(void(*function)(std::function<void(const R &)>, Args...)) {
@@ -56,7 +54,6 @@ std::function<typename boost::coroutines2::coroutine<R>::pull_type(Args...)> gen
     auto delegator = [&function](Args&&... args){
         pull_type delegated(
             [&function, &args...](push_type & sink) {
-                // TODO: ensure correct parameter forwarding...
                 auto callSink= [&sink](const R & r){sink(r);};
                 function(callSink, std::forward<decltype(args)>(args)...);
             });

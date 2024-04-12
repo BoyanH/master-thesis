@@ -7,14 +7,39 @@
 
 namespace fub_reachability_based_planner::reachability {
 
-ROSReachabilityVisualiser::ROSReachabilityVisualiser(ros::NodeHandle & nh) {
-    pub_reach_sets_ = nh.advertise<jsk_recognition_msgs::PolygonArray>("reachable_sets", 1);
-    pub_ref_path_ = nh.advertise<visualization_msgs::MarkerArray>("reference_path", 1);
+ROSReachabilityVisualiser::ROSReachabilityVisualiser(ros::NodeHandle & nh, ros::NodeHandle & pnh) {
+    ros::NodeHandle visualizer_nh{pnh, "reachability_visualizer"};
+
+    // Publishers
+    pub_reach_sets_ = nh.advertise<jsk_recognition_msgs::PolygonArray>("/reachable_sets", 1);
+    pub_ref_path_ = nh.advertise<visualization_msgs::MarkerArray>("/reference_path", 1);
+
+    // Dynamic reconfigure
+    config_server_ =
+        boost::make_shared<dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityVisualizerConfig>>(
+            visualizer_nh);
+    dynamic_reconfigure::Server<fub_reachability_based_planner::ReachabilityVisualizerConfig>::CallbackType cb;
+    cb = [this](auto && PH1, auto && PH2) { onNewConfig(PH1, PH2); };
+    config_server_->setCallback(cb);
 }
 
 ROSReachabilityVisualiser::~ROSReachabilityVisualiser() = default;
 
-void ROSReachabilityVisualiser::visualise(const ReachabilityAnalysis & analysis) {
+void ROSReachabilityVisualiser::visualize(std::shared_ptr<ReachabilityAnalysis> analysis) {
+    last_reachability_analysis_ = analysis;
+    doVisualize(*last_reachability_analysis_);
+}
+
+void ROSReachabilityVisualiser::onNewConfig(ReachabilityVisualizerConfig & config, uint32_t /* level */) {
+    config_ = config;
+
+    if (last_reachability_analysis_) {
+        doVisualize(*last_reachability_analysis_);
+    }
+}
+
+void ROSReachabilityVisualiser::doVisualize(
+    const fub_reachability_based_planner::reachability::ReachabilityAnalysis & analysis) {
     visualiseReferencePath(*analysis.reference_path);
     visualizeReachableSets(analysis);
 
@@ -34,8 +59,6 @@ void ROSReachabilityVisualiser::clear() {
     auto empty_path = createReferencePathMessage();
     pub_ref_path_.publish(empty_path);
 }
-
-void ROSReachabilityVisualiser::setConfig(ReachabilityBasedPlannerConfig & config) { config_ = config; }
 
 void ROSReachabilityVisualiser::visualiseReferencePath(const geometry::EigenPolyline & reference_path) {
     auto msg = ROSReachabilityVisualiser::createReferencePathMessage();
@@ -103,21 +126,33 @@ void ROSReachabilityVisualiser::visualizeReachableSetsAtSteps(const Reachability
 }
 
 std::vector<reach::ReachNodeList> ROSReachabilityVisualiser::getReachableSetsAtSteps(
-    const ReachabilityAnalysis & analysis, const vector<int> & steps_to_visualize) {
-    auto set_getter = [this, &analysis](size_t idx) {
-        switch (config_.reachable_sets_to_visualize) {
-            case ReachabilityBasedPlanner_all: {
-                int int_idx = static_cast<int>(idx);
-                return analysis.reachable_set->reachable_set_at_step(int_idx);
-            }
-            case ReachabilityBasedPlanner_lon_corridor: {
-                return analysis.lon_corridor->at(idx);
-            }
-            default: {
-                throw std::runtime_error("Unrecognized value for config parameter reachable_sets_to_visualize");
-            }
-        }
+    const ReachabilityAnalysis & analysis, const vector<int> & steps_to_visualize) const {
+    std::function<reach::ReachNodeList(int)> set_getter = [](int /*idx*/) {
+        return reach::ReachNodeList();
     };
+    switch (config_.reachable_sets_to_visualize) {
+        case ReachabilityVisualizer_all: {
+            set_getter = [&analysis](int idx) {
+                return analysis.reachable_set->reachable_set_at_step(idx);
+            };
+            break;
+        }
+        case ReachabilityVisualizer_lon_corridor: {
+            if (analysis.lon_corridor) {
+                set_getter = [&analysis](int idx) { return analysis.lon_corridor->at(static_cast<size_t>(idx)); };
+            }
+            break;
+        }
+        case ReachabilityVisualizer_lat_corridor: {
+            if (analysis.lat_corridor) {
+                set_getter = [&analysis](int idx) { return analysis.lat_corridor->at(static_cast<size_t>(idx)); };
+            }
+            break;
+        }
+        default: {
+            throw std::runtime_error("Unrecognized value for config parameter reachable_sets_to_visualize");
+        }
+    }
 
     std::vector<reach::ReachNodeList> reachable_sets_at_steps;
     for (auto step : steps_to_visualize) {
@@ -137,10 +172,10 @@ std::shared_ptr<geometry::CurvilinearCoordinateSystem> ROSReachabilityVisualiser
     geometry::EigenPolyline visualization_reference_path;
 
     // Ensure the subsampled reference path has at least 3 points
-    int effective_compaction_factor = static_cast<int>(std::fmin(compaction_factor, reference_path.size() / 3));
+    auto effective_compaction_factor = static_cast<size_t>(std::fmin(compaction_factor, reference_path.size() / 3));
 
     // Subsample the reference path
-    for (int i = 0; i < reference_path.size() - 1; i += effective_compaction_factor) {
+    for (size_t i = 0; i < reference_path.size() - 1; i += effective_compaction_factor) {
         visualization_reference_path.emplace_back(reference_path.at(i));
     }
     // Ensuring the last (and first) points are always sampled
@@ -165,7 +200,7 @@ void ROSReachabilityVisualiser::visualizeReachableSetsInCoordinateSystem(
 
     // Transform reachable sets to polygons and
     // add them to the visualization message
-    int nth = 0;
+    uint32_t nth = 0;
     for (auto & reachable_sets : reachable_sets_at_steps) {
         for (const auto & reachable_set : reachable_sets) {
             auto polygon = convertReachableSetInCoordinateSystemToPolygon(*reachable_set, coordinate_system);

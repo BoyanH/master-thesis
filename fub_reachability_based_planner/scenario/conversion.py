@@ -166,6 +166,7 @@ class PlanningProblem:
             fub.Goal(goal_state)
             for goal_state in problem.goal.state_list
         ]
+        self._initial_time_step = problem.initial_state.time
 
     @property
     def fub_initial_pose(self) -> fub.InitialPose:
@@ -215,3 +216,7 @@ class PlanningProblem:
             as expected by the navigation module.
         """
         return self._fub_goals
+
+    @property
+    def initial_time_step(self) -> int:
+        return self._initial_time_step

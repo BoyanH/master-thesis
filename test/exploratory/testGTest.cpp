@@ -24,5 +24,5 @@ TEST(ExampleSuiteName, ExampleTestName) {
 TEST(ExampleSuiteName, InternalInterfaceAvailable) {
     fub_reachability_based_planner::reachability::ReachabilityAnalysis analysis;
     fub_reachability_based_planner::reachability::NullReachabilityVisualiser visualiser;
-    visualiser.visualise(analysis);
+    visualiser.visualize(analysis);
 }

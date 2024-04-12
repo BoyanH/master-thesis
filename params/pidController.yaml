@@ -1,0 +1,3 @@
+# Reduce lookahead to force PID controller to follow path more strictly.
+steering_lookahead_time: 0.5
+steering_min_lookahead_dist: 0.1

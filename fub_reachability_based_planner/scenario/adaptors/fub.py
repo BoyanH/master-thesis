@@ -25,6 +25,7 @@ class StationaryInitialPose(Odometry):
         super().__init__()
 
         self.header.frame_id = 'map'
+        self.child_frame_id = 'base_link'
 
         self.pose.pose.position = Point(*initial_state.position)
         self.pose.pose.orientation = Quaternion(initial_state.orientation)
@@ -34,8 +35,11 @@ class InitialPose(StationaryInitialPose):
     def __init__(self, initial_state: commonroad.InitialState):
         super().__init__(initial_state)
 
+        # NOTE: This isn't entirely correct, as CommonRoad uses the
+        # rear axle center as reference point, we use the front.
+        # It's better for this to be taken care of during scenario creation
+        # or by implementing a conversion in CommonRoad-IO.
         self.twist.twist.linear.x = initial_state.velocity
-        self.twist.twist.angular.x = initial_state.acceleration
         self.twist.twist.angular.z = initial_state.yaw_rate
 
 

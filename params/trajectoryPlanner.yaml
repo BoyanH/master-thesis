@@ -1,0 +1,27 @@
+# Overwrites the default TrajectoryPlannerConfig (base_config_)
+# We pass some of this configuration to the CommonRoad-Reach configuration
+# such as the amount of steps, the discrete time step size, maximum velocities and accelerations.
+
+# #steps = trajectory_duration / trajectory_step_duratition
+# used to configure reach_config.planning.steps_computation
+trajectory_duration: 5.0
+# used to configure reach_config.plannin.dt
+trajectory_step_duratition: 0.1
+
+# maximum vehicle velocity,
+# used to configure reach_config.vehicle.ego.v_lon_max
+constant_speed_limit: 17.0
+# used to configure reach_config.vehicle.ego.a_lon_max
+max_longitudinal_acceleration: 1.5
+# Used to configure reach_config.vehicle.ego.a_lat_max
+# and              -reach_config.vehicle.ego.a_lat_min
+max_centrifugal_acceleration: 2.0
+
+# Used to configure -reach_config.vehicle.ego.a_lon_min
+soft_brake_acc_const: 4.0
+
+# Used in longitudinal LQO planner to constraint the absolute
+# maximal jerk. The jerk is still optimized to be as small as
+# possible with its corresponding weight in the cost function
+# TODO: What is a good value for this?
+jerk: 2.0

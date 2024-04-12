@@ -1,19 +1,39 @@
-# TODO: customize for Mig
-#       Most notably vehicle dimensions, acceleration and velocity
-
 reachable_set:
+  # TODO: use "3" for 3-circle method. #18 needs to be resolved first.
   mode_inflation: 1
+
+  # Default: 0.7
+  # Significantly more computationally expensive, but makes solving 05-lane-change possible
+  # radius_terminal_split: 0.2
 
 planning:
   reference_point: REAR
 
 vehicle:
   ego:
-    a_lon_max: 6
-    a_lon_min: -6
-    a_max: 8.0      # Default
-    v_lat_max: 4.0  # Default
-    v_lat_min: -4.0 # Default
-    v_lon_max: 20.0
+    # Taken from fub_mig/urdf/mig.urdf
+    width: 1.820
+    length: 4.774
+    wheelbase: 2.709  # "shaft_distance" in mig.urdf
+    # TODO: Don't know where to take these values from or why they are important
+    # This is distance from fron/rear axle to "center". Hence why I used `wheelbase/2`.
+    wb_front_axle: 1.3545
+    wb_rear_axle: 1.3545
+
+    # NOTE: *ALL* parameters below are currently overwritten with the values from
+    #       params/trajectoryPlanner.yaml, later by dynamic_reconfigure.
+
+    # Seem conservative enough, can't find real MIG parameters.
+    a_lon_min: -4
+    a_lon_max: 1.5
+    # Don't drive backwards.
     v_lon_min: 0.0
-    v_max: 30.0     # Default
+    # Maximum velocity reachable (or desirable) by vehicle.
+    v_lon_max: 17.0
+
+    # TODO: What are good values for these?
+    # These are the default values in CommonRoad
+    a_lat_min: -2.0
+    a_lat_max: 2.0
+    v_lat_min: -4.0
+    v_lat_max: 4.0

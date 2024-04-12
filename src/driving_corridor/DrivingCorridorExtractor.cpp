@@ -9,22 +9,23 @@
 
 namespace fub_reachability_based_planner::driving_corridor {
 coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::extractLongitudinal(
-    const reach::ReachableSet & reachable_set) {
-    return extractLongitudinal(reachable_set.reachable_set());
+    const reach::ReachableSet & reachable_set, int threshold_pre_dfs) {
+    return extractLongitudinal(reachable_set.reachable_set(), threshold_pre_dfs);
 }
 
 void DrivingCorridorExtractor::extractLongitudinalImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
-                                                                 const reach::ReachAnalysis & analysis) {
+                                                                 const reach::ReachAnalysis & analysis,
+                                                                 int threshold_pre_dfs) {
     for (auto & root : yieldLongitudinalCCGraphRoots(analysis)) {
-        yield_from(yieldShortestPaths(root));
+        yield_from(yieldShortestPaths(root, threshold_pre_dfs));
     }
 }
 
 void DrivingCorridorExtractor::extractLateralImplementation(coroutine::YieldFrom<DrivingCorridor> yield_from,
                                                             const DrivingCorridor & corridor,
-                                                            const LongitudinalPlan & plan) {
+                                                            const LongitudinalPlan & plan, int threshold_pre_dfs) {
     for (auto & root : yieldLateralCCGraphRoots(corridor, plan)) {
-        yield_from(yieldShortestPaths(root));
+        yield_from(yieldShortestPaths(root, threshold_pre_dfs));
     }
 }
 
@@ -64,15 +65,17 @@ void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(coroutine:
 }
 
 void DrivingCorridorExtractor::yieldShortestPathsImplementation(coroutine::Yield<DrivingCorridor> yield,
-                                                                const CCGraphNodePtr & root) {
+                                                                const CCGraphNodePtr & root, int threshold_pre_dfs) {
     // Prepare priority queue for Dijkstra
     std::priority_queue<Path, std::vector<Path>, Path::Comparator> queue;
     queue.emplace(root, 0);
+    int explored_nodes = 0;
 
     // And execute Dijkstra
     while (!queue.empty()) {
         auto path = queue.top();
         queue.pop();
+        explored_nodes++;
 
         for (auto & edge : path.end->getOutgoingEdges()) {
             auto successor = edge.target;
@@ -84,6 +87,46 @@ void DrivingCorridorExtractor::yieldShortestPathsImplementation(coroutine::Yield
         // is equivalent to finding the next shortest path.
         if (path.end->isLeaf()) {
             yield(constructFromLeaf(std::move(path.end)));
+        }
+
+        // If we have explored too many nodes,
+        // use depth-first search to yield remaining corridors.
+        if (explored_nodes > threshold_pre_dfs) {
+            break;
+        }
+    }
+
+    // Fallback to DFS if too many nodes were explored.
+    // This part should be executed very rarely!
+    if (queue.empty()) {
+        return;
+    }
+
+    // Copy remaining nodes for DFS into a temporary stack
+    std::stack<CCGraphNodePtr> remaining_nodes;
+    while (!queue.empty()) {
+        remaining_nodes.emplace(queue.top().end);
+        queue.pop();
+    }
+
+    // Reverse them for correct order (smaller weights on top).
+    std::stack<CCGraphNodePtr> stack;
+    while (!remaining_nodes.empty()) {
+        stack.emplace(remaining_nodes.top());
+        remaining_nodes.pop();
+    }
+
+    // And apply DFS to extract further corridors.
+    while (!stack.empty()) {
+        auto node = stack.top();
+        stack.pop();
+
+        for (auto & edge : node->getOutgoingEdges()) {
+            stack.emplace(edge.target);
+        }
+
+        if (node->isLeaf()) {
+            yield(constructFromLeaf(std::move(node)));
         }
     }
 }
@@ -107,17 +150,18 @@ DrivingCorridor DrivingCorridorExtractor::constructFromLeaf(CCGraphNodePtr leaf)
 // The following are all simple wrappers around the implementations above.
 
 coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::extractLongitudinal(
-    const reach::ReachAnalysis & analysis) {
-    coroutine::GeneratorFunction<DrivingCorridor, const reach::ReachAnalysis &> generator_function(
+    const reach::ReachAnalysis & analysis, int threshold_pre_dfs) {
+    coroutine::GeneratorFunction<DrivingCorridor, const reach::ReachAnalysis &, int> generator_function(
         extractLongitudinalImplementation);
-    return generator_function(analysis);
+    return generator_function(analysis, threshold_pre_dfs);
 }
 
 coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::extractLateral(const DrivingCorridor & corridor,
-                                                                               const LongitudinalPlan & plan) {
-    coroutine::GeneratorFunction<DrivingCorridor, const DrivingCorridor &, const LongitudinalPlan &> generator_function(
-        extractLateralImplementation);
-    return generator_function(corridor, plan);
+                                                                               const LongitudinalPlan & plan,
+                                                                               int threshold_pre_dfs) {
+    coroutine::GeneratorFunction<DrivingCorridor, const DrivingCorridor &, const LongitudinalPlan &, int>
+        generator_function(extractLateralImplementation);
+    return generator_function(corridor, plan, threshold_pre_dfs);
 }
 
 coroutine::Generator<CCGraphNodePtr> DrivingCorridorExtractor::yieldLongitudinalCCGraphRoots(
@@ -134,9 +178,10 @@ coroutine::Generator<CCGraphNodePtr> DrivingCorridorExtractor::yieldLateralCCGra
     return generator_function(corridor, plan);
 }
 
-coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::yieldShortestPaths(const CCGraphNodePtr & root) {
-    coroutine::GeneratorFunction<DrivingCorridor, const CCGraphNodePtr &> generator_function(
+coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::yieldShortestPaths(const CCGraphNodePtr & root,
+                                                                                   int threshold_pre_dfs) {
+    coroutine::GeneratorFunction<DrivingCorridor, const CCGraphNodePtr &, int> generator_function(
         yieldShortestPathsImplementation);
-    return generator_function(root);
+    return generator_function(root, threshold_pre_dfs);
 }
 }  // namespace fub_reachability_based_planner::driving_corridor

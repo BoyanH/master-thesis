@@ -81,10 +81,16 @@
             <arg name="nodelet_manager"  value="/$(arg nodelet_manager)" />
         </include>
 
+        <!-- Controller with custom parameters -->
         <include file="$(find fub_controller)/launch/ControllerMig.launch" ns="control">
             <arg name="use_nodelets"     value="$(arg use_nodelets)" />
             <arg name="nodelet_manager"  value="/$(arg nodelet_manager)" />
         </include>
+        <rosparam
+                command="load"
+                file="$(find fub_reachability_based_planner)/params/pidController.yaml"
+                ns="/control/fub_controller_mig/PathFollowing"
+        />
 
         <!-- obstacle prediction -->
         <include file="$(find fub_obstacle_prediction)/launch/ObstaclePrediction.launch">
@@ -101,6 +107,26 @@
         </include>
 
         <group>
+            <!-- Load custom TrajectoryPlannerConfig -->
+            <!-- If loaded as plugin -->
+            <rosparam
+                    command="load"
+                    file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
+                    ns="/planning/fub_navigation/reachability_based_planner/base"
+            />
+            <!-- Or as node -->
+            <rosparam
+                    command="load"
+                    file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
+                    ns="/fub_reachability_based_planner/base"
+            />
+            <!-- Or from CLion -->
+            <rosparam
+                    command="load"
+                    file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
+                    ns="/fub_reachability_based_planner_node/base"
+            />
+
             <!--
                 If we are not using a fub_navigation plugin,
                 ignore (rename) the planned paths from fub_navigation, they are useless.
@@ -170,6 +196,8 @@
 
     <!-- Reachability based planner -->
     <group if="$(eval arg('planner') == 'node')">
+        <!-- NOTE: If running from CLion, use `planned_path:=/planning/planned_path` as program arguments -->
+        <remap from="planned_path" to="/planning/planned_path" />
         <node unless="$(arg use_nodelets)"
               pkg="fub_reachability_based_planner"
               name="fub_reachability_based_planner"

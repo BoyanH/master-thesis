@@ -53,7 +53,7 @@ class LatCCGraphNode : public CCGraphNode {
    private:
     static std::function<bool(const reach::ReachNodePtr &)> getIsInLongitudinalPlanFunctor(
         const LongitudinalPlan & plan, size_t step);
-    static bool isInLongitudinalPlan(const reach::ReachNodePtr & node, double longitudinal_position_at_step);
+    static bool isInLongitudinalPlan(const reach::ReachNodePtr & node, double longitudinal_position_at_step, double epsilon);
 
     std::shared_ptr<LonBackground> _lon_background;
 };

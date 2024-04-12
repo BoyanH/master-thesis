@@ -63,11 +63,11 @@ std::function<bool(const reach::ReachNodePtr &)> LatCCGraphNode::getIsInLongitud
     const LongitudinalPlan & plan, size_t step) {
     auto lon_position_at_next_step = plan.at(step);
     return [lon_position_at_next_step](auto && PH1) {
-        return isInLongitudinalPlan(std::forward<decltype(PH1)>(PH1), lon_position_at_next_step);
+        return isInLongitudinalPlan(std::forward<decltype(PH1)>(PH1), lon_position_at_next_step, 0.01);
     };
 }
 
-bool LatCCGraphNode::isInLongitudinalPlan(const reach::ReachNodePtr & node, double longitudinal_position_at_step) {
-    return node->p_lon_min() <= longitudinal_position_at_step && longitudinal_position_at_step <= node->p_lon_max();
+bool LatCCGraphNode::isInLongitudinalPlan(const reach::ReachNodePtr & node, double longitudinal_position_at_step, double epsilon) {
+    return node->p_lon_min() - epsilon <= longitudinal_position_at_step && longitudinal_position_at_step <= node->p_lon_max() + epsilon;
 }
 }  // namespace fub_reachability_based_planner::driving_corridor

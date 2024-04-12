@@ -22,6 +22,7 @@ find_package(Boost ${BOOST_MIN_VERSION} COMPONENTS context coroutine date_time t
 
 find_package(catkin REQUIRED COMPONENTS
 #     ${PROJECT_NAME}_msgs
+    message_generation
     dynamic_reconfigure
     nodelet
     roscpp
@@ -55,23 +56,31 @@ catkin_python_setup()
 # Note that these scripts can't use the virtual environment,
 # so the dependencies in requirements.txt are not available.
 generate_dynamic_reconfigure_options(
+    cfg/ReachabilityBasedPlannerNode.cfg
     cfg/ReachabilityBasedPlanner.cfg
+    cfg/ReachabilityVisualizer.cfg
     cfg/Scenario.cfg
+    cfg/LQOptimization.cfg
 )
 
 ################################################
 ## Declare ROS messages, services and actions ##
 ################################################
-#add_service_files(
-#    FILES
-#    ReachabilityBasedPlanner.srv
-#)
+add_message_files(
+    FILES
+        RangeConstraint.msg
+)
+add_service_files(
+    FILES
+        LongitudinalPlan.srv
+        LateralPlan.srv
+)
 
 ## Generate added messages and services with any dependencies listed here
-#generate_messages(
-#    DEPENDENCIES
-#    fub_other_package_msgs
-#)
+generate_messages(
+    DEPENDENCIES
+        std_msgs
+)
 
 ###################################
 ## catkin specific configuration ##
@@ -127,6 +136,7 @@ add_library(${PROJECT_NAME}_lib
     src/driving_corridor/LonCCGraphNode.cpp
     src/driving_corridor/LatCCGraphNode.cpp
     src/driving_corridor/DrivingCorridorExtractor.cpp
+    src/planning/LQOptimizationPlanner.cpp
 )
 
 ## Add cmake target dependencies of the executable/library
@@ -234,6 +244,7 @@ catkin_generate_virtualenv(
 catkin_install_python(
     PROGRAMS
         scripts/scenario_simulator.py
+        scripts/path_planner.py
     DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

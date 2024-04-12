@@ -53,23 +53,23 @@ vehicle:
   ego:
     a_lat_max: 2.0
     a_lat_min: -2.0
-    a_lon_max: 6
-    a_lon_min: -6
+    a_lon_max: 1.5
+    a_lon_min: -4
     a_max: 8.0
-    circle_distance: 2.8454341872
+    circle_distance: 2.709
     id_type_vehicle: 2
-    length: 4.508
-    radius_disc: 1.1571759894125142
-    radius_inflation: 0.805
+    length: 4.774
+    radius_disc: 1.3762834918722233
+    radius_inflation: 0.91
     v_lat_max: 4.0
     v_lat_min: -4.0
-    v_lon_max: 20.0
+    v_lon_max: 17.0
     v_lon_min: 0.0
     v_max: 30.0
-    wb_front_axle: 1.1561957064
-    wb_rear_axle: 1.4227170936
-    wheelbase: 2.5789128
-    width: 1.61
+    wb_front_axle: 1.3545
+    wb_rear_axle: 1.3545
+    wheelbase: 2.709
+    width: 1.82
   other:
     a_lat_max: 2.0
     a_lat_min: -2.0

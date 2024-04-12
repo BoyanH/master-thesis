@@ -11,7 +11,8 @@ struct ReachabilityAnalysis {
     ReachabilityAnalysis(ReachabilityAnalysis &&) noexcept;
     ReachabilityAnalysis & operator=(ReachabilityAnalysis &&) noexcept;
 
-    std::unique_ptr<geometry::EigenPolyline> reference_path;
+    reach::ConfigurationPtr reach_config;
+    std::shared_ptr<geometry::EigenPolyline> reference_path;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> coordinate_system;
     std::unique_ptr<reach::ReachableSet> reachable_set;
 

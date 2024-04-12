@@ -1,11 +1,11 @@
 #pragma once
 
 #include <autonomos_atlas_lib/LaneFwd.h>
+#include <autonomos_atlas_lib/RoadSectionFwd.h>
 #include <autonomos_atlas_lib/Spline.h>
 #include <autonomos_atlas_lib/SplineFwd.h>
-#include <autonomos_atlas_lib/RoadSectionFwd.h>
-#include <autonomos_navigation_msgs/RouteSegment.h>
 #include <autonomos_common_types/Units.h>
+#include <autonomos_navigation_msgs/RouteSegment.h>
 #include <autonomos_obstacle_msgs/PredictedObstacles.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <nav_msgs/Odometry.h>
@@ -19,13 +19,14 @@
 namespace autonomos::atlas {
 class Atlas;
 class Position;
-}  // namespace autonomos::atlas
-namespace reach {
-class Configuration;
+namespace annotation {
+class Annotations;
 }
+}  // namespace autonomos::atlas
 namespace fub_trajectory_planner {
 struct TrajectoryPlannerParameters;
-}
+class TrajectoryPlannerConfig;
+}  // namespace fub_trajectory_planner
 namespace fub_reachability_based_planner::reachability {
 struct ReachabilityAnalysis;
 }
@@ -37,11 +38,22 @@ class ReachabilityAnalyser {
     ReachabilityAnalyser();
     virtual ~ReachabilityAnalyser();
 
-    ReachabilityAnalysis compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters);
+    ReachabilityAnalysis compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+                                 const fub_trajectory_planner::TrajectoryPlannerConfig & base_config);
 
     void setConfig(ReachabilityBasedPlannerConfig & config);
 
    private:
+    /**
+     * Use the base trajectory planner configuration to set certain reachability
+     * analysis parameters such as discrete time step size, number of sets to compute
+     * and vehicle dynamics.
+     * Use the initial odometry to adjust velocity constraints based on initial velocity
+     * to handle cases where the PID controller overshoot the desired maximum velocity.
+     */
+    void setCommonRoadReachConfig(const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+                                  const nav_msgs::OdometryConstPtr & initial_odometry);
+
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
      */
@@ -58,6 +70,12 @@ class ReachabilityAnalyser {
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         const geometry_msgs::Point & rear_axle_position);
 
+    /**
+     * Sets the initial position of the ego vehicle in reach_config->planning, i.e. sets
+     * p_lon_initial, p_lat_initial, v_lon_initial, v_lat_initial.
+     * Does so by transforming the rear_axle_position and velocity from the odometry
+     * to curvilinear coordinates in the given coordinate_system.
+     */
     static void setInitialPosition(const nav_msgs::Odometry & odometry, const geometry_msgs::Point & rear_axle_position,
                                    reach::Configuration & reach_config,
                                    const geometry::CurvilinearCoordinateSystem & coordinate_system);
@@ -68,22 +86,33 @@ class ReachabilityAnalyser {
     geometry_msgs::Point getRearAxlePosition(const nav_msgs::Odometry & odometry);
 
     /**
+     * Expects initial ego position to be readily set in reach_config.
+     *
      * @return the static obstacles as expected by CommonRoad, created from the given obstacles_msg
      */
     static std::vector<reach::Polyline> createStaticObstacles(
-        const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg);
+        const autonomos_obstacle_msgs::PredictedObstacles & obstacles_msg, const reach::Configuration & reach_config,
+        const ReachabilityBasedPlannerConfig & planner_config);
 
     /**
+     * Expects dt, steps_computation, and initial ego position to be readily set in reach_config.
+     *
      * @return the dynamic obstacles as expected by CommonRoad, created from the given obstacles_msg
      */
     static std::map<int, std::vector<reach::Polyline>> createDynamicObstacles(
-        const autonomos_obstacle_msgs::PredictedObstaclesConstPtr & obstacles_msg, double step_size, int steps_amount);
+        const autonomos_obstacle_msgs::PredictedObstacles & obstacles_msg, const reach::Configuration & reach_config,
+        const ReachabilityBasedPlannerConfig & planner_config);
 
     /**
+     * If configured so, inflates the obstacle based on its time-to-reach, i.e. the amount
+     * of time it would take the ego vehicle to reach the obstacle's longitudinal position
+     * with its current velocity.
+     *
      * @return an obstacle, as expected by CommonRoad, created from the given bounding_box and pose.
      */
     static reach::Polyline createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
-                                          const geometry_msgs::Pose & pose);
+                                          const geometry_msgs::Pose & pose, const reach::Configuration & reach_config,
+                                          const ReachabilityBasedPlannerConfig & planner_config);
 
     /**
      *
@@ -223,7 +252,10 @@ class ReachabilityAnalyser {
     static std::vector<autonomos::atlas::Position> sampleAtLeastNPointsWithResolutionFrom(
         int n, const Meter & resolution, const autonomos::atlas::ConstSplinePtr & optimal_spline);
 
-    std::shared_ptr<reach::Configuration> reach_config;
+    reach::ConfigurationPtr reach_config;
+
+    /// last computed reference path when using reference path freezing
+    std::shared_ptr<geometry::EigenPolyline> last_reference_path_;
 
     /// dynamic config attribute
     fub_reachability_based_planner::ReachabilityBasedPlannerConfig config_;
