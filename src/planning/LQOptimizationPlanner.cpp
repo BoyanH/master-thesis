@@ -25,6 +25,7 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     LongitudinalPlan longitudinal_plan;
     auto & request = longitudinal_plan.request;
     auto & config_planning = analysis.reach_config->planning();
+    request.T = config_planning.steps_computation;
     request.dt = config_planning.dt;
     request.v_initial = config_planning.v_lon_initial;
 
@@ -91,7 +92,9 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     LateralPlan lateral_plan;
     auto & req = lateral_plan.request;
 
-    req.dt = analysis.reach_config->planning().dt;
+    auto & config_planning = analysis.reach_config->planning();
+    req.T = config_planning.steps_computation;
+    req.dt = config_planning.dt;
 
     auto & ego_config = analysis.reach_config->vehicle().ego;
     auto wheelbase_length = ego_config.wheelbase;
@@ -159,7 +162,7 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     }
     // initial positions as first s constraint
     auto & d_0 = req.d.at(0);
-    d_0.min = analysis.reach_config->planning().p_lat_initial;
+    d_0.min = config_planning.p_lat_initial;
     d_0.max = d_0.min;
 
     auto orientation = parameters.start->pose.pose.orientation;

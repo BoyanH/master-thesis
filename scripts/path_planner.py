@@ -61,14 +61,12 @@ class PathPlanner:
         return config
 
     def plan_longitudinally(self, req: LongitudinalPlanRequest) -> LongitudinalPlanResponse:
-        T = len(req.s) - 1  # TODO: can be part of request
-        planner = self._get_longitudinal_planner(req.dt, T)
+        planner = self._get_longitudinal_planner(req.dt, req.T)
         planner.costs = self.longitudinal_costs
         return planner.plan(req)
 
     def plan_laterally(self, req: LateralPlanRequest) -> LateralPlanResponse:
-        T = len(req.velocities) - 1  # TODO: can be part of request
-        planner = self._get_lateral_planner(req.dt, T, self.lateral_slack_duration)
+        planner = self._get_lateral_planner(req.dt, req.T, self.lateral_slack_duration)
         planner.costs = self.lateral_costs
         return planner.plan(req)
 
