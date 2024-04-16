@@ -6,6 +6,11 @@ reachable_set:
   # Significantly more computationally expensive, but makes solving 05-lane-change possible
   # radius_terminal_split: 0.2
 
+  # Default: 4
+  # On 02-twisty with planning horizon of 8 seconds,
+  # this saves about 20-30ms, reliably planning in under 100ms
+  num_threads: 1
+
 planning:
   reference_point: REAR
 

@@ -41,7 +41,7 @@ reachable_set:
   mode_repartition: 2
   n_multi_steps: 6
   name_pickle_offline: offline_nt10_CVLN_alonmax11.5_alatmax2.0_vlonmax50.8_vlatmax4.0_ms6_dx0.5_ver0.0.1.pickle
-  num_threads: 4
+  num_threads: 1
   path_to_lut: ''
   prune_nodes_not_reaching_final_step: true
   radius_terminal_split: 0.7
