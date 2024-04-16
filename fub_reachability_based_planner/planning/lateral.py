@@ -158,6 +158,8 @@ class LateralPlanner:
             positions=v.x.value[0],
             orientations=orientations,
             curvatures=v.x.value[2],
+            d_curvatures=v.x.value[3],
+            dd_curvatures=v.u.value[0],
         )
 
     @classmethod
