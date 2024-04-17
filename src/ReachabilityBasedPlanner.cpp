@@ -154,8 +154,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
             lat_plan = planner->planLaterally(lon_plan_response, parameters, config_, analysis);
             ROS_INFO("Planned laterally.");
             if (lat_plan.response.success) {
-                auto & lat_plan_response = lat_plan.response.payload;
-                auto trajectory = createTrajectory(parameters, analysis, lon_plan_response, lat_plan_response);
+                auto trajectory = createTrajectory(parameters, analysis, lon_plan, lat_plan);
                 publishPlanningStep(*parameters.start, *trajectory, lon_plan, lat_plan);
                 return trajectory;
             }
@@ -173,9 +172,11 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
 
 fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-    const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponsePayload & lon_plan,
-    const LateralPlanResponsePayload & lat_plan) {
-    if (lon_plan.positions.size() != lat_plan.positions.size()) {
+    const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlan & lon_plan,
+    const LateralPlan & lat_plan) {
+    auto & lon_plan_response = lon_plan.response.payload;
+    auto & lat_plan_response = lat_plan.response.payload;
+    if (lon_plan_response.positions.size() != lat_plan_response.positions.size()) {
         throw std::invalid_argument("Longitudinal and lateral plan must have the same number of positions!");
     }
 
@@ -191,9 +192,9 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     start_position.time_from_start = ros::Duration(0);
     trajectory_msg->trajectory.emplace_back(start_position);
 
-    for (size_t idx = 1; idx < lon_plan.positions.size(); idx++) {
-        auto lon_position = lon_plan.positions.at(idx);
-        auto lat_position = lat_plan.positions.at(idx);
+    for (size_t idx = 1; idx < lon_plan_response.positions.size(); idx++) {
+        auto lon_position = lon_plan_response.positions.at(idx);
+        auto lat_position = lat_plan_response.positions.at(idx);
 
         fub_trajectory_msgs::TrajectoryPoint point;
         tf2::Vector3 rear_axle_position;
@@ -212,7 +213,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         }
 
         tf2::Quaternion orientation;
-        orientation.setRPY(0, 0, lat_plan.orientations.at(idx));
+        orientation.setRPY(0, 0, lat_plan_response.orientations.at(idx));
         // TODO: Ugly, but the version below didn't due to symbol lookup error
         // point.pose.orientation = tf2::toMsg<tf2::Quaternion, geometry_msgs::Quaternion>(orientation);
         point.pose.orientation.x = orientation.x();
@@ -220,21 +221,38 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         point.pose.orientation.z = orientation.z();
         point.pose.orientation.w = orientation.w();
 
+        // We planned only the longitudinal velocity. Laterally,
+        // we assumed steering does not affect the longitudinal positions,
+        // hence we added extra velocity (and acceleration) laterally. Find this missing bits.
+        auto longitudinal_velocity = lon_plan_response.velocities.at(idx);
+        auto longitudinal_acceleration = lon_plan_response.accelerations.at(idx);
+        auto curvilinear_heading_angle = lat_plan_response.orientations.at(idx) - lat_plan.request.payload.theta_gamma.at(idx);
+        if (curvilinear_heading_angle > M_PI) {
+            curvilinear_heading_angle -= 2*M_PI;
+        } else if (curvilinear_heading_angle < M_PI) {
+            curvilinear_heading_angle += 2*M_PI;
+        }
+        auto rear_axle_velocity = longitudinal_velocity;
+        auto rear_axle_acceleration = longitudinal_acceleration;
+        if (curvilinear_heading_angle != 0) {
+            rear_axle_velocity = std::sqrt(std::pow(longitudinal_velocity, 2) / (1 - std::pow(std::sin(curvilinear_heading_angle), 2)));
+            rear_axle_acceleration = std::sqrt(std::pow(longitudinal_acceleration, 2) / (1 - std::pow(std::sin(curvilinear_heading_angle), 2)));
+        }
+
         // TODO: extract this functionality in e.g. geometry/ackermann.h
         //       Done here, in ReachabilityAnalyser and in LQOptimizationPlanner
-        auto rear_axle_velocity = lon_plan.velocities.at(idx);
         auto front_axle_velocity = rear_axle_velocity;  // fallback
-        auto rear_axle_acceleration = lon_plan.accelerations.at(idx);
         auto front_axle_acceleration = rear_axle_acceleration;
-        auto rear_axle_curvature = lat_plan.curvatures.at(idx);
+        auto rear_axle_curvature = lat_plan_response.curvatures.at(idx);
         double virtual_front_wheel_angle = 0;
+        double yaw_rate = 0;
         auto wheelbase = analysis.reach_config->config_vehicle.ego.wheelbase;
         if (rear_axle_curvature != 0) {
             virtual_front_wheel_angle = std::copysign(std::atan(wheelbase * rear_axle_curvature), rear_axle_curvature);
             auto front_axle_curvature = std::sin(virtual_front_wheel_angle) / wheelbase;
-
             front_axle_velocity = rear_axle_velocity * (rear_axle_curvature / front_axle_curvature);
             front_axle_acceleration = rear_axle_acceleration * (rear_axle_curvature / front_axle_curvature);
+            yaw_rate = front_axle_curvature * front_axle_velocity;
         }
 
         auto vector_to_front_axle = tf2::quatRotate(orientation, {wheelbase, 0, 0});
@@ -244,8 +262,8 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
 
         point.velocity.linear.x = std::cos(virtual_front_wheel_angle) * front_axle_velocity;
         point.velocity.linear.y = std::sin(virtual_front_wheel_angle) * front_axle_velocity;
+        point.velocity.angular.z = yaw_rate;
 
-        // TODO: Does this need to be set? What about angular velocities?
         point.acceleration.linear.x = std::cos(virtual_front_wheel_angle) * front_axle_acceleration;
         point.acceleration.linear.y = std::sin(virtual_front_wheel_angle) * front_axle_acceleration;
 

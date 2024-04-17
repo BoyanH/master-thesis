@@ -72,8 +72,8 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
 
     static fub_trajectory_msgs::TrajectoryPtr createTrajectory(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-        const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlanResponsePayload & lon_plan,
-        const LateralPlanResponsePayload & lat_plan);
+        const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlan & lon_plan,
+        const LateralPlan & lat_plan);
 
     /**
      * Publishes a planning step containing the starting odometry,
