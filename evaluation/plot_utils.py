@@ -106,9 +106,9 @@ class Experiment:
         # Velocity
 
         # Plan
-        plt.plot(time, dynamics.velocities, label='planned')
+        plt.plot(time, dynamics.velocities, label='planned longitudinal')
         plt.xlabel('time (s)')
-        plt.ylabel('longitudinal velocity ($m/s$)')
+        plt.ylabel('velocity ($m/s$)')
 
         # Constraints
         v_max = np.repeat(constraints.v.max, self.T+1)
@@ -117,6 +117,15 @@ class Experiment:
         plt.plot(time, v_max, label='max', linestyle='--')
         plt.plot(time, v_min, label='min', linestyle='--')
         plt.plot(time, v_target, label='target', linestyle=':')
+
+        real_velocities = [
+            self._get_rear_axle_velocity(
+                np.linalg.norm(attrgetter('x', 'y')(point.velocity.linear)),
+                point.velocity.angular.z,
+            )
+            for point in step.trajectory.trajectory
+        ]
+        plt.plot(time, real_velocities, label='planned euclidean', linestyle='-.')
 
         plt.legend()
         plt.show()
@@ -160,25 +169,7 @@ class Experiment:
         plt.plot(time[:-1], dynamics.jounces)
         plt.xlabel('time (s)')
         plt.ylabel('longitudinal jounce ($m/s^4$)')
-        plt.show()
 
-        #################
-        # Real velocities
-
-        real_velocities = [
-            self._get_rear_axle_velocity(
-                np.linalg.norm(attrgetter('x', 'y')(point.velocity.linear)),
-                point.velocity.angular.z,
-            )
-            for point in step.trajectory.trajectory
-        ]
-        plt.plot(time, real_velocities, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel('total velocity ($m/s$)')
-
-        plt.plot(time, v_target, label='target', linestyle=':')
-
-        plt.legend()
         plt.show()
 
     def plot_lat_plan(self, timestep: int):
