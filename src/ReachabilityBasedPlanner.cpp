@@ -2,15 +2,17 @@
 #include <fub_trajectory_msgs/Trajectory.h>
 #include <geometry/curvilinear_coordinate_system.h>
 #include <ros/package.h>
+#include <tf/transform_datatypes.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
 #include <reachset/data_structure/configuration.hpp>
 #include "coroutine/collectors.h"
 #include "driving_corridor/DrivingCorridorExtractor.h"
+#include "fub_reachability_based_planner/PlanningStep.h"
 #include "planning/LQOptimizationPlanner.h"
 #include "reachability/NullReachabilityVisualiser.h"
 #include "reachability/ReachabilityAnalyser.h"
 #include "reachability/ReachabilityAnalysis.h"
 #include "reachability/ReachabilityVisualiser.h"
-#include "fub_reachability_based_planner/PlanningStep.h"
 
 namespace fub_reachability_based_planner {
 
@@ -191,12 +193,21 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     start_position.acceleration.linear.x = parameters.accel;
     start_position.time_from_start = ros::Duration(0);
     trajectory_msg->trajectory.emplace_back(start_position);
+    fub_trajectory_msgs::TrajectoryPoint & last_point = start_position;
 
     for (size_t idx = 1; idx < lon_plan_response.positions.size(); idx++) {
+        fub_trajectory_msgs::TrajectoryPoint point;
+
+        // Set orientation from lateral plan
+        tf2::Quaternion orientation;
+        orientation.setRPY(0, 0, lat_plan_response.orientations.at(idx));
+        point.pose.orientation = tf2::toMsg(orientation);
+
+        // Retrieve planned rear axle position by converting planned
+        // longitudinal and lateral positions from curvilinear to cartesian coordinates
+        // Skip if first points are outside the projection domain, abort of projection domain border reached.
         auto lon_position = lon_plan_response.positions.at(idx);
         auto lat_position = lat_plan_response.positions.at(idx);
-
-        fub_trajectory_msgs::TrajectoryPoint point;
         tf2::Vector3 rear_axle_position;
         try {
             auto position = analysis.coordinate_system->convertToCartesianCoords(lon_position, lat_position);
@@ -212,68 +223,81 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
             }
         }
 
-        tf2::Quaternion orientation;
-        orientation.setRPY(0, 0, lat_plan_response.orientations.at(idx));
-        // TODO: Ugly, but the version below didn't due to symbol lookup error
-        // point.pose.orientation = tf2::toMsg<tf2::Quaternion, geometry_msgs::Quaternion>(orientation);
-        point.pose.orientation.x = orientation.x();
-        point.pose.orientation.y = orientation.y();
-        point.pose.orientation.z = orientation.z();
-        point.pose.orientation.w = orientation.w();
-
-        // We planned only the longitudinal velocity. Laterally,
-        // we assumed steering does not affect the longitudinal positions,
-        // hence we added extra velocity (and acceleration) laterally. Find this missing bits.
-        auto longitudinal_velocity = lon_plan_response.velocities.at(idx);
-        auto longitudinal_acceleration = lon_plan_response.accelerations.at(idx);
-        auto curvilinear_heading_angle = lat_plan_response.orientations.at(idx) - lat_plan.request.payload.theta_gamma.at(idx);
-        if (curvilinear_heading_angle > M_PI) {
-            curvilinear_heading_angle -= 2*M_PI;
-        } else if (curvilinear_heading_angle < M_PI) {
-            curvilinear_heading_angle += 2*M_PI;
-        }
-        auto rear_axle_velocity = longitudinal_velocity;
-        auto rear_axle_acceleration = longitudinal_acceleration;
-        if (curvilinear_heading_angle != 0) {
-            rear_axle_velocity = std::sqrt(std::pow(longitudinal_velocity, 2) / (1 - std::pow(std::sin(curvilinear_heading_angle), 2)));
-            rear_axle_acceleration = std::sqrt(std::pow(longitudinal_acceleration, 2) / (1 - std::pow(std::sin(curvilinear_heading_angle), 2)));
-        }
-
-        // TODO: extract this functionality in e.g. geometry/ackermann.h
-        //       Done here, in ReachabilityAnalyser and in LQOptimizationPlanner
-        auto front_axle_velocity = rear_axle_velocity;  // fallback
-        auto front_axle_acceleration = rear_axle_acceleration;
-        auto rear_axle_curvature = lat_plan_response.curvatures.at(idx);
-        double virtual_front_wheel_angle = 0;
-        double yaw_rate = 0;
+        // Determine the front axle position given the planned rear axle position.
         auto wheelbase = analysis.reach_config->config_vehicle.ego.wheelbase;
-        if (rear_axle_curvature != 0) {
-            virtual_front_wheel_angle = std::copysign(std::atan(wheelbase * rear_axle_curvature), rear_axle_curvature);
-            auto front_axle_curvature = std::sin(virtual_front_wheel_angle) / wheelbase;
-            front_axle_velocity = rear_axle_velocity * (rear_axle_curvature / front_axle_curvature);
-            front_axle_acceleration = rear_axle_acceleration * (rear_axle_curvature / front_axle_curvature);
-            yaw_rate = front_axle_curvature * front_axle_velocity;
-        }
-
         auto vector_to_front_axle = tf2::quatRotate(orientation, {wheelbase, 0, 0});
         auto front_axle_position = rear_axle_position + vector_to_front_axle;
         point.pose.position.x = front_axle_position.x();
         point.pose.position.y = front_axle_position.y();
 
-        point.velocity.linear.x = std::cos(virtual_front_wheel_angle) * front_axle_velocity;
-        point.velocity.linear.y = std::sin(virtual_front_wheel_angle) * front_axle_velocity;
-        point.velocity.angular.z = yaw_rate;
+        // Compute and set velocity and acceleration by real travelled distance.
+        point.velocity = getVelocity(last_point.pose, point.pose, ros::Duration(dt), wheelbase);
+        point.acceleration = getTwistDifference(last_point.velocity, point.velocity);
 
-        point.acceleration.linear.x = std::cos(virtual_front_wheel_angle) * front_axle_acceleration;
-        point.acceleration.linear.y = std::sin(virtual_front_wheel_angle) * front_axle_acceleration;
-
+        // Stamp and append
         point.time_from_start = ros::Duration(static_cast<double>(idx) * dt);
-
         trajectory_msg->trajectory.emplace_back(point);
+        last_point = point;
     }
 
     ROS_INFO("Returning trajectory with size %zu", trajectory_msg->trajectory.size());
     return trajectory_msg;
+}
+
+geometry_msgs::Twist ReachabilityBasedPlanner::getVelocity(const geometry_msgs::Pose & previous,
+                                                           const geometry_msgs::Pose & current,
+                                                           const ros::Duration & time_diff, double wheelbase_length) {
+    double angle = tf::getYaw(current.orientation) - tf::getYaw(previous.orientation);
+
+    // Normalize angle in [-M_PI, M_PI)
+    if (angle < -M_PI) {
+        angle += 2 * M_PI;
+    } else if (angle >= M_PI) {
+        angle -= 2 * M_PI;
+    }
+
+    // Compute the travelled distance based on circular segment,
+    // or just straight line when orientations are equal.
+    double euclidean = std::sqrt(std::pow(current.position.x - previous.position.x, 2) +
+                                 std::pow(current.position.y - previous.position.y, 2));
+    double dist = euclidean;
+    if (angle != 0) {
+        double radius = euclidean / (2 * std::sin(angle / 2.0));
+        dist = std::abs(angle * radius);
+    }
+
+    // Compute the virtual front wheel angle.
+    // Needed to set proper x and y components of velocity.
+    auto front_axle_velocity = dist / time_diff.toSec();
+    auto yaw_rate = angle / time_diff.toSec();
+    double virtual_front_wheel_angle = 0;
+    if (front_axle_velocity > 0.1) {
+        virtual_front_wheel_angle = std::asin((wheelbase_length * yaw_rate) / front_axle_velocity);
+    }
+
+    // Set velocity components based on virtual front wheel angle and total velocity,
+    // angular velocity based on yaw rate.
+    geometry_msgs::Twist velocity;
+    velocity.linear.x = std::cos(virtual_front_wheel_angle) * front_axle_velocity;
+    velocity.linear.y = std::sin(virtual_front_wheel_angle) * front_axle_velocity;
+    velocity.angular.z = yaw_rate;
+
+    return velocity;
+}
+
+geometry_msgs::Twist ReachabilityBasedPlanner::getTwistDifference(const geometry_msgs::Twist & previous,
+                                                                  const geometry_msgs::Twist & current) {
+    geometry_msgs::Twist delta_twist;
+
+    delta_twist.linear.x = current.linear.x - previous.linear.x;
+    delta_twist.linear.y = current.linear.y - previous.linear.y;
+    delta_twist.linear.z = current.linear.z - previous.linear.z;
+
+    delta_twist.angular.x = current.angular.x - previous.angular.x;
+    delta_twist.angular.y = current.angular.y - previous.angular.y;
+    delta_twist.angular.z = current.angular.z - previous.angular.z;
+
+    return delta_twist;
 }
 
 void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & odometry,

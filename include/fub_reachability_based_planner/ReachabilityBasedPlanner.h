@@ -76,6 +76,24 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
         const LateralPlan & lat_plan);
 
     /**
+     * Computes velocity based on traveled distance along a circular segment.
+     *
+     * Adapted from fub_trajectory_tools/Kinematics, as there were issues in the implementation,
+     * such as the yaw rate being set as angular.x and the velocity being only set as linear.x.
+     */
+    static geometry_msgs::Twist getVelocity(const geometry_msgs::Pose & previous, const geometry_msgs::Pose & current,
+                                            const ros::Duration & time_diff, double wheelbase_length);
+
+    /**
+     * Computes the difference between two given twists, which is used to
+     * determine the acceleration based on change of velocity.
+     *
+     * Adapted from fub_trajectory_tools/Kinematics for consistency with getVelocity.
+     */
+    static geometry_msgs::Twist getTwistDifference(const geometry_msgs::Twist & previous,
+                                                   const geometry_msgs::Twist & current);
+
+    /**
      * Publishes a planning step containing the starting odometry,
      * the resulting trajectory, as well as the longitudinal and lateral
      * planning problems and solutions.
