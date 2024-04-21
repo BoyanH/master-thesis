@@ -30,13 +30,13 @@ class Experiment:
             raise FileNotFoundError('Given ROS bag file does not exist!')
 
         bag = rosbag.Bag(bag_file)
-        message_stream = bag.read_messages(['/analytics/planning_step'])
-        message_getter = itemgetter(1)
-        self.messages = list(map(message_getter, message_stream))
+        self.planning_steps = self._read_topic_from_bag('/analytics/planning_step', bag)
+        self.odoms = self._read_topic_from_bag('/odom', bag)
 
-        first_lon_plan_request = self.messages[0].longitudinal_plan_request
-        self.T = first_lon_plan_request.T
-        self.dt = first_lon_plan_request.dt
+        if self.planning_steps:
+            first_lon_plan_request = self.planning_steps[0].longitudinal_plan_request
+            self.T = first_lon_plan_request.T
+            self.dt = first_lon_plan_request.dt
 
         self.cmap = mpl.colormaps[cmap]
         self.wheelbase_length = wheelbase_length
@@ -47,6 +47,8 @@ class Experiment:
         along the way on top of the given CommonRoad scenario.
         Uses *rear axle* as reference point, as usual.
         """
+        self._assert_planning_steps()
+
         # plot scenario
         self._draw_scenario(scenario_path, 0, figsize, fontsize)
 
@@ -56,7 +58,7 @@ class Experiment:
                 step.pose
                 for step in message.trajectory.trajectory
             ]
-            for message in self.messages
+            for message in self.planning_steps
         ]
         for i, trajectory in enumerate(planned_trajectories):
             progression = (i+1) / len(planned_trajectories)
@@ -66,7 +68,7 @@ class Experiment:
         # plot driven path
         driven_trajectory = [
             message.odom.pose.pose
-            for message in self.messages
+            for message in self.planning_steps
         ]
         self._plot_trajectory(driven_trajectory, linewidth=5, color='black', linestyle=':')
 
@@ -80,7 +82,9 @@ class Experiment:
         which are different due to the transformation
         from curvilienar to euclidean coordinates.
         """
-        step = self.messages[timestep]
+        self._assert_planning_steps()
+
+        step = self.planning_steps[timestep]
         time = timestep*self.dt + np.arange(self.T+1)*self.dt
         constraints = step.longitudinal_plan_request
         dynamics = step.longitudinal_plan_response
@@ -177,7 +181,9 @@ class Experiment:
         Plots the constraints and solution of the
         lateral planning problem.
         """
-        step = self.messages[timestep]
+        self._assert_planning_steps()
+
+        step = self.planning_steps[timestep]
         time = timestep*self.dt + np.arange(self.T+1)*self.dt
         constraints = step.lateral_plan_request
         dynamics = step.lateral_plan_response
@@ -221,7 +227,7 @@ class Experiment:
 
         plt.plot(time, dynamics.curvatures, label='planned')
         plt.xlabel('time (s)')
-        plt.ylabel(r'curvature $\kappa$ (rad/s)')
+        plt.ylabel(r'curvature $\kappa$ (rad)')
 
         # Constraints
         k_max = [k.max for k in constraints.kappa]
@@ -237,7 +243,7 @@ class Experiment:
 
         plt.plot(time, dynamics.d_curvatures, label='planned')
         plt.xlabel('time (s)')
-        plt.ylabel(r'curvature rate $\dot{\kappa}$ ($rad/s^2$)')
+        plt.ylabel(r'curvature rate $\dot{\kappa}$ ($rad/s$)')
 
         # Constraints
         dk_max = np.repeat(constraints.d_kappa.max, self.T+1)
@@ -270,6 +276,8 @@ class Experiment:
         as well as how much disturbance/noise in the form of
         acceleration/deceleration the planner adds at each time step.
         """
+        self._assert_planning_steps()
+
         time = timestep_from*self.dt + np.arange(1, timestep_to - timestep_from)*self.dt
 
         planned_next_velocities = [
@@ -278,7 +286,7 @@ class Experiment:
                 message.trajectory.trajectory[1].velocity.angular.z,
             )
             if message.trajectory.trajectory else None
-            for message in self.messages[timestep_from:timestep_to-1]
+            for message in self.planning_steps[timestep_from:timestep_to - 1]
         ]
         plt.plot(time, planned_next_velocities, label='planned')
         plt.xlabel('time (s)')
@@ -287,14 +295,14 @@ class Experiment:
         target_velocities = [
             message.longitudinal_plan_request.v_ref
             if message.trajectory.trajectory else None
-            for message in self.messages[timestep_from+1:timestep_to]
+            for message in self.planning_steps[timestep_from + 1:timestep_to]
         ]
         plt.plot(time, target_velocities, label='target', linestyle=':')
 
         initial_planning_velocities = [
             message.longitudinal_plan_request.v_initial
             if message.trajectory.trajectory else None
-            for message in self.messages[timestep_from+1:timestep_to]
+            for message in self.planning_steps[timestep_from + 1:timestep_to]
         ]
         plt.plot(time, initial_planning_velocities, label='initial longitudinal', linestyle='--')
 
@@ -303,7 +311,7 @@ class Experiment:
                 np.linalg.norm(attrgetter('x', 'y')(message.odom.twist.twist.linear)),
                 message.odom.twist.twist.angular.z,
             )
-            for message in self.messages[timestep_from+1:timestep_to]
+            for message in self.planning_steps[timestep_from + 1:timestep_to]
         ]
         plt.plot(time, observed_next_velocities, label='observed', linestyle='-.')
 
@@ -335,12 +343,12 @@ class Experiment:
                 message.trajectory.trajectory[1].velocity.angular.z,
             )
             if message.trajectory.trajectory else 0
-            for message in self.messages[timestep_from:timestep_to]
+            for message in self.planning_steps[timestep_from:timestep_to]
         ])
         curvilinear_vel = np.array([
             message.longitudinal_plan_response.velocities[1]
             if message.trajectory.trajectory else 1
-            for message in self.messages[timestep_from:timestep_to]
+            for message in self.planning_steps[timestep_from:timestep_to]
         ])
 
         # Distance and velocity ratios are equal, as vel_a*dt / vel_b*dt = vel_a / vel_b
@@ -363,21 +371,22 @@ class Experiment:
         as well as how much disturbance/noise the planner
         adds at each time step.
         """
+        self._assert_planning_steps()
 
         time = timestep_from*self.dt + np.arange(1, timestep_to - timestep_from)*self.dt
 
         planned_next_curvatures = [
             message.lateral_plan_response.curvatures[1] if message.trajectory.trajectory else None
-            for message in self.messages[timestep_from:timestep_to-1]
+            for message in self.planning_steps[timestep_from:timestep_to - 1]
 
         ]
         plt.plot(time, planned_next_curvatures, label='planned')
         plt.xlabel('time (s)')
-        plt.ylabel('curvature ($rad/s$)')
+        plt.ylabel('curvature ($rad$)')
 
         observed_next_curvatures = [
             self._get_rear_axle_curvature(message.odom)
-            for message in self.messages[timestep_from+1:timestep_to]
+            for message in self.planning_steps[timestep_from + 1:timestep_to]
         ]
         plt.plot(time, observed_next_curvatures, label='observed')
 
@@ -392,14 +401,95 @@ class Experiment:
             Statistics on the elapsed time between plans based
             on the odometry messages.
         """
+        self._assert_planning_steps()
+
         times = np.array([
             message.odom.header.stamp
-            for message in self.messages
+            for message in self.planning_steps
         ])
         diffs = times[1:] - times[:-1]
         diff_millis = [diff.to_nsec() * 1e-6 for diff in diffs]
 
         return pd.Series(diff_millis).describe()
+
+    def plot_telemetry_from_odom(self, first=10, last=-20, sample_every=10):
+        """
+        Plots the evolution of curvature and velocity, as well as their derivatives,
+        over time by using the /odom topic as source of truth.
+
+        Parameters
+        ----------
+        first
+            odometry message index to take
+        last
+            odometry message index to take, also accepts negative indices.
+        sample_every
+            configures the n for which every n-th odometry message is used in the plot. Reduces noise.
+        """
+        self._assert_odom()
+
+        odoms = [
+            odom
+            for i, odom in enumerate(self.odoms[first:last])
+            if i % sample_every == 0
+        ]
+
+        initial_time = self.odoms[0].header.stamp.to_sec()
+        times = np.array([
+            odom.header.stamp.to_sec() - initial_time
+            for odom in odoms
+        ])
+
+        ##########################
+        # Curvatures & derivatives
+
+        curvatures = [
+            self._get_rear_axle_curvature(odom)
+            for odom in odoms
+        ]
+        plt.plot(times, curvatures)
+        plt.xlabel('time (s)')
+        plt.ylabel('curvature (rad)')
+        plt.show()
+
+        curvature_rate_times, curvature_rates = self._get_derivative(times, curvatures)
+        plt.plot(curvature_rate_times, curvature_rates)
+        plt.xlabel('time (s)')
+        plt.ylabel('curvature rate (rad/s)')
+        plt.show()
+
+        curvature_rate_rate_times, curvature_rate_rates = self._get_derivative(curvature_rate_times, curvature_rates)
+        plt.plot(curvature_rate_rate_times, curvature_rate_rates)
+        plt.xlabel('time (s)')
+        plt.ylabel('curvature rate rates ($rad/s^2$)')
+        plt.show()
+
+        ##########################
+        # Velocities & derivatives
+
+        velocities = np.array([
+            self._get_rear_axle_velocity(
+                np.linalg.norm(attrgetter('x', 'y')(odom.twist.twist.linear)),
+                odom.twist.twist.angular.z,
+            )
+            for odom in odoms
+        ])
+        plt.plot(times, velocities)
+        plt.xlabel('time (s)')
+        plt.ylabel('velocity ($m/s$)')
+        plt.show()
+
+        acceleration_times, accelerations = self._get_derivative(times, velocities)
+        plt.plot(acceleration_times, accelerations)
+        plt.xlabel('time (s)')
+        plt.ylabel('acceleration ($m/s^2$)')
+        plt.show()
+
+        jerk_times, jerks = self._get_derivative(acceleration_times, accelerations)
+        plt.plot(jerk_times, jerks)
+        plt.xlabel('time (s)')
+        plt.ylabel('jerk ($m/s^3$)')
+        plt.show()
 
     @classmethod
     def _draw_scenario(
@@ -484,3 +574,27 @@ class Experiment:
             tf.transformations.quaternion_multiply(rotation_quaternion, quaternion_vector),
             tf.transformations.quaternion_conjugate(rotation_quaternion)
         )[:3]
+
+    @classmethod
+    def _read_topic_from_bag(cls, topic: str, bag: 'rosbag.Bag'):
+        message_stream = bag.read_messages([topic])
+        message_getter = itemgetter(1)
+        return list(map(message_getter, message_stream))
+
+    @classmethod
+    def _get_derivative(cls, x, y):
+        """
+        Computes the derivative of a given plot of x,y
+        """
+        dy = np.diff(y) / np.diff(x)
+        new_x = (x[:-1] + x[1:]) / 2
+
+        return new_x, dy
+
+    def _assert_planning_steps(self):
+        if not self.planning_steps:
+            raise ValueError('Bag file does not contain any messages to /analytics/planning_step!')
+
+    def _assert_odom(self):
+        if not self.odoms:
+            raise ValueError('Bag file does not contain any messages to /odom!')

@@ -1,7 +1,7 @@
 # Script to record an experiment
 # Creates (overwrites) a folder for the new experiment,
-# dumps the used parameters and records the /analytics/planning_step topic
-# in a ros bag file.
+# dumps the used parameters and records the
+# /analytics/planning_step and /odom topics in a ros bag file.
 
 if [ $# != '1' ]
 then
@@ -28,5 +28,5 @@ echo -e "*Commit hash: ${commit_hash}*\n\n" >> "$experiment_notes"
 # Record bag file
 echo "Recording bag..."
 echo "Interrupt (Ctrl^C) when experiment is finished."
-rosbag record -O "${experiment_dir}/${experiment_name}.bag" /analytics/planning_step
+rosbag record -O "${experiment_dir}/${experiment_name}.bag" /analytics/planning_step /odom
 echo -e "\nDone."
