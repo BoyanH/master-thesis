@@ -232,7 +232,11 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
 
         // Compute and set velocity and acceleration by real travelled distance.
         point.velocity = getVelocity(last_point.pose, point.pose, ros::Duration(dt), wheelbase);
-        point.acceleration = getTwistDifference(last_point.velocity, point.velocity);
+        // TODO: We can't publish the correct acceleration, as this breaks the trajectory freezing functionality.
+        //       As the true linear acceleration (x/y) is not contained in the trajectory planner parameters,
+        //       and neither is the angular acceleration, the first published trajectory point will never
+        //       match the last maintained one. See fub_trajectory_tools::TrajectoryMaintainer::append
+        // point.acceleration = getTwistDifference(last_point.velocity, point.velocity);
 
         // Stamp and append
         point.time_from_start = ros::Duration(static_cast<double>(idx) * dt);
