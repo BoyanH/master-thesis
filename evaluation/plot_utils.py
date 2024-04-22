@@ -80,7 +80,7 @@ class Experiment:
         longitudinal planning problem.
         Also plots the rear resulting velocities,
         which are different due to the transformation
-        from curvilienar to euclidean coordinates.
+        from curvilienar to cartesian coordinates.
         """
         self._assert_planning_steps()
 
@@ -94,8 +94,8 @@ class Experiment:
 
         # Plan
         plt.plot(time, dynamics.positions, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel(r'position $\zeta$ ($m$)')
+        plt.xlabel('time [s]')
+        plt.ylabel(r'position $\zeta$ [$m$]')
 
         # Constraints
         s_max = [s.max for s in constraints.s]
@@ -111,8 +111,8 @@ class Experiment:
 
         # Plan
         plt.plot(time, dynamics.velocities, label='planned longitudinal')
-        plt.xlabel('time (s)')
-        plt.ylabel('velocity ($m/s$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('velocity [$m/s$]')
 
         # Constraints
         v_max = np.repeat(constraints.v.max, self.T+1)
@@ -129,7 +129,7 @@ class Experiment:
             )
             for point in step.trajectory.trajectory
         ]
-        plt.plot(time, real_velocities, label='planned euclidean', linestyle='-.')
+        plt.plot(time, real_velocities, label='planned cartesian', linestyle='-.')
 
         plt.legend()
         plt.show()
@@ -139,8 +139,8 @@ class Experiment:
 
         # Plan
         plt.plot(time, dynamics.accelerations, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel('longitudinal acceleration ($m/s^2$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('longitudinal acceleration [$m/s^2$]')
 
         # Constraints
         a_max = np.repeat(constraints.a.max, self.T+1)
@@ -156,8 +156,8 @@ class Experiment:
 
         # Plan
         plt.plot(time, dynamics.jerks, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel('longitudinal jerk ($m/s^3$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('longitudinal jerk [$m/s^3$]')
 
         # Constraints
         j_max = np.repeat(constraints.j, self.T+1)
@@ -171,8 +171,8 @@ class Experiment:
         ########
         # Jounce - input
         plt.plot(time[:-1], dynamics.jounces)
-        plt.xlabel('time (s)')
-        plt.ylabel('longitudinal jounce ($m/s^4$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('longitudinal jounce [$m/s^4$]')
 
         plt.show()
 
@@ -193,8 +193,8 @@ class Experiment:
 
         # Plan
         plt.plot(time, dynamics.positions, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel(r'lateral position $\eta$ ($m$)')
+        plt.xlabel('time [s]')
+        plt.ylabel(r'lateral position $\eta$ [$m$]')
 
         # Constraints
         d_max = [d.max for d in constraints.d]
@@ -212,8 +212,8 @@ class Experiment:
         # Orientation
 
         plt.plot(time, dynamics.orientations, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel('orientation (rad)')
+        plt.xlabel('time [s]')
+        plt.ylabel('orientation [rad]')
 
         # Reference
         reference_orientations = constraints.theta_gamma
@@ -226,8 +226,8 @@ class Experiment:
         # Curvature
 
         plt.plot(time, dynamics.curvatures, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel(r'curvature $\kappa$ (rad)')
+        plt.xlabel('time [s]')
+        plt.ylabel(r'curvature $\kappa$ [rad]')
 
         # Constraints
         k_max = [k.max for k in constraints.kappa]
@@ -242,8 +242,8 @@ class Experiment:
         # Curvature rate
 
         plt.plot(time, dynamics.d_curvatures, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel(r'curvature rate $\dot{\kappa}$ ($rad/s$)')
+        plt.xlabel('time [s]')
+        plt.ylabel(r'curvature rate $\dot{\kappa}$ [$rad/s$]')
 
         # Constraints
         dk_max = np.repeat(constraints.d_kappa.max, self.T+1)
@@ -258,8 +258,8 @@ class Experiment:
         # Curvature rate rate
 
         plt.plot(time, dynamics.d_curvatures, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel(r'curvature rate rate $\ddot{\kappa}$ ($rad/s^2$)')
+        plt.xlabel('time [s]')
+        plt.ylabel(r'curvature rate rate $\ddot{\kappa}$ [$rad/s^2$]')
 
         plt.show()
 
@@ -289,8 +289,8 @@ class Experiment:
             for message in self.planning_steps[timestep_from:timestep_to - 1]
         ]
         plt.plot(time, planned_next_velocities, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel('velocity ($m/s$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('velocity [$m/s$]')
 
         target_velocities = [
             message.longitudinal_plan_request.v_ref
@@ -337,7 +337,7 @@ class Experiment:
         """
         time = timestep_from*self.dt + np.arange(timestep_to - timestep_from)*self.dt
 
-        euclidean_vel = np.array([
+        cartesian_vel = np.array([
             self._get_rear_axle_velocity(
                 np.linalg.norm(attrgetter('x', 'y')(message.trajectory.trajectory[1].velocity.linear)),
                 message.trajectory.trajectory[1].velocity.angular.z,
@@ -353,11 +353,11 @@ class Experiment:
 
         # Distance and velocity ratios are equal, as vel_a*dt / vel_b*dt = vel_a / vel_b
         # The distance mismatch is the real issue, the velocities are the consequence.
-        diff_ratio = euclidean_vel / curvilinear_vel
-        diff_ratio[euclidean_vel < 0.1] = None  # Numerical issues for small values
+        diff_ratio = cartesian_vel / curvilinear_vel
+        diff_ratio[cartesian_vel < 0.1] = None  # Numerical issues for small values
 
-        plt.plot(time, diff_ratio, color='gray', linewidth=0.5)
-        plt.ylabel('Ratio of driven to longitudinal curvilinear distance', color='gray')
+        plt.plot(time, diff_ratio, color='purple', linewidth=0.5)
+        plt.ylabel('Ratio of driven to longitudinal curvilinear distance', color='purple')
 
     def plot_lat_plan_following_and_evolution(
             self,
@@ -381,8 +381,8 @@ class Experiment:
 
         ]
         plt.plot(time, planned_next_curvatures, label='planned')
-        plt.xlabel('time (s)')
-        plt.ylabel('curvature ($rad$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('curvature [$rad$]')
 
         observed_next_curvatures = [
             self._get_rear_axle_curvature(message.odom)
@@ -412,7 +412,7 @@ class Experiment:
 
         return pd.Series(diff_millis).describe()
 
-    def plot_telemetry_from_odom(self, first=10, last=-20, sample_every=10):
+    def plot_motion_metrics_from_odom(self, first=10, last=-20, sample_every=10):
         """
         Plots the evolution of curvature and velocity, as well as their derivatives,
         over time by using the /odom topic as source of truth.
@@ -448,20 +448,20 @@ class Experiment:
             for odom in odoms
         ]
         plt.plot(times, curvatures)
-        plt.xlabel('time (s)')
-        plt.ylabel('curvature (rad)')
+        plt.xlabel('time [s]')
+        plt.ylabel('curvature [rad]')
         plt.show()
 
         curvature_rate_times, curvature_rates = self._get_derivative(times, curvatures)
         plt.plot(curvature_rate_times, curvature_rates)
-        plt.xlabel('time (s)')
-        plt.ylabel('curvature rate (rad/s)')
+        plt.xlabel('time [s]')
+        plt.ylabel('curvature rate [rad/s]')
         plt.show()
 
         curvature_rate_rate_times, curvature_rate_rates = self._get_derivative(curvature_rate_times, curvature_rates)
         plt.plot(curvature_rate_rate_times, curvature_rate_rates)
-        plt.xlabel('time (s)')
-        plt.ylabel('curvature rate rates ($rad/s^2$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('curvature rate rate [$rad/s^2$]')
         plt.show()
 
         ##########################
@@ -475,20 +475,20 @@ class Experiment:
             for odom in odoms
         ])
         plt.plot(times, velocities)
-        plt.xlabel('time (s)')
-        plt.ylabel('velocity ($m/s$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('velocity [$m/s$]')
         plt.show()
 
         acceleration_times, accelerations = self._get_derivative(times, velocities)
         plt.plot(acceleration_times, accelerations)
-        plt.xlabel('time (s)')
-        plt.ylabel('acceleration ($m/s^2$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('acceleration [$m/s^2$]')
         plt.show()
 
         jerk_times, jerks = self._get_derivative(acceleration_times, accelerations)
         plt.plot(jerk_times, jerks)
-        plt.xlabel('time (s)')
-        plt.ylabel('jerk ($m/s^3$)')
+        plt.xlabel('time [s]')
+        plt.ylabel('jerk [$m/s^3$]')
         plt.show()
 
     @classmethod
@@ -510,6 +510,8 @@ class Experiment:
 
         plt.xticks(fontsize=fontsize)
         plt.yticks(fontsize=fontsize)
+        plt.xlabel('x [m]', fontsize=fontsize)
+        plt.ylabel('y [m]', fontsize=fontsize)
 
     def _plot_trajectory(
             self,
