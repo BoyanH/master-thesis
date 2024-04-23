@@ -99,7 +99,8 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
      * planning problems and solutions.
      * The data is needed for the computation of evaluation metrics and plots.
      */
-    void publishPlanningStep(const nav_msgs::Odometry & odometry, const fub_trajectory_msgs::Trajectory & trajectory,
+    void publishPlanningStep(const nav_msgs::Odometry & odometry, const reachability::ReachabilityAnalysis & analysis,
+                             const fub_trajectory_msgs::Trajectory & trajectory,
                              const LongitudinalPlan & longitudinal_plan, const LateralPlan & lateral_plan);
 
     /**

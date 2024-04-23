@@ -157,7 +157,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
             ROS_INFO("Planned laterally.");
             if (lat_plan.response.success) {
                 auto trajectory = createTrajectory(parameters, analysis, lon_plan, lat_plan);
-                publishPlanningStep(*parameters.start, *trajectory, lon_plan, lat_plan);
+                publishPlanningStep(*parameters.start, analysis, *trajectory, lon_plan, lat_plan);
                 return trajectory;
             }
 
@@ -305,6 +305,7 @@ geometry_msgs::Twist ReachabilityBasedPlanner::getTwistDifference(const geometry
 }
 
 void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & odometry,
+                                                   const reachability::ReachabilityAnalysis & analysis,
                                                    const fub_trajectory_msgs::Trajectory & trajectory,
                                                    const LongitudinalPlan & longitudinal_plan,
                                                    const LateralPlan & lateral_plan) {
@@ -319,10 +320,20 @@ void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & od
     msg.longitudinal_plan_response = longitudinal_plan.response.payload;
     msg.lateral_plan_request = lateral_plan.request.payload;
     msg.lateral_plan_response = lateral_plan.response.payload;
+
+    if (analysis.reference_path) {
+        for (auto & point : *analysis.reference_path) {
+            geometry_msgs::Point msg_point;
+            msg_point.x = point.x();
+            msg_point.y = point.y();
+            msg.reference_path.emplace_back(msg_point);
+        }
+    }
+
     pub_planning_step_.publish(msg);
 }
 
 void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & odometry) {
-    publishPlanningStep(odometry, {}, {}, {});
+    publishPlanningStep(odometry, {}, {}, {}, {});
 }
 }  // namespace fub_reachability_based_planner

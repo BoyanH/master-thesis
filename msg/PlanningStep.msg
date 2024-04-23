@@ -6,3 +6,4 @@ LongitudinalPlanResponsePayload longitudinal_plan_response
 LateralPlanRequestPayload lateral_plan_request
 LateralPlanResponsePayload lateral_plan_response
 fub_trajectory_msgs/Trajectory trajectory
+geometry_msgs/Point[] reference_path
