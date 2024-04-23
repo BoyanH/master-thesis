@@ -10,6 +10,7 @@ import matplotlib as mpl
 import numpy as np
 import pandas as pd
 import tf
+import genpy
 from operator import itemgetter, attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, Union, List, Tuple
@@ -393,24 +394,34 @@ class Experiment:
         plt.legend()
         plt.show()
 
-    def get_planning_frequency_statistics(self) -> 'pd.DataFrame':
+    def get_performance_statistics(self) -> 'pd.DataFrame':
         """
         Returns
         -------
         pd.DataFrame
-            Statistics on the elapsed time between plans based
-            on the odometry messages.
+            Containing statistic on elapsed planning performance from message stamps
         """
         self._assert_planning_steps()
 
         times = np.array([
-            message.odom.header.stamp
+            (
+                message.odom.header.stamp,
+                message.longitudinal_plan_request.stamp,
+                message.lateral_plan_request.stamp,
+                message.lateral_plan_response.stamp,
+            )
             for message in self.planning_steps
+            if message.lateral_plan_response.stamp
         ])
-        diffs = times[1:] - times[:-1]
-        diff_millis = [diff.to_nsec() * 1e-6 for diff in diffs]
 
-        return pd.Series(diff_millis).describe()
+        elapsed_times = pd.DataFrame(
+            np.diff(times, axis=1),
+            columns=['reachability', 'lon_plan', 'lat_plan']
+        )
+        elapsed_times['total'] = elapsed_times.sum(axis=1)
+        elapsed_seconds = elapsed_times.applymap(genpy.Duration.to_sec)
+
+        return elapsed_seconds.describe()
 
     def plot_motion_metrics_from_odom(self, first=10, last=-20, sample_every=10):
         """

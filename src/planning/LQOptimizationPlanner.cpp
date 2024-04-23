@@ -75,6 +75,7 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     // jerk
     req.j = base_config.jerk;
 
+    req.stamp = ros::Time::now();
     longitudinal_planner_client->call(longitudinal_plan);
     return longitudinal_plan;
 }
@@ -180,6 +181,7 @@ LateralPlan LQOptimizationPlanner::planLaterally(
     auto rear_axle_center_curvature = std::tan(virtual_front_wheel_angle) / wheelbase_length;
     req.kappa_initial = rear_axle_center_curvature;
 
+    req.stamp = ros::Time::now();
     lateral_planner_client->call(lateral_plan);
 
     if (!lateral_plan.response.success) {

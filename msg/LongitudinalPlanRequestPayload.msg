@@ -1,3 +1,5 @@
+time stamp
+
 # Planning horizon (amount of discrete time steps)
 int64 T
 # Discrete time step size in seconds
