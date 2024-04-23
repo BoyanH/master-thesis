@@ -13,10 +13,16 @@ import tf
 import genpy
 from operator import itemgetter, attrgetter
 from pathlib import Path
-from typing import TYPE_CHECKING, Union, List, Tuple
+from typing import TYPE_CHECKING, Union, List, Tuple, Optional
 
+# Drawing scenarios
 from commonroad.common.file_reader import CommonRoadFileReader
 from commonroad.visualization.mp_renderer import MPRenderer
+
+# Drawing ego vehicle
+from commonroad.geometry.shape import Rectangle
+from commonroad.scenario.obstacle import StaticObstacle, ObstacleType
+from commonroad.scenario.state import InitialState
 
 if TYPE_CHECKING:
     from geometry_msgs.msg import Pose
@@ -26,7 +32,16 @@ if TYPE_CHECKING:
 
 
 class Experiment:
-    def __init__(self, bag_file: str, cmap: str = 'viridis', wheelbase_length: float = 2.709):
+    def __init__(
+            self,
+            bag_file: str,
+            scenario_path: str,
+            scenario_start: int = 0,
+            scenario_figsize: Tuple[int, int] = (20, 3),
+            scenario_fontsize: int = 15,
+            cmap: str = 'viridis',
+            wheelbase_length: float = 2.709,
+    ):
         if not Path(bag_file).exists():
             raise FileNotFoundError('Given ROS bag file does not exist!')
 
@@ -39,10 +54,14 @@ class Experiment:
             self.T = first_lon_plan_request.T
             self.dt = first_lon_plan_request.dt
 
+        self.scenario_path = scenario_path
+        self.scenario_start = scenario_start
+        self.scenario_figsize = scenario_figsize
+        self.scenario_fontsize = scenario_fontsize
         self.cmap = mpl.colormaps[cmap]
         self.wheelbase_length = wheelbase_length
 
-    def plot_plan_evolution(self, scenario_path: str, figsize: Tuple[int, int], fontsize: int):
+    def plot_plan_evolution(self):
         """
         Plots the driven trajectories and all planned trajectories
         along the way on top of the given CommonRoad scenario.
@@ -51,7 +70,7 @@ class Experiment:
         self._assert_planning_steps()
 
         # plot scenario
-        self._draw_scenario(scenario_path, 0, figsize, fontsize)
+        self._draw_scenario(0)
 
         # plot planned paths over time
         planned_trajectories = [
@@ -73,6 +92,42 @@ class Experiment:
         ]
         self._plot_trajectory(driven_trajectory, linewidth=5, color='black', linestyle=':')
 
+        plt.show()
+
+    def plot_plan_at_step(self, time_step: int):
+        """
+        Plots the planned path at the given discrete time step,
+        as well as the reference and entire driven path.
+        """
+        step = self.planning_steps[time_step]
+        odom = step.odom
+
+        self._draw_scenario(time_step, ego_odom=odom)
+
+        plt.plot(*zip(*[
+            [p.x, p.y]
+            for p in step.reference_path
+        ]), zorder=999, label='reference', linestyle=':')
+
+        self._plot_trajectory(
+            [
+                point.pose
+                for point in step.trajectory.trajectory
+            ],
+            label='planned',
+            linestyle='-',
+        )
+
+        self._plot_trajectory(
+            [
+                odom.pose.pose
+                for odom in self.odoms
+            ],
+            label='driven',
+            linestyle='-.',
+        )
+
+        plt.legend(fontsize=15).set_zorder(99)
         plt.show()
 
     def plot_lon_plan(self, timestep: int):
@@ -502,27 +557,48 @@ class Experiment:
         plt.ylabel('jerk [$m/s^3$]')
         plt.show()
 
-    @classmethod
     def _draw_scenario(
-            cls,
-            path: str,
+            self,
             time_step: int,
-            figsize: Tuple[int, int],
-            fontsize: int):
+            ego_odom: Optional['Odometry'] = None,
+    ):
         """
         Draws the scenario at the given time_step via CommonRoad-IO.
         """
-        scenario, planning_problem_set = CommonRoadFileReader(path).open()
+        scenario, planning_problem_set = CommonRoadFileReader(self.scenario_path).open()
 
-        rnd = MPRenderer(figsize=figsize)
-        rnd.draw_params.time_begin = time_step
+        rnd = MPRenderer(figsize=self.scenario_figsize)
+        rnd.draw_params.time_begin = time_step + self.scenario_start
+
+        if ego_odom:
+            ego_vehicle = self._get_ego_obstacle(ego_odom, scenario.generate_object_id())
+            scenario.add_objects(ego_vehicle)
+
         scenario.draw(rnd)
         rnd.render()
 
-        plt.xticks(fontsize=fontsize)
-        plt.yticks(fontsize=fontsize)
-        plt.xlabel('x [m]', fontsize=fontsize)
-        plt.ylabel('y [m]', fontsize=fontsize)
+        plt.xticks(fontsize=self.scenario_fontsize)
+        plt.yticks(fontsize=self.scenario_fontsize)
+        plt.xlabel('x [m]', fontsize=self.scenario_fontsize)
+        plt.ylabel('y [m]', fontsize=self.scenario_fontsize)
+
+    def _get_ego_obstacle(self, odom: 'Odometry', id_: int) -> 'StaticObstacle':
+        """
+        Returns
+        -------
+        StaticObstacle
+            the ego vehicle at the given pose as a static obstacle
+        """
+        _, _, yaw = tf.transformations.euler_from_quaternion(attrgetter('x', 'y', 'z', 'w')(odom.pose.pose.orientation))
+        return StaticObstacle(
+            obstacle_id=id_,
+            obstacle_type=ObstacleType.CAR,
+            obstacle_shape=Rectangle(width=1.820, length=4.774),
+            initial_state=InitialState(
+                position=self._get_center_position(odom.pose.pose)[:-1],
+                orientation=yaw,
+            ),
+        )
 
     def _plot_trajectory(
             self,
@@ -537,6 +613,16 @@ class Experiment:
             x, y, _ = zip(*map(self._get_rear_axle_position, poses))
             plt.plot(x, y, zorder=99, **kwargs)
 
+    def _get_center_position(self, pose: 'Pose') -> np.ndarray:
+        """
+        Returns
+        -------
+        np.ndarray
+            A 3D vector of the center position corresponding
+            to the given front axle position and orientation.
+        """
+        return self._get_rear_offset_position(pose, 0.5)
+
     def _get_rear_axle_position(self, pose: 'Pose') -> np.ndarray:
         """
         Returns
@@ -545,9 +631,20 @@ class Experiment:
             A 3D vector of the rear axle position corresponding
             to the given front axle position and orientation.
         """
+        return self._get_rear_offset_position(pose, 1)
+
+    def _get_rear_offset_position(self, pose: 'Pose', offset: float) -> np.ndarray:
+        """
+        Returns
+        -------
+        np.ndarray
+            A 3D vector of an offset position towards
+            the rear of the vehicle.
+            Equals rear axle position for offset=1, center for offset=0.5.
+        """
         position_vector = attrgetter('x', 'y', 'z')(pose.position)
         vector_to_rear = self._quat_rotate(
-            [-self.wheelbase_length, 0, 0],
+            [-offset * self.wheelbase_length, 0, 0],
             attrgetter('x', 'y', 'z', 'w')(pose.orientation),
         )
         return position_vector + vector_to_rear
