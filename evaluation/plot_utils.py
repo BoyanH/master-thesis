@@ -102,7 +102,11 @@ class Experiment:
         step = self.planning_steps[time_step]
         odom = step.odom
 
-        self._draw_scenario(time_step, ego_odom=odom)
+        # Time can shift, compute real scenario dt based on time since first step
+        initial_step = self.planning_steps[0]
+        time_passed = step.odom.header.stamp - initial_step.odom.header.stamp
+        discrete_step = int(time_passed.to_sec() / self.dt)
+        self._draw_scenario(discrete_step, ego_odom=odom)
 
         plt.plot(*zip(*[
             [p.x, p.y]
@@ -116,6 +120,7 @@ class Experiment:
             ],
             label='planned',
             linestyle='-',
+            linewidth=2,
         )
 
         self._plot_trajectory(
@@ -185,7 +190,7 @@ class Experiment:
             )
             for point in step.trajectory.trajectory
         ]
-        plt.plot(time, real_velocities, label='planned cartesian', linestyle='-.')
+        plt.plot(time[:len(real_velocities)], real_velocities, label='planned cartesian', linestyle='-.')
 
         plt.legend()
         plt.show()
@@ -595,7 +600,7 @@ class Experiment:
             obstacle_type=ObstacleType.CAR,
             obstacle_shape=Rectangle(width=1.820, length=4.774),
             initial_state=InitialState(
-                position=self._get_center_position(odom.pose.pose)[:-1],
+                position=self._get_rear_axle_position(odom.pose.pose)[:-1],
                 orientation=yaw,
             ),
         )
