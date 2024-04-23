@@ -118,6 +118,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     try {
         trajectory = planViaReachabilityAnalysis(parameters, *analysis);
     } catch (std::exception & ex) {
+        publishPlanningStep(*parameters.start);
         ROS_ERROR("Path planning via reachability analysis failed: %s", ex.what());
     }
 
