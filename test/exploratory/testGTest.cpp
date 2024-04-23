@@ -7,9 +7,6 @@
  */
 
 #include <gtest/gtest.h>
-// Ensure we have access to internal interface
-#include "reachability/ReachabilityAnalysis.h"
-#include "reachability/NullReachabilityVisualiser.h"
 
 TEST(ExampleSuiteName, ExampleTestName) {
     // non-fatal assertion
@@ -19,10 +16,4 @@ TEST(ExampleSuiteName, ExampleTestName) {
 
     // test really failing
     // ASSERT_TRUE(false);
-}
-
-TEST(ExampleSuiteName, InternalInterfaceAvailable) {
-    fub_reachability_based_planner::reachability::ReachabilityAnalysis analysis;
-    fub_reachability_based_planner::reachability::NullReachabilityVisualiser visualiser;
-    visualiser.visualize(analysis);
 }

@@ -5,11 +5,13 @@
 #include "mocks.h"
 
 namespace fub_reachability_based_planner::test::test_driving_corridor {
+const int THRESHOLD_PRE_DFS = 1000;
+
 TEST(DCExtraction, OnlySingleDCFromConnectedDrivableArea) {
     auto child = givenChildWithTwoConnectedParents();
     auto analysis = givenCorrespondingReachabilityAnalysis(child);
 
-    auto dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis);
+    auto dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis, THRESHOLD_PRE_DFS);
     auto driving_corridors = coroutine::Collectors::list(dc_generator);
 
     EXPECT_EQ(driving_corridors.size(), 1);
@@ -19,7 +21,7 @@ TEST(DCExtraction, DCsWithLargestDrivableAreaAreExtractedFirst) {
     auto child = givenChildWithTwoDisconnectedParents();
     auto analysis = givenCorrespondingReachabilityAnalysis(child);
 
-    auto dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis);
+    auto dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis, THRESHOLD_PRE_DFS);
     auto driving_corridors = coroutine::Collectors::list(dc_generator);
 
     EXPECT_EQ(driving_corridors.size(), 2);
@@ -34,7 +36,7 @@ TEST(DCExtraction, LatCorridorsHaveUniquePassingSide) {
     auto child = givenChildOfDiamondShapeReachGraph();
     auto analysis = givenCorrespondingReachabilityAnalysis(child);
 
-    auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis);
+    auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis, THRESHOLD_PRE_DFS);
     auto lon_dcs = coroutine::Collectors::list(lon_dc_generator);
 
     EXPECT_EQ(lon_dcs.size(), 1);
@@ -42,7 +44,7 @@ TEST(DCExtraction, LatCorridorsHaveUniquePassingSide) {
     std::vector<double> plan {0.5, 1.5, 2.5};
     auto lon_dc = lon_dcs.at(0);
 
-    auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(lon_dc, plan);
+    auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(lon_dc, plan, THRESHOLD_PRE_DFS);
     auto lat_dcs = coroutine::Collectors::list(lat_dc_generator);
 
     EXPECT_EQ(lat_dcs.size(), 2);
@@ -54,7 +56,7 @@ TEST(DCExtraction, PassingSideOfLateralCorridorsIsIrrelevantWhenNotInLongitudina
     auto child = givenChildOfDiamondShapeReachGraph();
     auto analysis = givenCorrespondingReachabilityAnalysis(child);
 
-    auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis);
+    auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(analysis, THRESHOLD_PRE_DFS);
     auto lon_dcs = coroutine::Collectors::list(lon_dc_generator);
 
     EXPECT_EQ(lon_dcs.size(), 1);
@@ -62,7 +64,7 @@ TEST(DCExtraction, PassingSideOfLateralCorridorsIsIrrelevantWhenNotInLongitudina
     std::vector<double> plan {0, 1, 2};
     auto lon_dc = lon_dcs.at(0);
 
-    auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(lon_dc, plan);
+    auto lat_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLateral(lon_dc, plan, THRESHOLD_PRE_DFS);
     auto lat_dcs = coroutine::Collectors::list(lat_dc_generator);
 
     EXPECT_EQ(lat_dcs.size(), 1);
