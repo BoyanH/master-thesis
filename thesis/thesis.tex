@@ -1,0 +1,59 @@
+\input{./header.tex}														
+
+\begin{document}
+	\pagestyle{empty}
+	\input{./titlepage.tex}
+	
+	\begin{abstract}
+		To be abstracted...
+	\end{abstract}
+	
+	\newpage
+	\pagestyle{plain}
+	\pagenumbering{Roman}
+	\input{./declaration.tex}
+	
+	\newpage
+	\tableofcontents
+	\newpage
+	
+	\pagenumbering{arabic}
+	
+	\section{Introduction}\label{sec:introduction}
+	\input{./introduction.tex}
+	
+	\section{Previous Work}\label{sec:previous-work}
+	\input{./previous-work.tex}
+	
+	\section{Methods}\label{sec:methods}
+	\input{./methods.tex}
+	
+	\section{Evaluation}\label{sec:evaluation}
+	\input{./evaluation.tex}
+	
+	\section{Conclusion} \label{sec:conclusion}
+	\input{./conclusion.tex}
+	
+	\section{Future Work} \label{sec:future-work}
+	\input{./future-work.tex}
+	
+	\section*{Acknowledgments}	
+	\addcontentsline{toc}{section}{\protect\numberline{}Acknowledgments}%
+	\input{./acknowledgements.tex}
+
+	\newpage
+	\phantomsection
+	\addcontentsline{toc}{section}{\protect\numberline{}References}%
+	\bibliographystyle{unsrt}
+	\bibliography{bib}
+	
+	\newpage
+	\appendix
+	\renewcommand{\thefigure}{A.\arabic{figure}}
+	\renewcommand{\thetable}{A.\arabic{table}}
+	\setcounter{figure}{0}
+	\setcounter{table}{0}
+	\section{Appendix}
+	\input{./appendix.tex}
+
+\end{document}
