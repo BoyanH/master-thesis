@@ -10,6 +10,7 @@
 #include "fub_reachability_based_planner/LongitudinalPlan.h"
 #include "fub_reachability_based_planner/RangeConstraint.h"
 #include "fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h"
+#include "geometry_utils/geometry_utils.h"
 
 namespace fub_reachability_based_planner::planning {
 LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
@@ -28,6 +29,18 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     req.T = config_planning.steps_computation;
     req.dt = config_planning.dt;
     req.v_initial = config_planning.v_lon_initial;
+
+    // Compute rear axle acceleration, assuming v_lon_initial is the readily computed rear axle velocity
+    // and can be used to provide the ratio between front and rear axle curvatures
+    if (!config.ignore_initial_acceleration) {
+        auto linear_twist = parameters.start->twist.twist.linear;
+        auto front_axle_center_point_velocity = geometry_utils::getGeometryVectorNorm(linear_twist);
+        double velocity_ratio = 1;
+        if (front_axle_center_point_velocity > 0) {
+            velocity_ratio = config_planning.v_lon_initial / front_axle_center_point_velocity;
+        }
+        req.a_initial = velocity_ratio * parameters.accel;
+    }
 
     auto & vehicle_config = analysis.reach_config->vehicle().ego;
     req.v.min = vehicle_config.v_lon_min;
@@ -173,7 +186,7 @@ LateralPlan LQOptimizationPlanner::planLaterally(
     // assuming odometry at front axle and Ackermann model
     auto yaw_rate = parameters.start->twist.twist.angular.z;
     auto linear_twist = parameters.start->twist.twist.linear;
-    auto front_axle_center_point_velocity = std::sqrt(std::pow(linear_twist.x, 2) + std::pow(linear_twist.y, 2));
+    auto front_axle_center_point_velocity = geometry_utils::getGeometryVectorNorm(linear_twist);
     double virtual_front_wheel_angle = 0;
     if (front_axle_center_point_velocity > 0.1) {
         virtual_front_wheel_angle = std::asin((wheelbase_length * yaw_rate) / front_axle_center_point_velocity);

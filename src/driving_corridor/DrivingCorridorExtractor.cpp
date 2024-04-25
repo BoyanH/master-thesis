@@ -5,7 +5,7 @@
 #include "LatCCGraphNode.h"
 #include "LonCCGraphNode.h"
 #include "coroutine/GeneratorFunction.h"
-#include "geometry/geometry.h"
+#include "geometry_utils/geometry_utils.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
 coroutine::Generator<DrivingCorridor> DrivingCorridorExtractor::extractLongitudinal(
@@ -32,7 +32,7 @@ void DrivingCorridorExtractor::extractLateralImplementation(coroutine::YieldFrom
 void DrivingCorridorExtractor::yieldLongitudinalCCGraphRootsImplementation(coroutine::Yield<CCGraphNodePtr> yield,
                                                                            const reach::ReachAnalysis & analysis) {
     // Drivable area needs to be passed to LonCCGraphNodes
-    auto drivable_area = std::make_shared<std::vector<double>>(geometry::computeDrivableArea(analysis));
+    auto drivable_area = std::make_shared<std::vector<double>>(geometry_utils::computeDrivableArea(analysis));
 
     // Determine final nodes
     int final_step = static_cast<int>(analysis.size() - 1);
@@ -47,7 +47,7 @@ void DrivingCorridorExtractor::yieldLateralCCGraphRootsImplementation(coroutine:
                                                                       const DrivingCorridor & corridor,
                                                                       const LongitudinalPlan & plan) {
     // Drivable length to be passed to LatCCGraphNodes
-    auto lateral_length = std::make_shared<std::vector<double>>(geometry::computeLateralLength(corridor));
+    auto lateral_length = std::make_shared<std::vector<double>>(geometry_utils::computeLateralLength(corridor));
 
     // Create background information
     auto background = std::make_shared<LatCCGraphNode::LonBackground>();

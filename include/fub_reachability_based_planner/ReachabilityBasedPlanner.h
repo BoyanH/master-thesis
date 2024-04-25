@@ -85,15 +85,6 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
                                             const ros::Duration & time_diff, double wheelbase_length);
 
     /**
-     * Computes the difference between two given twists, which is used to
-     * determine the acceleration based on change of velocity.
-     *
-     * Adapted from fub_trajectory_tools/Kinematics for consistency with getVelocity.
-     */
-    static geometry_msgs::Twist getTwistDifference(const geometry_msgs::Twist & previous,
-                                                   const geometry_msgs::Twist & current);
-
-    /**
      * Publishes a planning step containing the starting odometry,
      * the resulting trajectory, as well as the longitudinal and lateral
      * planning problems and solutions.

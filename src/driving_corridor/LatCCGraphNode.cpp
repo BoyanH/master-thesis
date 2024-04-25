@@ -1,7 +1,7 @@
 #include "LatCCGraphNode.h"
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include <utility>
-#include "geometry/geometry.h"
+#include "geometry_utils/geometry_utils.h"
 #include "types.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
@@ -54,7 +54,7 @@ CCGraphNode::Edge LatCCGraphNode::makeEdge(reach::ReachNodeList component, doubl
 
 double LatCCGraphNode::getCCWeight(const reach::ReachNodeList & component) {
     double total_length_at_successor_step = _lon_background->lat_length_at_step->at(_step - 1);
-    double component_length = geometry::getLateralLength(component);
+    double component_length = geometry_utils::getLateralLength(component);
     double length_lost = total_length_at_successor_step - component_length;
     return length_lost;
 }

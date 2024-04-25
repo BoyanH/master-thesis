@@ -138,7 +138,7 @@ add_library(${PROJECT_NAME}_lib
     src/reachability/ReachabilityAnalysis.cpp
     src/reachability/ReachabilityAnalyser.cpp
     src/reachability/NullReachabilityVisualiser.h
-    src/geometry/geometry.cpp
+    src/geometry_utils/geometry_utils.cpp
     src/driving_corridor/CCGraphNode.cpp
     src/driving_corridor/LonCCGraphNode.cpp
     src/driving_corridor/LatCCGraphNode.cpp

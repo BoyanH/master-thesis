@@ -7,6 +7,8 @@ float64 dt
 
 # Initial velocity
 float64 v_initial
+# Initial acceleration
+float64 a_initial
 
 # Min/max positions along the reference path at each discrete time step
 RangeConstraint[] s

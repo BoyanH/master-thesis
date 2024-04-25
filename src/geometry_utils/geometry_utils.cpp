@@ -1,11 +1,11 @@
-#include "geometry.h"
+#include "geometry_utils.h"
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/connected_components.hpp>
 #include <boost/polygon/polygon.hpp>
 #include <numeric>
 #include <reachset/data_structure/reach/reach_node.hpp>
 
-namespace fub_reachability_based_planner::geometry {
+namespace fub_reachability_based_planner::geometry_utils {
 std::vector<reach::ReachNodeList> getConnectedComponents(const reach::ReachNodeList & nodes) {
     if (nodes.empty()) {
         return {};
@@ -108,4 +108,27 @@ driving_corridor::LateralLengthAtStep computeLateralLength(const driving_corrido
 
     return drivable_length;
 }
-}  // namespace fub_reachability_based_planner::geometry
+
+double getGeometryVectorNorm(const geometry_msgs::Vector3 & vector) {
+    return std::sqrt(std::pow(vector.x, 2) + std::pow(vector.y, 2) + std::pow(vector.z, 2));
+}
+
+geometry_msgs::Vector3 getGeometryVectorsDiff(const geometry_msgs::Vector3 & a, const geometry_msgs::Vector3 & b) {
+    geometry_msgs::Vector3 result;
+    result.x = a.x - b.x;
+    result.y = a.y - b.y;
+    result.z = a.z - b.z;
+
+    return result;
+}
+
+geometry_msgs::Vector3 getScaledGeometryVector(const geometry_msgs::Vector3 & vector, double scalar) {
+    geometry_msgs::Vector3 result;
+
+    result.x = vector.x * scalar;
+    result.y = vector.y * scalar;
+    result.z = vector.z * scalar;
+
+    return result;
+}
+}  // namespace fub_reachability_based_planner::geometry_utils

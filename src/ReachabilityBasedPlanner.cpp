@@ -8,6 +8,7 @@
 #include "coroutine/collectors.h"
 #include "driving_corridor/DrivingCorridorExtractor.h"
 #include "fub_reachability_based_planner/PlanningStep.h"
+#include "geometry_utils/geometry_utils.h"
 #include "planning/LQOptimizationPlanner.h"
 #include "reachability/NullReachabilityVisualiser.h"
 #include "reachability/ReachabilityAnalyser.h"
@@ -187,7 +188,14 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     fub_trajectory_msgs::TrajectoryPtr trajectory_msg = boost::make_shared<fub_trajectory_msgs::Trajectory>();
     trajectory_msg->header.frame_id = parameters.start->header.frame_id;
     trajectory_msg->child_frame_id = parameters.start->child_frame_id;
+    // NOTE: Path follower expects the timestamp of the odometry used for planning.
+    //       It then computes the delay in planning and chooses the point to follow
+    //       based on that and configured lookup time.
+    //       `time_from_start` is then really the planned time between points.
+    trajectory_msg->header.stamp = parameters.start->header.stamp;
 
+    // Set first position to be equal to given planning parameters;
+    // Mandatory for trajectory freezing, expected by PathFollower.
     fub_trajectory_msgs::TrajectoryPoint start_position;
     start_position.pose = parameters.start->pose.pose;
     start_position.velocity = parameters.start->twist.twist;
@@ -237,10 +245,14 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         //       As the true linear acceleration (x/y) is not contained in the trajectory planner parameters,
         //       and neither is the angular acceleration, the first published trajectory point will never
         //       match the last maintained one. See fub_trajectory_tools::TrajectoryMaintainer::append
-        // point.acceleration = getTwistDifference(last_point.velocity, point.velocity);
+        auto acceleration_vector = geometry_utils::getScaledGeometryVector(
+            geometry_utils::getGeometryVectorsDiff(point.velocity.linear, last_point.velocity.linear), 1 / dt);
+        double acceleration_direction = acceleration_vector.x > 0 ? 1 : -1;
+        point.acceleration.linear.x =
+            acceleration_direction * geometry_utils::getGeometryVectorNorm(acceleration_vector);
 
         // Stamp and append
-        point.time_from_start = ros::Duration(static_cast<double>(idx) * dt);
+        point.time_from_start = last_point.time_from_start + ros::Duration(dt);
         trajectory_msg->trajectory.emplace_back(point);
         last_point = point;
     }
@@ -288,21 +300,6 @@ geometry_msgs::Twist ReachabilityBasedPlanner::getVelocity(const geometry_msgs::
     velocity.angular.z = yaw_rate;
 
     return velocity;
-}
-
-geometry_msgs::Twist ReachabilityBasedPlanner::getTwistDifference(const geometry_msgs::Twist & previous,
-                                                                  const geometry_msgs::Twist & current) {
-    geometry_msgs::Twist delta_twist;
-
-    delta_twist.linear.x = current.linear.x - previous.linear.x;
-    delta_twist.linear.y = current.linear.y - previous.linear.y;
-    delta_twist.linear.z = current.linear.z - previous.linear.z;
-
-    delta_twist.angular.x = current.angular.x - previous.angular.x;
-    delta_twist.angular.y = current.angular.y - previous.angular.y;
-    delta_twist.angular.z = current.angular.z - previous.angular.z;
-
-    return delta_twist;
 }
 
 void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & odometry,

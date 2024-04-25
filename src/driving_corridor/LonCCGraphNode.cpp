@@ -1,7 +1,7 @@
 #include "LonCCGraphNode.h"
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include <utility>
-#include "geometry/geometry.h"
+#include "geometry_utils/geometry_utils.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
 LonCCGraphNode::LonCCGraphNode(reach::ReachNodeList nodes,
@@ -34,7 +34,7 @@ CCGraphNode::Edge LonCCGraphNode::makeEdge(reach::ReachNodeList component, doubl
 
 double LonCCGraphNode::getCCWeight(const reach::ReachNodeList & component) {
     double total_area_at_successor_step = _total_drivable_area_at_step->at(static_cast<unsigned long>(_step - 1));
-    double component_area = geometry::getArea(component);
+    double component_area = geometry_utils::getArea(component);
     double area_lost = total_area_at_successor_step - component_area;
     return area_lost;
 }

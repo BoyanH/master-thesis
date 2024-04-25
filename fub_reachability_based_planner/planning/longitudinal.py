@@ -65,6 +65,7 @@ class LongitudinalPlanner:
         in the _build_problem method and solves it.
         """
         v_initial = req.v_initial  # initial velocity
+        a_initial = req.a_initial  # initial acceleration
         v_ref = req.v_ref  # reference velocity
         v = req.v  # velocity constraint
         a = req.a  # acceleration constraints
@@ -74,7 +75,7 @@ class LongitudinalPlanner:
         # Set parameters
         p = self._params
         # Initial state
-        p.x_0.value = np.array([s_0.min, v_initial, 0, 0])
+        p.x_0.value = np.array([s_0.min, v_initial, a_initial, 0])
         # Kinematic constraints
         p.v_min.value = v.min
         p.v_max.value = v.max
