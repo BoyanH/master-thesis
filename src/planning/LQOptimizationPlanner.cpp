@@ -86,7 +86,7 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     // Plan for 90% of speed limit
     req.v_ref = 0.9 * std::min({route_v_ref, base_config.constant_speed_limit, max_velocity_for_curvature});
     // jerk
-    req.j = base_config.jerk;
+    req.j = config.max_jerk;
 
     req.stamp = ros::Time::now();
     longitudinal_planner_client->call(longitudinal_plan);
