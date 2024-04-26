@@ -1,6 +1,7 @@
 # Contains all the information necessary for evaluating the planner
 
 nav_msgs/Odometry odom
+time reach_analysis_stamp
 LongitudinalPlanRequestPayload longitudinal_plan_request
 LongitudinalPlanResponsePayload longitudinal_plan_response
 LateralPlanRequestPayload lateral_plan_request

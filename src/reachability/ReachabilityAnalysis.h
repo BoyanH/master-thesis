@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ros/time.h>
 #include "driving_corridor/types.h"
 #include "fwd/crdcGeometry.h"
 #include "fwd/creach.h"
@@ -11,6 +12,7 @@ struct ReachabilityAnalysis {
     ReachabilityAnalysis(ReachabilityAnalysis &&) noexcept;
     ReachabilityAnalysis & operator=(ReachabilityAnalysis &&) noexcept;
 
+    ros::Time stamp;
     reach::ConfigurationPtr reach_config;
     std::shared_ptr<geometry::EigenPolyline> reference_path;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> coordinate_system;

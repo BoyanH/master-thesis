@@ -466,19 +466,22 @@ class Experiment:
         times = np.array([
             (
                 message.odom.header.stamp,
+                message.reach_analysis_stamp,
                 message.longitudinal_plan_request.stamp,
+                message.longitudinal_plan_response.stamp,
                 message.lateral_plan_request.stamp,
                 message.lateral_plan_response.stamp,
             )
             for message in self.planning_steps
-            if message.lateral_plan_response.stamp
+            if message.trajectory.trajectory
         ])
 
         elapsed_times = pd.DataFrame(
             np.diff(times, axis=1),
-            columns=['reachability', 'lon_plan', 'lat_plan']
+            columns=['reachability', '_', 'lon_plan', '_', 'lat_plan']
         )
         elapsed_times['total'] = elapsed_times.sum(axis=1)
+        elapsed_times = elapsed_times.drop(columns=['_'])
         elapsed_seconds = elapsed_times.applymap(genpy.Duration.to_sec)
 
         return elapsed_seconds.describe()
