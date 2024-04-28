@@ -1,10 +1,13 @@
 # Contains all the information necessary for evaluating the planner
 
 nav_msgs/Odometry odom
-time reach_analysis_stamp
 LongitudinalPlanRequestPayload longitudinal_plan_request
 LongitudinalPlanResponsePayload longitudinal_plan_response
 LateralPlanRequestPayload lateral_plan_request
 LateralPlanResponsePayload lateral_plan_response
 fub_trajectory_msgs/Trajectory trajectory
 geometry_msgs/Point[] reference_path
+
+# Measuring performance
+uint64 reach_analysis_start_stamp
+uint64 reach_analysis_end_stamp

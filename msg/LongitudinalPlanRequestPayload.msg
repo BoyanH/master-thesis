@@ -1,4 +1,4 @@
-time stamp
+uint64 stamp
 
 # Planning horizon (amount of discrete time steps)
 int64 T

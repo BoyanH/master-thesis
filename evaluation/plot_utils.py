@@ -465,8 +465,8 @@ class Experiment:
 
         times = np.array([
             (
-                message.odom.header.stamp,
-                message.reach_analysis_stamp,
+                message.reach_analysis_start_stamp,
+                message.reach_analysis_end_stamp,
                 message.longitudinal_plan_request.stamp,
                 message.longitudinal_plan_response.stamp,
                 message.lateral_plan_request.stamp,
@@ -482,7 +482,8 @@ class Experiment:
         )
         elapsed_times['total'] = elapsed_times.sum(axis=1)
         elapsed_times = elapsed_times.drop(columns=['_'])
-        elapsed_seconds = elapsed_times.applymap(genpy.Duration.to_sec)
+        # timestamps are in nanoseconds, convert to seconds
+        elapsed_seconds = elapsed_times * 1e-9
 
         return elapsed_seconds.describe()
 

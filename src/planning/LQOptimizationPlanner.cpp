@@ -88,8 +88,9 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     // jerk
     req.j = config.max_jerk;
 
-    req.stamp = ros::Time::now();
+    req.stamp = ros::WallTime::now().toNSec();
     longitudinal_planner_client->call(longitudinal_plan);
+    longitudinal_plan.response.payload.stamp = ros::WallTime::now().toNSec();
     return longitudinal_plan;
 }
 
@@ -194,8 +195,9 @@ LateralPlan LQOptimizationPlanner::planLaterally(
     auto rear_axle_center_curvature = std::tan(virtual_front_wheel_angle) / wheelbase_length;
     req.kappa_initial = rear_axle_center_curvature;
 
-    req.stamp = ros::Time::now();
+    req.stamp = ros::WallTime::now().toNSec();
     lateral_planner_client->call(lateral_plan);
+    lateral_plan.response.payload.stamp = ros::WallTime::now().toNSec();
 
     if (!lateral_plan.response.success) {
         ROS_ERROR("Lateral plan infeasible");

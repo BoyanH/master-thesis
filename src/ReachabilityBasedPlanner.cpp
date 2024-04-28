@@ -105,9 +105,11 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     std::shared_ptr<reachability::ReachabilityAnalysis> analysis;
     try {
         ROS_INFO("Started reachability analysis...");
+        auto analysis_start_stamp = ros::WallTime::now().toNSec();
         analysis = std::make_shared<reachability::ReachabilityAnalysis>(
             reachability_analyser->compute(parameters, base_config_));
-        analysis->stamp = ros::Time::now();
+        analysis->start_stamp = analysis_start_stamp;
+        analysis->end_stamp = ros::WallTime::now().toNSec();
         ROS_INFO("Completed reachability analysis.");
     } catch (std::exception & ex) {
         ROS_ERROR("Reachability analysis failed: %s", ex.what());
@@ -313,7 +315,8 @@ void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & od
     }
 
     PlanningStep msg;
-    msg.reach_analysis_stamp = analysis.stamp;
+    msg.reach_analysis_start_stamp = analysis.start_stamp;
+    msg.reach_analysis_end_stamp = analysis.end_stamp;
     msg.odom = odometry;
     msg.trajectory = trajectory;
     msg.longitudinal_plan_request = longitudinal_plan.request.payload;

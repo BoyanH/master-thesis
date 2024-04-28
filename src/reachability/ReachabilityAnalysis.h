@@ -12,7 +12,6 @@ struct ReachabilityAnalysis {
     ReachabilityAnalysis(ReachabilityAnalysis &&) noexcept;
     ReachabilityAnalysis & operator=(ReachabilityAnalysis &&) noexcept;
 
-    ros::Time stamp;
     reach::ConfigurationPtr reach_config;
     std::shared_ptr<geometry::EigenPolyline> reference_path;
     std::shared_ptr<geometry::CurvilinearCoordinateSystem> coordinate_system;
@@ -20,5 +19,9 @@ struct ReachabilityAnalysis {
 
     std::unique_ptr<driving_corridor::DrivingCorridor> lon_corridor;
     std::unique_ptr<driving_corridor::DrivingCorridor> lat_corridor;
+
+    // Measuring performance
+    uint64_t start_stamp;
+    uint64_t end_stamp;
 };
 }  // namespace fub_reachability_based_planner::reachability

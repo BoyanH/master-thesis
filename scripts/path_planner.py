@@ -65,8 +65,6 @@ class PathPlanner:
         planner = self._get_longitudinal_planner(req.dt, req.T)
         planner.costs = self.longitudinal_costs
         response_payload = planner.plan(req)
-        if response_payload:
-            response_payload.stamp = rospy.Time.now()
         return LongitudinalPlanResponse(
             success=bool(response_payload),
             payload=response_payload,
@@ -77,8 +75,6 @@ class PathPlanner:
         planner = self._get_lateral_planner(req.dt, req.T, self.lateral_slack_duration)
         planner.costs = self.lateral_costs
         response_payload = planner.plan(req)
-        if response_payload:
-            response_payload.stamp = rospy.Time.now()
         return LateralPlanResponse(
             success=bool(response_payload),
             payload=response_payload,

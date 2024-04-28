@@ -1,4 +1,4 @@
-time stamp
+uint64 stamp
 
 float64[] positions
 float64[] orientations
