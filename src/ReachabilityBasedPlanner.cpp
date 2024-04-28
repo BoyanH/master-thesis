@@ -315,6 +315,7 @@ void ReachabilityBasedPlanner::publishPlanningStep(const nav_msgs::Odometry & od
     }
 
     PlanningStep msg;
+    msg.total_end_stamp = ros::WallTime::now().toNSec();
     msg.reach_analysis_start_stamp = analysis.start_stamp;
     msg.reach_analysis_end_stamp = analysis.end_stamp;
     msg.odom = odometry;

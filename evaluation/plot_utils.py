@@ -471,6 +471,7 @@ class Experiment:
                 message.longitudinal_plan_response.stamp,
                 message.lateral_plan_request.stamp,
                 message.lateral_plan_response.stamp,
+                message.total_end_stamp
             )
             for message in self.planning_steps
             if message.trajectory.trajectory
@@ -478,7 +479,7 @@ class Experiment:
 
         elapsed_times = pd.DataFrame(
             np.diff(times, axis=1),
-            columns=['reachability', '_', 'lon_plan', '_', 'lat_plan']
+            columns=['reachability', '_', 'lon_plan', '_', 'lat_plan', '_']
         )
         elapsed_times['total'] = elapsed_times.sum(axis=1)
         elapsed_times = elapsed_times.drop(columns=['_'])

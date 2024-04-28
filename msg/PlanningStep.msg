@@ -11,3 +11,4 @@ geometry_msgs/Point[] reference_path
 # Measuring performance
 uint64 reach_analysis_start_stamp
 uint64 reach_analysis_end_stamp
+uint64 total_end_stamp
