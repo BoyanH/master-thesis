@@ -288,7 +288,7 @@ class Experiment:
 
         plt.plot(time, dynamics.curvatures, label='planned')
         plt.xlabel('time [s]')
-        plt.ylabel(r'curvature $\kappa$ [rad]')
+        plt.ylabel(r'curvature $\kappa$ [$\frac{1}{m}$]')
 
         # Constraints
         k_max = [k.max for k in constraints.kappa]
@@ -304,7 +304,7 @@ class Experiment:
 
         plt.plot(time, dynamics.d_curvatures, label='planned')
         plt.xlabel('time [s]')
-        plt.ylabel(r'curvature rate $\dot{\kappa}$ [$rad/s$]')
+        plt.ylabel(r'curvature rate $\dot{\kappa}$ [$\frac{1}{m s}$]')
 
         # Constraints
         dk_max = np.repeat(constraints.d_kappa.max, self.T+1)
@@ -320,7 +320,7 @@ class Experiment:
 
         plt.plot(time, dynamics.d_curvatures, label='planned')
         plt.xlabel('time [s]')
-        plt.ylabel(r'curvature rate rate $\ddot{\kappa}$ [$rad/s^2$]')
+        plt.ylabel(r'curvature rate rate $\ddot{\kappa}$ [$\frac{1}{m s^2}$]')
 
         plt.show()
 
@@ -443,7 +443,7 @@ class Experiment:
         ]
         plt.plot(time, planned_next_curvatures, label='planned')
         plt.xlabel('time [s]')
-        plt.ylabel('curvature [$rad$]')
+        plt.ylabel(r'curvature [$\frac{1}{m}$]')
 
         observed_next_curvatures = [
             self._get_rear_axle_curvature(message.odom)
@@ -525,19 +525,19 @@ class Experiment:
         ]
         plt.plot(times, curvatures)
         plt.xlabel('time [s]')
-        plt.ylabel('curvature [rad]')
+        plt.ylabel(r'curvature [$\frac{1}{m}$]')
         plt.show()
 
         curvature_rate_times, curvature_rates = self._get_derivative(times, curvatures)
         plt.plot(curvature_rate_times, curvature_rates)
         plt.xlabel('time [s]')
-        plt.ylabel('curvature rate [rad/s]')
+        plt.ylabel(r'curvature rate [\frac{1}{m s}]')
         plt.show()
 
         curvature_rate_rate_times, curvature_rate_rates = self._get_derivative(curvature_rate_times, curvature_rates)
         plt.plot(curvature_rate_rate_times, curvature_rate_rates)
         plt.xlabel('time [s]')
-        plt.ylabel('curvature rate rate [$rad/s^2$]')
+        plt.ylabel(r'curvature rate rate [$\frac{1}{m s^2}$]')
         plt.show()
 
         ##########################
