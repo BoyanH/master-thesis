@@ -605,7 +605,7 @@ class Experiment:
             obstacle_type=ObstacleType.CAR,
             obstacle_shape=Rectangle(width=1.820, length=4.774),
             initial_state=InitialState(
-                position=self._get_rear_axle_position(odom.pose.pose)[:-1],
+                position=self._get_center_position(odom.pose.pose)[:-1],
                 orientation=yaw,
             ),
         )
