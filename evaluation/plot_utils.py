@@ -92,8 +92,6 @@ class Experiment:
         ]
         self._plot_trajectory(driven_trajectory, linewidth=5, color='black', linestyle=':')
 
-        plt.show()
-
     def plot_plan_at_step(self, time_step: int):
         """
         Plots the planned path at the given discrete time step,
@@ -133,7 +131,6 @@ class Experiment:
         )
 
         plt.legend(fontsize=15).set_zorder(99)
-        plt.show()
 
     def plot_lon_plan(self, timestep: int):
         """
