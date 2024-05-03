@@ -260,6 +260,11 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
         last_point = point;
     }
 
+    if (trajectory_msg->trajectory.size() == 2) {
+        ROS_WARN("Not returning trajectory of size 2, not handled properly by fub_navigation.");
+        return {};
+    }
+
     ROS_INFO("Returning trajectory with size %zu", trajectory_msg->trajectory.size());
     return trajectory_msg;
 }
