@@ -513,6 +513,17 @@ class Experiment:
             for odom in odoms
         ])
 
+        #############
+        # Orientations
+        orientations = [
+            tf.transformations.euler_from_quaternion(attrgetter('x', 'y', 'z', 'w')(odom.pose.pose.orientation))[2]
+            for odom in odoms
+        ]
+        plt.plot(times, orientations)
+        plt.xlabel('time [s]')
+        plt.ylabel('orientation [rad]')
+        plt.show()
+
         ##########################
         # Curvatures & derivatives
 
@@ -528,7 +539,7 @@ class Experiment:
         curvature_rate_times, curvature_rates = self._get_derivative(times, curvatures)
         plt.plot(curvature_rate_times, curvature_rates)
         plt.xlabel('time [s]')
-        plt.ylabel(r'curvature rate [\frac{1}{m s}]')
+        plt.ylabel(r'curvature rate [$\frac{1}{m s}$]')
         plt.show()
 
         curvature_rate_rate_times, curvature_rate_rates = self._get_derivative(curvature_rate_times, curvature_rates)
