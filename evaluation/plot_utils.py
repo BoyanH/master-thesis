@@ -387,32 +387,51 @@ class Experiment:
             timestep_to: int,
     ):
         """
-        Plots the ratio between real travelled distance (velocity) and
-        longitudinal curvilinear distance (velocity), computed from the
-        next planned trajectory point and corresponding longitudinal plan at each planning step.
+        Plots the ratio between real travelled distance and
+        longitudinal curvilinear distance, computed from the
+        first two trajectory points at each planning step.
         The plot explains the rapid decelerations planned when
         the vehicle is cutting a corner.
         """
         time = timestep_from*self.dt + np.arange(timestep_to - timestep_from)*self.dt
 
-        cartesian_vel = np.array([
-            self._get_rear_axle_velocity(
-                np.linalg.norm(attrgetter('x', 'y')(message.trajectory.trajectory[1].velocity.linear)),
-                message.trajectory.trajectory[1].velocity.angular.z,
+        curvilinear_dist = np.array([
+            message.longitudinal_plan_response.positions[1] - message.longitudinal_plan_response.positions[0]
+            if message.trajectory.trajectory else 0
+            for message in self.planning_steps[timestep_from:timestep_to]
+        ])
+        euclidean_dist = np.array([
+            np.linalg.norm(
+                self._get_rear_axle_position(message.trajectory.trajectory[1].pose)
+                - self._get_rear_axle_position(message.trajectory.trajectory[0].pose)
             )
             if message.trajectory.trajectory else 0
             for message in self.planning_steps[timestep_from:timestep_to]
         ])
-        curvilinear_vel = np.array([
-            message.longitudinal_plan_response.velocities[1]
-            if message.trajectory.trajectory else 1
+        angle = np.array([
+            message.lateral_plan_response.orientations[1] - message.lateral_plan_response.orientations[0]
+            if message.trajectory.trajectory else 0
             for message in self.planning_steps[timestep_from:timestep_to]
         ])
+        angle[angle < -np.pi] += 2*np.pi
+        angle[angle >= np.pi] -= 2*np.pi
 
-        # Distance and velocity ratios are equal, as vel_a*dt / vel_b*dt = vel_a / vel_b
-        # The distance mismatch is the real issue, the velocities are the consequence.
-        diff_ratio = cartesian_vel / curvilinear_vel
-        diff_ratio[cartesian_vel < 0.1] = None  # Numerical issues for small values
+        distance = euclidean_dist  # fallback when angle is 0
+        ne0 = angle != 0  # not equal 0 mask
+        distance[ne0] = (
+                euclidean_dist[ne0] / (2 * np.sin(angle[ne0] / 2))  # radius
+                * angle[ne0]
+        )
+
+        # Prevent division by zero for points where the planning failed
+        # Points will be removed later
+        curvilinear_dist[curvilinear_dist == 0] = 1
+
+        # Compute difference ratio
+        diff_ratio = distance / curvilinear_dist
+
+        # Remove points for which planning failed. See fallbacks above
+        diff_ratio[euclidean_dist == 0] = None
 
         plt.plot(time, diff_ratio, color='purple', linewidth=0.5)
         plt.ylabel('Ratio of driven to longitudinal curvilinear distance', color='purple')
