@@ -9,6 +9,9 @@
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerFwd.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerNodeConfig.h>
 #include "reachability/ROSReachabilityVisualiser.h"
+#include "geometry_msgs/Accel.h"
+#include "fub_applanix_msgs/NavigationSolution.h"
+#include "fub_simulator_cpp/AccelStamped.h"
 
 namespace fub_reachability_based_planner {
 
@@ -34,6 +37,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         subscriber_obstacles_predicted_ =
             nh.subscribe("/predicted_obstacles", 1, &ReachabilityBasedPlannerNodelet::onObstaclesPredicted, this);
         subscriber_odometry_ = nh.subscribe("/odom", 1, &ReachabilityBasedPlannerNodelet::onOdometryMessage, this);
+        subscriber_accel_sim_ = nh.subscribe("/accel", 1, &ReachabilityBasedPlannerNodelet::onSimulatorAccelMessage, this);
+        subscriber_accel_applanix_ = nh.subscribe("/sensors/applanix/nav", 1, &ReachabilityBasedPlannerNodelet::onApplanixMessage, this);
         /// Subscribing to Atlas is a bit different
         atlas_receiver_.setup(getNodeHandle(), std::bind(&ReachabilityBasedPlannerNodelet::onNewMap, this,
                                                          std::placeholders::_1, std::placeholders::_2));
@@ -57,6 +62,7 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         fub_trajectory_planner::TrajectoryPlannerParameters params;
 
         params.start = odometry_;
+        params.accel = last_accel_;
 
         if (predicted_obstacles_msg_) {
             tf_transformer_.transformToFrame(predicted_obstacles_msg_, odometry_->header.frame_id);
@@ -107,6 +113,17 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
         odometry_ = msg;
     }
 
+    /** Callback for start acceleration (usually current ego vehicle acceleration).
+     **
+     ** @param msg
+     */
+    //simulation
+    void onSimulatorAccelMessage(fub_simulator_cpp::AccelStampedConstPtr const & msg) {
+        last_accel_ = msg->accel.linear.x;;
+    }
+    //reading from applanix
+    void onApplanixMessage(fub_applanix_msgs::NavigationSolutionConstPtr const & msg) { last_accel_ = (1.00-0.03)*last_accel_+0.03*msg->long_accel; }
+
     /**
      * Callback for predicted obstacle messages
      */
@@ -137,6 +154,8 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     ros::Subscriber subscriber_route_planned;
     ros::Subscriber subscriber_obstacles_predicted_;
     ros::Subscriber subscriber_odometry_;
+    ros::Subscriber subscriber_accel_sim_;
+    ros::Subscriber subscriber_accel_applanix_;
     autonomos::atlas::rosloader::AtlasReceiver atlas_receiver_;
 
     /// publisher
@@ -150,6 +169,7 @@ class ReachabilityBasedPlannerNodelet : public nodelet::Nodelet {
     autonomos_obstacle_msgs::PredictedObstaclesPtr predicted_obstacles_msg_;
     autonomos_navigation_msgs::RouteConstPtr planned_route_;
     nav_msgs::OdometryConstPtr odometry_;
+    double last_accel_ = 0;
     std::shared_ptr<autonomos::atlas::Atlas> atlas_;
     std::shared_ptr<autonomos::atlas::annotation::Annotations> annotations_;
     // TODO: do we care about the driving mode? I don't see why we should. See autonomos_vehicle_msgs/DrivingMode

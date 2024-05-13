@@ -69,6 +69,11 @@ generate_dynamic_reconfigure_options(
 add_message_files(
     FILES
         RangeConstraint.msg
+        LongitudinalPlanRequestPayload.msg
+        LongitudinalPlanResponsePayload.msg
+        LateralPlanRequestPayload.msg
+        LateralPlanResponsePayload.msg
+        PlanningStep.msg
 )
 add_service_files(
     FILES
@@ -80,6 +85,8 @@ add_service_files(
 generate_messages(
     DEPENDENCIES
         std_msgs
+        nav_msgs
+        fub_trajectory_msgs
 )
 
 ###################################
@@ -131,7 +138,7 @@ add_library(${PROJECT_NAME}_lib
     src/reachability/ReachabilityAnalysis.cpp
     src/reachability/ReachabilityAnalyser.cpp
     src/reachability/NullReachabilityVisualiser.h
-    src/geometry/geometry.cpp
+    src/geometry_utils/geometry_utils.cpp
     src/driving_corridor/CCGraphNode.cpp
     src/driving_corridor/LonCCGraphNode.cpp
     src/driving_corridor/LatCCGraphNode.cpp

@@ -10,9 +10,10 @@
 #include "fub_reachability_based_planner/LongitudinalPlan.h"
 #include "fub_reachability_based_planner/RangeConstraint.h"
 #include "fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h"
+#include "geometry_utils/geometry_utils.h"
 
 namespace fub_reachability_based_planner::planning {
-LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
+LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
     const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
@@ -23,17 +24,29 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     }
 
     LongitudinalPlan longitudinal_plan;
-    auto & request = longitudinal_plan.request;
+    auto & req = longitudinal_plan.request.payload;
     auto & config_planning = analysis.reach_config->planning();
-    request.T = config_planning.steps_computation;
-    request.dt = config_planning.dt;
-    request.v_initial = config_planning.v_lon_initial;
+    req.T = config_planning.steps_computation;
+    req.dt = config_planning.dt;
+    req.v_initial = config_planning.v_lon_initial;
+
+    // Compute rear axle acceleration, assuming v_lon_initial is the readily computed rear axle velocity
+    // and can be used to provide the ratio between front and rear axle curvatures
+    if (!config.ignore_initial_acceleration) {
+        auto linear_twist = parameters.start->twist.twist.linear;
+        auto front_axle_center_point_velocity = geometry_utils::getGeometryVectorNorm(linear_twist);
+        double velocity_ratio = 1;
+        if (front_axle_center_point_velocity > 0) {
+            velocity_ratio = config_planning.v_lon_initial / front_axle_center_point_velocity;
+        }
+        req.a_initial = velocity_ratio * parameters.accel;
+    }
 
     auto & vehicle_config = analysis.reach_config->vehicle().ego;
-    request.v.min = vehicle_config.v_lon_min;
-    request.v.max = vehicle_config.v_lon_max;
-    request.a.min = vehicle_config.a_lon_min;
-    request.a.max = vehicle_config.a_lon_max;
+    req.v.min = vehicle_config.v_lon_min;
+    req.v.max = vehicle_config.v_lon_max;
+    req.a.min = vehicle_config.a_lon_min;
+    req.a.max = vehicle_config.a_lon_max;
 
     double s_min = 0;
     double s_max = 0;
@@ -41,7 +54,7 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
         RangeConstraint position;
         position.min = getMinReachNodeValueByKey(step, &reach::ReachNode::p_lon_min);
         position.max = getMaxReachNodeValueByKey(step, &reach::ReachNode::p_lon_max);
-        request.s.emplace_back(position);
+        req.s.emplace_back(position);
 
         s_min = std::min(s_min, position.min);
         s_max = std::max(s_max, position.max);
@@ -63,7 +76,7 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     }
 
     // initial positions as first s constraint
-    auto & s_0 = request.s.at(0);
+    auto & s_0 = req.s.at(0);
     s_0.min = config_planning.p_lon_initial;
     s_0.max = s_0.min;
 
@@ -71,16 +84,18 @@ LongitudinalPlan::Response LQOptimizationPlanner::planLongitudinally(
     auto route_v_ref =
         determineReferenceVelocity(parameters.laneroute->segments, parameters.map, parameters.map_annotations);
     // Plan for 90% of speed limit
-    request.v_ref = 0.9 * std::min({route_v_ref, base_config.constant_speed_limit, max_velocity_for_curvature});
+    req.v_ref = 0.9 * std::min({route_v_ref, base_config.constant_speed_limit, max_velocity_for_curvature});
     // jerk
-    request.j = base_config.jerk;
+    req.j = config.max_jerk;
 
+    req.stamp = ros::WallTime::now().toNSec();
     longitudinal_planner_client->call(longitudinal_plan);
-    return longitudinal_plan.response;
+    longitudinal_plan.response.payload.stamp = ros::WallTime::now().toNSec();
+    return longitudinal_plan;
 }
 
-LateralPlan::Response LQOptimizationPlanner::planLaterally(
-    const LongitudinalPlanResponse & longitudinal_plan,
+LateralPlan LQOptimizationPlanner::planLaterally(
+    const LongitudinalPlanResponsePayload & longitudinal_plan,
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
     const reachability::ReachabilityAnalysis & analysis) {
@@ -90,7 +105,7 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     }
 
     LateralPlan lateral_plan;
-    auto & req = lateral_plan.request;
+    auto & req = lateral_plan.request.payload;
 
     auto & config_planning = analysis.reach_config->planning();
     req.T = config_planning.steps_computation;
@@ -172,7 +187,7 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     // assuming odometry at front axle and Ackermann model
     auto yaw_rate = parameters.start->twist.twist.angular.z;
     auto linear_twist = parameters.start->twist.twist.linear;
-    auto front_axle_center_point_velocity = std::sqrt(std::pow(linear_twist.x, 2) + std::pow(linear_twist.y, 2));
+    auto front_axle_center_point_velocity = geometry_utils::getGeometryVectorNorm(linear_twist);
     double virtual_front_wheel_angle = 0;
     if (front_axle_center_point_velocity > 0.1) {
         virtual_front_wheel_angle = std::asin((wheelbase_length * yaw_rate) / front_axle_center_point_velocity);
@@ -180,13 +195,15 @@ LateralPlan::Response LQOptimizationPlanner::planLaterally(
     auto rear_axle_center_curvature = std::tan(virtual_front_wheel_angle) / wheelbase_length;
     req.kappa_initial = rear_axle_center_curvature;
 
+    req.stamp = ros::WallTime::now().toNSec();
     lateral_planner_client->call(lateral_plan);
+    lateral_plan.response.payload.stamp = ros::WallTime::now().toNSec();
 
     if (!lateral_plan.response.success) {
         ROS_ERROR("Lateral plan infeasible");
     }
 
-    return lateral_plan.response;
+    return lateral_plan;
 }
 
 void LQOptimizationPlanner::initialize(ros::NodeHandle & node_handle, ros::NodeHandle & /*private_node_handle */) {

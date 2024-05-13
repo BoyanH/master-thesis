@@ -46,7 +46,7 @@ class LQOptimizationPlanner {
      * used to compute the reference velocity, there should be enough room for a
      * feasible lateral plan.
      */
-    LongitudinalPlan::Response planLongitudinally(
+    LongitudinalPlan planLongitudinally(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
         const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
@@ -59,7 +59,7 @@ class LQOptimizationPlanner {
      * the reference velocity in the longitudinal plan. If this ever leads to infeasible
      * plans, consider using more conservative values longitudinally and less so laterally.
      */
-    LateralPlan::Response planLaterally(const LongitudinalPlanResponse & longitudinal_plan,
+    LateralPlan planLaterally(const LongitudinalPlanResponsePayload & longitudinal_plan,
                                         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
                                         const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
                                         const reachability::ReachabilityAnalysis & analysis);

@@ -4721,7 +4721,7 @@
   <planningProblem id="2">
     <initialState>
       <time>
-        <exact>10</exact>
+        <exact>15</exact>
       </time>
       <position>
         <point>

@@ -1,4 +1,5 @@
 #pragma once
+#include <geometry_msgs/Twist.h>
 #include <map>
 #include <memory>
 #include <set>
@@ -9,7 +10,7 @@
 /**
  * Contains computational geometry algorithms.
  */
-namespace fub_reachability_based_planner::geometry {
+namespace fub_reachability_based_planner::geometry_utils {
 
 /**
  * Retrieves the connected components from a set of reachable nodes.
@@ -44,4 +45,19 @@ driving_corridor::DrivableAreaAtStep computeDrivableArea(const reach::ReachAnaly
  */
 driving_corridor::LateralLengthAtStep computeLateralLength(const driving_corridor::DrivingCorridor & corridor);
 
-}  // namespace fub_reachability_based_planner::geometry
+/**
+ * @return the norm of the given vector
+ */
+double getGeometryVectorNorm(const geometry_msgs::Vector3 & vector);
+
+/**
+ * @return the vector difference a-b
+ */
+geometry_msgs::Vector3 getGeometryVectorsDiff(const geometry_msgs::Vector3 & a, const geometry_msgs::Vector3 & b);
+
+/**
+ * @return the given vector scaled by the given scalar
+ */
+geometry_msgs::Vector3 getScaledGeometryVector(const geometry_msgs::Vector3 & vector, double scalar);
+
+}  // namespace fub_reachability_based_planner::geometry_utils

@@ -8,7 +8,8 @@ import cvxpy as cp
 import numpy as np
 from dataclasses import dataclass
 from typing import Optional, List
-from fub_reachability_based_planner.srv import LongitudinalPlanRequest, LongitudinalPlanResponse
+from fub_reachability_based_planner.msg import LongitudinalPlanRequestPayload
+from fub_reachability_based_planner.msg import LongitudinalPlanResponsePayload
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,7 @@ class LongitudinalPlanner:
         self._costs = costs
         self._set_cost_parameters(costs)
 
-    def plan(self, req: 'LongitudinalPlanRequest') -> 'LongitudinalPlanResponse':
+    def plan(self, req: 'LongitudinalPlanRequestPayload') -> Optional['LongitudinalPlanResponse']:
         """
         Notes
         -----
@@ -64,6 +65,7 @@ class LongitudinalPlanner:
         in the _build_problem method and solves it.
         """
         v_initial = req.v_initial  # initial velocity
+        a_initial = req.a_initial  # initial acceleration
         v_ref = req.v_ref  # reference velocity
         v = req.v  # velocity constraint
         a = req.a  # acceleration constraints
@@ -73,7 +75,7 @@ class LongitudinalPlanner:
         # Set parameters
         p = self._params
         # Initial state
-        p.x_0.value = np.array([s_0.min, v_initial, 0, 0])
+        p.x_0.value = np.array([s_0.min, v_initial, a_initial, 0])
         # Kinematic constraints
         p.v_min.value = v.min
         p.v_max.value = v.max
@@ -102,13 +104,10 @@ class LongitudinalPlanner:
         )
 
         if not self._problem.status.startswith('optimal'):
-            return LongitudinalPlanResponse(
-                success=False,
-            )
+            return
 
         v = self._vars
-        return LongitudinalPlanResponse(
-            success=True,
+        return LongitudinalPlanResponsePayload(
             positions=v.x.value[0],
             velocities=v.x.value[1],
             accelerations=v.x.value[2],

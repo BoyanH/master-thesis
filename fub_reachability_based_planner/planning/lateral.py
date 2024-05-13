@@ -25,7 +25,8 @@ For CVXPY, see:
 import numpy as np
 import cvxpy as cp
 from typing import Tuple, List, Optional
-from fub_reachability_based_planner.srv import LateralPlanRequest, LateralPlanResponse
+from fub_reachability_based_planner.msg import LateralPlanRequestPayload
+from fub_reachability_based_planner.msg import LateralPlanResponsePayload
 from dataclasses import dataclass
 
 
@@ -93,7 +94,7 @@ class LateralPlanner:
         self._costs = costs
         self._set_cost_parameters(costs)
 
-    def plan(self, req: 'LateralPlanRequest') -> 'LateralPlanResponse':
+    def plan(self, req: 'LateralPlanRequestPayload') -> Optional['LateralPlanResponsePayload']:
         theta_initial = req.theta_initial
         _, *theta_gamma = req.theta_gamma
         d_0, *d = req.d
@@ -149,17 +150,16 @@ class LateralPlanner:
         )
 
         if not self._problem.status.startswith('optimal'):
-            return LateralPlanResponse(
-                success=False,
-            )
+            return
 
         v = self._vars
         orientations = self._normalize_orientations(v.x.value[1])
-        return LateralPlanResponse(
-            success=True,
+        return LateralPlanResponsePayload(
             positions=v.x.value[0],
             orientations=orientations,
             curvatures=v.x.value[2],
+            d_curvatures=v.x.value[3],
+            dd_curvatures=v.u.value[0],
         )
 
     @classmethod

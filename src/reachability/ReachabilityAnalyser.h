@@ -50,9 +50,10 @@ class ReachabilityAnalyser {
      * and vehicle dynamics.
      * Use the initial odometry to adjust velocity constraints based on initial velocity
      * to handle cases where the PID controller overshoot the desired maximum velocity.
+     * Similarly, use current acceleration.
      */
     void setCommonRoadReachConfig(const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
-                                  const nav_msgs::OdometryConstPtr & initial_odometry);
+                                  const nav_msgs::OdometryConstPtr & initial_odometry, double accel);
 
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach

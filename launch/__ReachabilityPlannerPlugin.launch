@@ -1,6 +1,11 @@
 <!-- See CRScenario.launch. -->
 
 <launch>
+    <rosparam
+            command="load"
+            file="$(find fub_reachability_based_planner)/params/trajectoryPlanner.yaml"
+            ns="/planning/fub_navigation/reachability_based_planner/base"
+    />
     <include file="$(find fub_reachability_based_planner)/launch/_FubSimulation.launch">
         <arg name="planner" value="plugin" />
     </include>

@@ -2,7 +2,7 @@
 #include <reachset/data_structure/reach/reach_node.hpp>
 #include <set>
 #include <utility>
-#include "geometry/geometry.h"
+#include "geometry_utils/geometry_utils.h"
 
 namespace fub_reachability_based_planner::driving_corridor {
 CCGraphNode::CCGraphNode(reach::ReachNodeList nodes, Private) : _nodes(std::move(nodes)) {
@@ -40,7 +40,7 @@ std::vector<CCGraphNode::Edge> CCGraphNode::getOutgoingEdges() {
 
     reach::ReachNodeList all_parents_nodes = getPredecessorReachNodes();
 
-    auto parent_connected_components = geometry::getConnectedComponents(all_parents_nodes);
+    auto parent_connected_components = geometry_utils::getConnectedComponents(all_parents_nodes);
     std::vector<CCGraphNode::Edge> edges;
 
     for (auto & component : parent_connected_components) {

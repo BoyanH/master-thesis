@@ -60,15 +60,25 @@ class PathPlanner:
 
         return config
 
-    def plan_longitudinally(self, req: LongitudinalPlanRequest) -> LongitudinalPlanResponse:
+    def plan_longitudinally(self, service_request: LongitudinalPlanRequest) -> LongitudinalPlanResponse:
+        req = service_request.payload
         planner = self._get_longitudinal_planner(req.dt, req.T)
         planner.costs = self.longitudinal_costs
-        return planner.plan(req)
+        response_payload = planner.plan(req)
+        return LongitudinalPlanResponse(
+            success=bool(response_payload),
+            payload=response_payload,
+        )
 
-    def plan_laterally(self, req: LateralPlanRequest) -> LateralPlanResponse:
+    def plan_laterally(self, service_request: LateralPlanRequest) -> LateralPlanResponse:
+        req = service_request.payload
         planner = self._get_lateral_planner(req.dt, req.T, self.lateral_slack_duration)
         planner.costs = self.lateral_costs
-        return planner.plan(req)
+        response_payload = planner.plan(req)
+        return LateralPlanResponse(
+            success=bool(response_payload),
+            payload=response_payload,
+        )
 
     @lru_cache(maxsize=1)
     def _get_longitudinal_planner(self, dt: float, T: int) -> LongitudinalPlanner:

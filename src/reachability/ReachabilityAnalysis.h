@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ros/time.h>
 #include "driving_corridor/types.h"
 #include "fwd/crdcGeometry.h"
 #include "fwd/creach.h"
@@ -18,5 +19,9 @@ struct ReachabilityAnalysis {
 
     std::unique_ptr<driving_corridor::DrivingCorridor> lon_corridor;
     std::unique_ptr<driving_corridor::DrivingCorridor> lat_corridor;
+
+    // Measuring performance
+    uint64_t start_stamp;
+    uint64_t end_stamp;
 };
 }  // namespace fub_reachability_based_planner::reachability

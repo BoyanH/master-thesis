@@ -1,0 +1,141 @@
+\documentclass[
+	11pt,								
+	parskip=half-,						
+	paper=a4,							
+	english,					
+]{article}
+
+\usepackage{titling}
+\usepackage[fleqn]{amsmath}
+\usepackage[fleqn]{mathtools}
+\usepackage{mathtools}			
+\usepackage{amssymb}			
+\usepackage{amsthm}				
+\usepackage{mathrsfs}			
+\usepackage{latexsym}
+\usepackage{marvosym}
+\usepackage{booktabs}
+\usepackage{authblk}
+
+\newcommand{\me}{Boyan Hristov}
+\newcommand{\mytitle}{Towards Risk-Aware Path Planning via Reachability Analysis}
+\newcommand{\assignmentTitle}{Master's thesis}
+
+\usepackage{secdot}			
+
+\usepackage[absolute,overlay]{textpos}
+\setlength{\TPHorizModule}{1mm}
+\setlength{\TPVertModule}{1mm}	
+
+\usepackage{fontspec} 			
+\usepackage{microtype}			
+\usepackage{lmodern}			
+
+\usepackage{verbatim}
+\usepackage{listings}			
+
+\usepackage{graphicx}
+\usepackage{tabularx}			
+\usepackage{fullpage}
+\usepackage{multirow}			
+\usepackage{rotate}
+\usepackage[cmyk,table]{xcolor} 
+\usepackage[					
+	colorlinks,					
+	linktocpage,				
+	linkcolor=blue				
+	]{hyperref}					
+\usepackage{url}				
+
+\usepackage{caption}
+\captionsetup{font=scriptsize}
+\usepackage{enumerate}			
+\usepackage{xspace}				
+\usepackage{cancel}				
+\usepackage{float}  
+\usepackage{subcaption}
+
+\usepackage{fancyvrb}
+
+
+\usepackage{fp}
+\usepackage{tikz}
+\usetikzlibrary{tikzmark}			
+\usetikzlibrary{positioning}	
+\usetikzlibrary{automata}		
+\usetikzlibrary{arrows}
+\usetikzlibrary{shapes}
+\usetikzlibrary{decorations.pathmorphing}
+\usetikzlibrary{decorations.pathreplacing}
+\usetikzlibrary{decorations.shapes}
+\usetikzlibrary{decorations.text}
+
+
+\newcommand\FU{Freie Universität Berlin\xspace}
+\newcommand\N{\mathbb{N}\xspace}
+\newcommand\Q{\mathbb{Q}\xspace}
+\newcommand\R{\mathbb{R}\xspace}
+\newcommand\Z{\mathbb{Z}\xspace}
+ \renewcommand{\L}{\ensuremath{\mathcal{L}}\xspace}
+ \renewcommand{\P}{\ensuremath{\mathcal{P}}\xspace}
+ \newcommand{\NL}{\ensuremath{\mathcal{N}\kern-0.2em\mathcal{L}}\xspace}
+ \newcommand{\NP}{\ensuremath{\mathcal{NP}}\xspace}
+
+
+\DeclareMathOperator{\Landau}{\mathcal{O}}
+\DeclareMathOperator{\True}{True}
+\DeclareMathOperator{\False}{False}
+
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Consequence}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{observation}[theorem]{Observation}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{Literatur}[theorem]{Literature}
+
+\makeatletter
+\newenvironment{Proof}[1][\proofname]{\par
+  \pushQED{\qed}%
+  \normalfont \topsep6\p@\@plus6\p@\relax
+  \trivlist
+  \item[\hskip\labelsep
+
+        \bfseries
+    #1\@addpunct{.}]\ignorespaces
+}{%
+  \popQED\endtrivlist\@endpefalse
+}
+\makeatother
+
+
+\let\definecolor=\xdefinecolor
+\definecolor{FUgreen}{RGB}{153,204,0}
+\definecolor{FUblue}{RGB}{0,51,102}
+
+\definecolor{middlegray}{rgb}{0.5,0.5,0.5}
+\definecolor{lightgray}{rgb}{0.8,0.8,0.8}
+\definecolor{orange}{rgb}{0.8,0.3,0.3}
+\definecolor{azur}{rgb}{0,0.7,1}
+\definecolor{yac}{rgb}{0.6,0.6,0.1}
+\definecolor{Pink}{rgb}{1,0,0.6}
+
+\definecolor{bgcolour}{rgb}{0.97,0.97,0.97}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.35,0.35,0.35}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{codeblue}{rgb}{0.4,0.5,1}
+
+\def\dashfill{\cleaders\hbox{-}\hfill}
+
+\textheight = 230mm		
+\footskip = 10ex			
+\parindent 0pt
+
+\usepackage[
+	inner=3.4cm,
+	outer=3cm,
+	top=3cm,
+	marginparwidth=2.5cm,
+	marginparsep=0.1cm
+]{geometry}	
