@@ -1,7 +1,316 @@
-\subsection{Curvilinear Coordinate System}\label{sec:curvilinear-system}
+This section describes the main components of the proposed path planner. Each section starts with an overview of the theoretical background and follows with an outline of the corresponding implementation, challenges and main contributions. Assuming we know the rough structure of the resulting path, something we'll refer to as a driving corridor, we'll first discuss how to find smooth and kinematically feasible trajectories constrained to it via continuous optimization. We then reduce our assumption to the knowledge of all vehicle states in time reachable in a collision-free manner from the starting position, proceeding to describe how such corridors can be found. Finally, we relax our assumptions all the way to the available inputs described in section \ref{sec:environment}. With all components in hand, we conclude this chapter by elaborating their dependencies and building a coherent planner.
 
-\subsection{Reachability Analysis}\label{sec:reachability-analysis}
+\subsection{Preliminaries}
+
+\subsubsection{Ackermann Steering Geometry}\label{sec:ackermann}
+When a vehicle is going around a corner, the inside and outside wheels trace out circles of different radii. The Ackermann steering geometry eliminates slippage in the process by essentially allowing the inside front wheel to turn slightly sharper than the outside. More specifically, all wheels go around different circles sharing the same center point, which is often referred to as the instantaneous center of curvature (ICC). Given that the rear wheels are fixed, this point must lie on the continuation of the rear axle. Figure \ref{fig:preliminaries-ackermann} illustrates the geometry.
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[height=5cm]{./plots/methods/ackerman-steering.png}
+	\caption{Ackermann steering geometry \cite{raw.org}}
+	\label{fig:preliminaries-ackermann}
+	% LICENSE: CC BY 4.0, see https://raw.org/about/
+\end{figure}
+
+The vehicle dynamics we assume in this work contain two simplifications compared to the described geometry. First, we only model two wheels centered at the front and rear axle, which is often referred to as the single-track or bicycle model. Second, we ignore all slip angles, resulting in the kinematic single-track model. Using the rear axle center point as reference for planning, the angle can be assumed to be zero at low and generally neglected at high velocities \cite{gutjahr2016lateral}. The dynamics are non-holonomic and can thus be described only in terms of derivatives. Given the rear axle center point velocity $v^r$, the vehicle's orientation $\theta$ and the rear axle curvature $\kappa^r = \frac{1}{R^r}$ ($R^r=r$ in figure), the forward kinematics are described by \eqref{eq:kinematic-single-track}, with the position given in $(x, y)$ coordinates.
+
+\begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			\dot{x} &= v^r \: cos(\theta) \\ 
+			\dot{y} &= v^r \: sin(\theta) \\
+			\dot{\theta} &= v^r \: \kappa^r
+		\end{aligned}
+		\label{eq:kinematic-single-track}
+	\end{equation}
+	\caption*{Kinematic single-track model}
+\end{figure}
+
+Our implementation must adhere to the existing interface, which uses the front axle center point as reference. The state is described by  the angular velocity $\dot{\theta}$ and the velocity vector of the virtual front wheel, whose norm and orientation define the front axle center point velocity $v^f$ and steering angle $\phi$ respectively. Denoting the radius of the circle traveled on by the front wheel by $R^f=\frac{1}{\kappa^f}$ and the wheelbase length by $l$, equation \ref{eq:ref-point-conversion} can be used to convert the quantities w.r.t the two reference points.
+
+\begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			\dot{\theta} &= v^f\: \kappa^f =  v^r \: \kappa^r \\
+			\kappa^r &= \frac{tan(\phi)}{l}	
+		\end{aligned}
+		\label{eq:ref-point-conversion}
+	\end{equation}
+	\caption*{Relationship between quantities w.r.t. front and rear axle}
+\end{figure}
+
+\subsubsection{Curvilinear Coordinate System}\label{sec:curvilinear-system}
+In the next section, we'll formulate a convex optimization problem in order to find an optimal trajectory. This requires the problem's feasible set, as defined by collision-avoidance and kinematic constraints, to be convex. The occupancies of other traffic participants, figuratively speaking, punch holes in this set, making it non-convex. Hence, such a problem can only be formulated if the vehicle's motion is separated into longitudinal and lateral components \cite{pek2018computationally}. In order to achieve this, we use a curvilinear, or Fren\'et, coordinate system, as shown in figure \ref{fig:curvilinear-frame}. Within, assuming the vehicle is aligned with the given reference path $\Gamma$, its longitudinal and lateral motions in time can be expressed in terms of progression along the path $s(t)$ and lateral deviation from it $d(t)$.
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[height=3cm]{./plots/methods/curvilinear-frame.png}
+	\caption{Curvilinear coordinate system \cite{wursching2021sampling} \\© Copyright 2021 IEEE}
+	\label{fig:curvilinear-frame}
+\end{figure}
+
+The system does not come without its own limitations and challenges. The path's curvature limits the domain of euclidean coordinates that can be uniquely expressed. If the reference path is a circle with radius $R$, lateral deviations towards the center of up to $R$ are admissible. An object traveling with such a deviation $d$ would only cover $1 - \frac{d}{R}$ the distance of an object moving along the path making the same longitudinal progression. This curved space also makes collision checking more difficult, as the distance between front and rear axle becomes dependent also on lateral deviation and curvature. Most roads must be described by a continuously varying path curvature, which makes the exact computation intractable, requiring the distance to be overapproximated \cite{manzinger}.
+
+In practice, the system is often defined by a series of line segments, as in the CommonRoad Drivability Checker \cite{drivability-checker} implementation we used. The curvature is thus determined by the difference in orientations between line segments. Therefore, care must be taken when choosing the discrete reference path points, with any kinks possibly limiting the domain and decreasing collision checking accuracy. Furthermore, due to more drastic orientation changes, a smooth path w.r.t. curvilinear does not necessarily remain such after conversion to  euclidean coordinates and vice versa.
+
+\subsection{Linear Quadratic Optimization}\label{sec:optimization}
+In this section, we assume a rough trajectory is readily available in the form of convex collision-avoidance constraints. We proceed to define convex optimization problems for the longitudinal and lateral motion by linearizing the kinematic single-track model w.r.t. the curvilinear coordinate system.
+
+Although many systems of interest are non-linear in nature, a good local linear approximation can often be found. Combined with a cost function that also keeps the system in this locality, it allows the efficient solution of optimal control problems. Linear quadratic regulators (LQR) are a popular choice for such a formulation, as expressed by \eqref{eq:lqr-objective} and \eqref{eq:lqr-linear-constraint}. At each discrete time step $k$, $x_k$ and $u_k$ denote the system's state and input vectors respectively. The system evolution is linear, as defined by the matrices $A$ and $B$ in \eqref{eq:lqr-linear-constraint}. The optional term in square brackets can be employed to model external disturbance, with its addition being referred to as affine LQR. The symmetric positive definite matrices $Q$, $R$ and $P$ define the quadratic state, input and end-state costs respectively. The classical LQR setting, omitting constraint (\ref{eq:constrained-lqr}), can be solved directly, e.g. via the batch approach \cite{borrelli2017predictive}. Applying linear constraints, thereby ensuring the feasible sets are convex, allows the integration of collision-avoidance and falls under the more general quadratic programming formulation, for which efficient solvers are readily available \cite{domahidi2013ecos, cvxpy1, cvxpy2}.
+
+\begin{figure}[!htb]
+\begin{align}
+	\text{minimize} \quad & x'_TPx_T + \sum_{k=0}^{T-1} x'_kQx + u'_kRu_k \label{eq:lqr-objective} \\
+	\text{subject to } \quad & x_{k+1} = Ax_k + Bu_k \quad [+E z_k] \label{eq:lqr-linear-constraint} \\
+	& x_i \in \mathcal{X}, u_i \in \mathcal{U} \quad \forall i \in 1, \dots, T-1 \label{eq:constrained-lqr}
+\end{align}
+\caption*{Constrained Linear Quadratic Regulator}
+\end{figure}
+
+It's often easier to formulate a continuous-time system, i.e. in terms of the state's derivative, as we did for the kinematic single-track model in \eqref{eq:kinematic-single-track} and as shown in \eqref{eq:continuous-time}. For larger discrete time step sizes $\Delta t$, such as the 100ms used in our implementation, the approximation of the corresponding discrete-time matrices by the Euler method, shown in \eqref{eq:discrete-matrix-approximation}, is not sufficient. If a state is controlled by its $n$th derivative, as will be the case for our systems, it would require $n$ steps for the input to change it. Assuming constant input between steps, it can be shown that the matrices can be computed as in \eqref{eq:discrete-matrix-computation} \cite{wiki:discretization, underactuated}. Furthermore, if the time-continuous matrices are in a triangular form, their discrete counterparts can be derived by sequentially integrating individual rows \cite{wiki:discretization-triangular}.
+
+\begin{figure}[!htb]
+	\begin{align}
+		\dot{x}_k = A_c x_k + B_c u_k \label{eq:continuous-time}
+	\end{align}
+	\caption*{Continuous-time formulation of linear system}
+\end{figure}
+
+\begin{figure}[!htb]
+	\begin{align}
+		A \approx& I + A_c \Delta t &&  B \approx B_c \Delta t \label{eq:discrete-matrix-approximation} \\
+		A  =& e^{A_c \Delta t} && B = A_c^{-1}(A - I)B_c \label{eq:discrete-matrix-computation}
+	\end{align}
+	\caption*{Computing discrete-time matrices}
+\end{figure}
+
+% TODO: This is not really a citation but a wild paraphrazation
+To ensure smooth inputs are applied to the physical system, these are often modeled in terms of their derivatives w.r.t. time. In our case, aiming to find optimal acceleration values, we might consider using jerk or even jounce as model input. Modeling the controlled physical entity in terms of its $n$th derivative ensures the so computed optimal control values are $C^{n-1}$ smooth, despite assuming constant model inputs in the discretization process \cite{gutjahr2019phd}.
+
+Depending on whether the system matrices in \eqref{eq:lqr-linear-constraint} are dependent on time or not, the setting is known as linear time-variant (LTV) or time-invariant (LTI) system respectively, with both being solvable using the same tools \cite{underactuated}.
+
+\subsubsection{Linearization And Separation of Motion}
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[height=3cm]{./plots/methods/curvilinear-motion.png}
+	\caption{Kinematic vehicle model w.r.t. reference path $\Gamma$ \cite{gutjahr2016lateral}\\© Copyright 2016 IEEE}
+	\label{fig:curvilinear-motion}
+\end{figure}
+
+As shown by Gutjahr et. al. \cite{gutjahr2016lateral} and slightly adapted by us, the kinematic single-track model can be described w.r.t. the reference path, as illustrated in figure \ref{fig:curvilinear-motion}, by the non-linear system defined in \eqref{eq:curvilinear-ltv}. Within, $\kappa$ is the curvature of the circle the rear axle center point is moving along, while $\kappa_r$ is the curvature of the reference path $\Gamma$. Same relationship holds between $\theta$, $v$ and $\theta_r$, $v_r$ respectively, while $s_r$ and $d_r$ denote the progression along and lateral deviation from $\Gamma$. Three most notable simplifications are made in order to formulate the convex optimization problems. First, assuming the angular deviation from the reference path $\theta - \theta_r$ is sufficiently small, the trigonometric functions can be approximated as $sin(\Delta) \approx \Delta$ and $cos(\Delta) \approx 1$. Second, assuming the lateral deviation is sufficiently small w.r.t.  the reference curvature, i.e. $d_r \kappa_r \ll 1$, the vehicle's velocity $v$ can be assumed equal to its projection on the reference path $v_r$. In our experiments this assumption proved to be the harshest. As a last simplification, we assume we can optimize $v$ and $\kappa$ successively, thereby separating the longitudinal and lateral motion. Using sufficiently conservative values for longitudinal acceleration and velocity based on $\kappa_r$ ensures the vehicle would never reach its kinematic limits. Furthermore, as the progression along $\Gamma$ is known after the longitudinal plan, $\theta_r$ can be retrieved directly, eliminating the need to model $\kappa_r$ in the optimization problem.
+
+\begin{equation}
+	\begin{aligned}
+		\dot{d}_r &= v \: sin(\theta - \theta_r) \approx v(\theta - \theta_r)\\
+		\dot{s}_r &= v_r = v \: \frac{cos(\theta - \theta_r)}{1 - d_r\kappa_r} \kappa_r \approx v \\ 
+		\dot{\theta} &= v \: \kappa \\
+		\dot{\theta_r} &= v_r \kappa_r \approx v \kappa_r
+	\end{aligned}
+	\label{eq:curvilinear-ltv}
+\end{equation}
+
+
+We now proceed to describe the concrete systems used to plan the longitudinal and lateral motions. These are highly based on the systems described by Pek and Althoff \cite{pek2018computationally} and Gutjahr et al. \cite{gutjahr2016recheneffiziente, gutjahr2016lateral}. Perhaps the most notable difference between the formulations is in the lateral planning, more specifically the used system input and the handling of reference path orientation. We chose the formulation as in \cite{pek2018computationally}, as it's more recent and we believe the further derivative used as system input will result in smoother paths. For more details, we refer readers to the perhaps most elaborate description in the dissertation of Gutjahr \cite{gutjahr2019phd}, where both alternatives are discussed.
+
+\subsubsection{Longitudinal Motion}
+The longitudinal state is formed by the vehicles progression along $\Gamma$ and its velocity, acceleration and jerk -- $x_{lon} = (s_r, v, a_{lon}, j)^T$. We use jounce as input, i.e. $u_{lon} = \ddot{a}$. Thereby, the discrete-time system matrices are as defined in \eqref{eq:lon-discrete-matrices}.
+
+ \begin{figure}[!htb]
+ 	\begin{equation}
+ 		\begin{aligned}
+				A_{lon} = \begin{pmatrix}
+					1 & \Delta t & \frac{\Delta t^2}{2} & \frac{\Delta t^3}{6} \\
+					0 & 1 & \Delta t & \frac{\Delta t^2}{2} \\
+					0 & 0 & 1 & \Delta t \\
+					0 & 0 & 0 & 1
+				\end{pmatrix} 
+				\qquad
+				B_{lon} = \begin{pmatrix}
+					\frac{\Delta t^4}{24} \\
+					\frac{\Delta t^3}{6} \\
+					\frac{\Delta t^2}{2} \\
+					\Delta t
+				\end{pmatrix}
+ 		\end{aligned}
+ 		\label{eq:lon-discrete-matrices}
+ 	\end{equation}
+ 	\caption*{Longitudinal LTI}
+ \end{figure}
+
+Let's elaborate on our earlier statement of assuming the rough structure of the resulting trajectory is known at the time the convex optimization problems are solved. We expect collision-avoidance constraints in the form of minimum and maximum progression along $\Gamma$ at each discrete time step to be available, denoted by $s_{min, k}$ and $s_{max, k}$ respectively. Their retrieval will be discussed in section \ref{sec:driving-corridor-extraction}. Combined with the vehicle's or situation specific kinematic  constraints w.r.t velocity, acceleration and jerk, the system constraints are given in \eqref{eq:lon-constraints}. While jerk will be minimized as part of the optimization problem, being able to define an explicit threshold allows the easy elimination of certain trajectories and proved useful for debugging.
+
+ \begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			s_{min, k} \leq s_{r, k} \leq s_{max, k} \\
+			v_{min} \leq v_k \leq v_{max} \\
+			a_{lon, min} \leq a_{lon, k} \leq a_{lon, max} \\
+			j_{min} \leq j_k \leq j_{max} \\
+		\end{aligned}
+		\label{eq:lon-constraints}
+	\end{equation}
+	\caption*{Longitudinal constraints}
+\end{figure}
+
+Note that the positional constraints also implicitly define the feasible velocities. Contrary to \cite{manzinger}, we didn't require trajectories to end in a certain goal region, which allows for a standstill plan. Hence, the cost function needs to be designed accordingly, so that such a plan, even though being the most optimal w.r.t. acceleration, jerk, and jounce, is not always the most optimal overall. Tho achieve this, we added a target velocity $v_{target}$, which also allows for speed limit handling. As the planning horizon recedes and a road section with lower limit must be planned for, simply reducing $v_{max}$ will naturally result in infeasible problems. Integrating this target as an end-state cost will prioritize trajectories that more smoothly reach it, with the risk of that never happening due to the receding horizon. Therefore, we integrated it as a regular cost for all states. We set a conservatively reduced value for the target velocity based on whichever is smallest from the total admissible velocity, speed limit and maximum velocity that would not result in exceeding a certain centripetal acceleration threshold based on reference path curvature. For the last, we retrieved the maximum curvature in the feasible region defined by the longitudinal constraints $s_{min, k}, s_{max, k}$ and applied \eqref{eq:centripetal-acceleration}, as described in the next section. With that, our longitudinal cost function is as defined in \eqref{eq:lon-cost}.
+
+\begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			l(x_{lon}, u_{lon}) = \sum_{k=0}^{T-1} w_v(v_k - v_{target})^2 + w_a a_{lon, k}^2 + w_j j_k^2 + w_{dj} u_{lon, k}
+		\end{aligned}
+		\label{eq:lon-cost}
+	\end{equation}
+	\caption*{Longitudinal cost function}
+\end{figure}
+
+\subsubsection{Lateral Motion}
+Our lateral optimization problem is a simplified version of the one described by Pek and Althoff \cite{pek2018computationally}. The lateral state $x_{lat} = (d_r, \theta, \kappa, \dot{\kappa})$ is defined by the vehicles lateral deviation from the reference path, its orientation, curvature and curvature rate respectively. We use $u_{lat} = \ddot{\kappa}$ as input. The reference path orientation at the planned longitudinal positions is added as disturbance $z_{lat, k} = \theta_r(s_{r, k})$. The LTV system is described by the \textit{continuous} matrices in \eqref{eq:lat-continuous-matrices}.
+
+ \begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			A_{lat, c}(t) = \begin{pmatrix}
+				0 & v(t) & 0 & 0 \\
+				0 & 0 & v(t) & 0 \\
+				0 & 0 & 0 & 1 \\
+				0 & 0 & 0 & 0
+			\end{pmatrix} 
+			\qquad
+			B_{lat, c} = \begin{pmatrix}
+				0 \\ 0 \\ 0 \\ 1
+			\end{pmatrix}
+			\qquad
+			E_{lat, c}(t) = \begin{pmatrix}
+				-v(t) \\ 0 \\ 0 \\ 0
+			\end{pmatrix}
+		\end{aligned}
+		\label{eq:lat-continuous-matrices}
+	\end{equation}
+	\caption*{Lateral LTV}
+\end{figure}
+
+The combined change in lateral deviation by the system dynamics and external disturbance, $v(t)\theta$ and $-v(t)\theta_r$ respectively,  is in line with the approximation of the trigonometric functions described earlier. The system is indeed linear, with the used velocities being extracted from the longitudinal motion planned earlier. Furthermore, the entire longitudinal state, including accelerations, jerks and jounces, can be used to find the discrete-time system matrices.
+
+As in the previous section, we assume collision-avoidance constraints in term of admissible minimum and maximum lateral deviations from the reference path at each discrete time step, $d_{min, k}$ and $d_{max, k}$ respectively, are readily available. We compute the curvature constraint based on a configured maximum centripetal acceleration $a_{lat, max}$ and the vehicle velocity at the given discrete time step $v_k$ as in \eqref{eq:centripetal-acceleration}. Alternatively, the values can be computed according to the Kamm's friction circle, as in \eqref{eq:kamms-circle}. Being able to control maximum lateral and longitudinal accelerations separately was better suited for debugging our proof-of-concept implementation. The absolute maximum curvature allowed at the rear axle, $\kappa_{max}$, was computed based on the vehicle's maximum steering angle and the Ackermann geometry. We also employed a static constraint on the maximum curvature change, $\dot{\kappa}$. While the relationship between steering wheel angle, resulting virtual front wheel angle and corresponding rear axle curvature is non-linear, we believe a conservative fixed value based on the time it takes the actuators to turn the wheel from its center position all the way to the steering lock to be sufficient in practice. Our lateral constraints are then as defined in \eqref{eq:lat-constraints}.
+
+\begin{figure}[!htb]
+	\begin{align}
+		\kappa_{max, k} &= min(\frac{a_{lat, max}}{v_k^2 + \epsilon}, \kappa_{max}) & \text{by centripetal acceleration} \label{eq:centripetal-acceleration} \\
+		\kappa_{max, k} &= min(\frac{\sqrt{ a_{max}^2 - a_{lon, k}^2}}{v_k^2 + \epsilon}, \kappa_{max}) & \text{by Kamm's circle} \label{eq:kamms-circle}
+	\end{align}
+	\caption*{Computing curvature constraints}
+\end{figure}
+
+ \begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			d_{min, k} - \epsilon_{d, k} \leq d_{r, k} \leq d_{max, k} + \epsilon_{d, k} \\
+			-\kappa_{max, k} \leq \kappa_k \leq \kappa_{max, k} \\
+			-\dot{\kappa}_{max} \leq \dot{\kappa}_k \leq \dot{\kappa}_{max}
+		\end{aligned}
+		\label{eq:lat-constraints}
+	\end{equation}
+	\caption*{Lateral constraints}
+\end{figure}
+
+% Assuming enough safety margin is included in the constraints, this allows plans to be found in situations where, due to sensor or algorithmic noise, the no feasibl
+
+As in Gutjahr \cite{gutjahr2019phd}, we use the slack variables $\epsilon_{d, k} \ge 0$ to be able to relax the lateral constraints for the first $N \ll T$ time steps, setting $\epsilon_{d, i} = 0$ for $i \ge N$. Assuming sufficient safety margin was employed and these constraints are thus quite conservative, this allows plans to be found in situations where, e.g. due to sensor noise, otherwise none can be. In our implementation, we used the same variable for all $\epsilon_{d, k}$, effectively allowing all constraints to be violated equally. As elaborated by the author, separate variables with different weights can be employed to represent the severity of each violation. Soft obstacles, as described in section \ref{sec:soft-obstacles}, could provide a means to infer the different severity levels. Similar relaxations can be made to kinematic constraints as well. In our work, we only used slack variables as a debugging tool, providing means to easily eliminate certain constraints. In our experiments described in section \ref{sec:evaluation}, we kept $N = 0$.
+
+Contrary to Pek and Althoff \cite{pek2018computationally}, we only  use a single lateral deviation constraint per discrete time step, effectively solely ensuring a circle around the rear axle center point is collision-free. As discussed earlier, the distance between rear and front axle must be over-approximated for reference paths with continuously changing curvature. An implementation-specific lookup table is used to allow for efficient inference in CommonRoad-Reach, which we believe wasn't computed correctly \footnote{\url{https://commonroad.in.tum.de/forum/t/longitudinal-enlargement-computation-meaning/1467/5}}. Due to time constraints, we didn't manage to recompute the values and properly implement three-circle collision checking. We refer readers to the work of Manzinger et al. \cite{manzinger} for further details on the necessary procedure.
+
+Our lateral cost function is as defined in \eqref{eq:lat-cost}. The first two terms represent the end-state costs, and are discussed in more detail in section \ref{sec:evaluation}. The first term  in the following sum penalizes the relaxation of the lateral constraints, for which a significantly larger weight is used to ensure the constraints are relaxed only if absolutely necessary. The following two terms penalize lateral and angular deviations from the reference path, while the remaining ones ensure the so retrieved trajectory is smooth. Given that the velocity is already fixed at the time, the costs on curvature and its derivatives can be seen as penalizing higher lateral accelerations and corresponding derivatives.
+
+\begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			l(x_{lat}, u_{lat}) = & w_{fd} d_{r, T}^2 + w_{f\theta} (\theta_T - \theta_r(s_{r, T}))^2 \\
+			& + \sum_{k=0}^{T-1} w_{\epsilon_d} \epsilon_{d, k} + w_d d_{r, k}^2+ w_\theta (\theta_k - \theta_r(s_{r, k}))^2 + w_\kappa \kappa_k^2 + w_{\dot{\kappa}} \dot{\kappa_k}^2 + w_{\ddot{\kappa}} u_{lat, k}^2
+		\end{aligned}
+		\label{eq:lat-cost}
+	\end{equation}
+	\caption*{Lateral cost function}
+\end{figure}
+
+To find smooth trajectories even for reference paths with drastic orientation changes, Gutjahr \cite{gutjahr2019phd} proposes linearly interpolating between successive values to compute the disturbance $z_{lat, k}$. This is only beneficial if the planned curvatures are followed directly. Due to time constraints, our implementation uses the planned positions instead, converting them to euclidean coordinates to produce the planned trajectory, which is then followed by a PID controller. In this setting, due to the mismatch between the reference path used for the optimization problem and conversion, the interpolation will have a negative impact instead.
+
+\subsubsection{Implementation}
+As hinted in the beginning of the section, there are many types of convex optimization problems and corresponding mathematical methods to solve them. While most concrete problem structures can be exploited to design a tailored, thus more efficient or accurate, implementation, this process requires a lot of expertise and is error-prone. Furthermore, such an in-house implementation, even perhaps asymptotically more efficient, will rarely match the performance of mature, industry-standard solvers such as ECOS \cite{domahidi2013ecos} and OSQP \cite{osqp} in practice. Reformulating a problem in the structure expected by a given solver is, yet again, cumbersome. Moreover, especially in the early prototyping stage, such a formulation can hinder or at least significantly slow down further development. CVXPY \cite{cvxpy1, cvxpy2} provides a domain-specific language (DSL), in which problems can be formulated in quite the same form as presented in this section, and is  able to automatically reformulate these as required by generic solvers.
+
+We formulated the optimization problems in CVXPY, conforming with two methodologies. First, a set of predefined atoms, representing variables, functions and sets, must be used in the formulation. Combined with a corresponding convexity ruleset, the tool is then able to ensure the problem is indeed convex and bring it in the desired form. This is referred to as disciplined convex programming (DCP) \cite{dcp}. For our problems, this process was straightforward. An example formulation can be seen in figure \ref{fig:cvxpy-example}. The second methodology, disciplined parametrized programming (DPP) \cite{dpp}, as the name suggests, allows parameters to be used in the formulation. Hence, a problem can be compiled only once and efficiently resolved for various parameter sets. All expressions in a DPP-conform problem must be either parameter-free or parameter-affine. For example, to define a paremetrized quadratic form, it must be reformulated as in \eqref{eq:dpp-reformulation}, making use of the existing \textit{sum\_squares} atom. Thereby, we parametrized the cost functions as well, allowing these to be exchanged on-the-fly with no additional cost, making the exploration of multiple trajectories with successively relaxed kinematic constraints possible. The so formulated problems are solved via the ECOS solver \cite{domahidi2013ecos}.
+
+\begin{figure}[!htb]
+\begin{lstlisting}[language=python]
+import cvxpy as cp
+import numpy as np
+
+x = cp.Variable(n, T+1)
+Q = np.eye(n)
+
+cost = 0
+constraints = [x[:, 0] == x_0]
+for t in range(T):
+    cost += cp.quad_form(x[:, t+1], Q)
+    constraints.append(x[:, t+1] == A @ x[:, t])
+	
+problem = cp.Problem(cp.Minimize(cost, constraints))
+problem.solve()
+
+# x.value now contains the solution
+\end{lstlisting}
+\caption{Example CVXPY problem formulation \\(Some variables were omitted for brevity)}
+\label{fig:cvxpy-example}
+\end{figure}
+
+\begin{figure}[!htb]
+	\begin{equation}
+	\begin{aligned}
+		(x - x_t)^T Q (x - x_t) &= ||\sqrt{Q}(x - x_t)||^2 = ||\sqrt{Q}x - \sqrt{Q}x_t||^2 = ||P_1x - P_2||^2
+	\end{aligned}
+	\label{eq:dpp-reformulation}
+	\end{equation}
+	\caption*{Reformulating a quadratic form as a DPP-conform function}
+\end{figure}	
+
+The time-variant system matrices used in the lateral problem formulation are dependent on the solution of the longitudinal optimization problem and thus need to be parametrized as well. We used their closed-form definition, as found in section A.4 of Gujahr \cite{gutjahr2019phd}. Since the parameter values need to be computed each time the problem solved, we used a vectorized implementation for computational efficiency. More specifically, we used 3D matrices to account for the temporal dimension, computing the matrix entries as vectors for all time steps simultaneously and setting them along the 3rd dimension. For example, we computed the quadratic form expressed by $Q \in R^{n \times n}$ for all columns of $X \in \R^{n \times T}$ as in \eqref{fig:numpy-quad-form} via NumPy, with $*$ denoting element-wise matrix multiplication.
+
+\begin{figure}[!htb]
+	\begin{lstlisting}[language=python]
+		(X.T.dot(Q) * X.T).sum(axis=1)
+	\end{lstlisting}
+	\caption{Efficient computation of quadratic form for multiple vectors in NumPy}
+	\label{fig:numpy-quad-form}
+\end{figure}
+
+Using CVXPY, we naturally had to solve the convex optimization problems in Python, while the rest of the functionality is implemented in C++. We used a simple ROS node to provide the two corresponding services, delegating the functionality to separately implemented solver classes. To allow the planning horizon and discrete time step size to be changed during simulation, yet avoid unnecessarily recompiling the problems, we used a simple caching technique --a memoized function is used to retrieve a solver instance built for the given request parameters. Changing cost function weights is possible via the standard \textit{dynamic\_reconfigure} ROS package. The last bit of performance can be squeezed from our implementation by using CVXPYgen \cite{schaller2022embedded} to generate problem-specific low-level code, something we left out for the sake of simplicity, having already achieved a decent runtime.
 
 \subsection{Driving Corridor Extraction}\label{sec:driving-corridor-extraction}
 
-\subsection{Linear Quadratic Optimization}\label{sec:optimization}
+\subsection{Reachability Analysis}\label{sec:reachability-analysis}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

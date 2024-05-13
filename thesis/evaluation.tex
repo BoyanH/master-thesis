@@ -598,8 +598,6 @@ Finally, with all issues in mind, we want to show that the planned system dynami
 
 The path follower brings the vehicle to a stop whenever no trajectory is available for following. Therefore, the longitudinal plan begins with a deceleration phase, which is smoothly converted to a maximum acceleration phase. Laterally, the first negative curvature corresponds to turning right to initiate the overtake manoeuvre, followed by two positive curvatures to match the reference path orientation during the overtake and start returning to the left lane afterwards respectively. The only curious issue is the small positive curvature planned in the very beginning. This results in smaller curvature rates being sufficient for reaching the curvature required for the first turn, with those being accumulated over a larger distance due to swerving left, all while keeping the vehicle closer to the reference path. Some human drivers can be seen applying a similar technique of unnecessarily swerving out before a turn, which does result in smaller lateral acceleration and jerk, but can be quite dangerous. On one hand, it causes the weight of the vehicle to shift rapidly and can lead to loss of traction, and on the other it's not very predictable by other traffic participants and may cause a collision. An equal path w.r.t. curvature and its derivative can be constructed by only turning right, but would result in higher deviations from the reference path. This is why we believe the only possible way to prevent this behavior is by using a higher input cost. As can be seen in figure \ref{fig:lat-plan-04-merge-overtake-higher-input-cost}, this does indeed resolve the issue, but causes larger oscillation at the end of the path, as straightening faster is now penalized more. Similarly, the new path no longer aligns with the reference path's orientation during overtaking as much, but instead makes a more continuous left turn, which might be problematic in case the other vehicle's state wasn't predicted accurately enough.
 
-This section hopefully highlights some of the trade-offs between various weight sets. We believe these can be optimized separately for different traffic situations, which is why our implementation allows their on-the-fly exchange at no additional computational cost. Unfortunately, this optimization and a more thorough investigation were out-of-scope for this thesis.
-
 \begin{figure}[!htb]
 	\centering
 	\begin{subfigure}[t]{\linewidth}
@@ -613,6 +611,8 @@ This section hopefully highlights some of the trade-offs between various weight 
 	\caption{Lateral plan for overtaking manoeuvre on \textit{04-merge} at t=0.0s with \textbf{higher input cost}}
 	\label{fig:lat-plan-04-merge-overtake-higher-input-cost}
 \end{figure}
+
+This section hopefully highlights some of the trade-offs between various weight sets. We believe these can be optimized separately for different traffic situations, which is why our implementation allows their on-the-fly exchange at no additional computational cost. Unfortunately, this optimization and a more thorough investigation were out-of-scope for this thesis.
 
 As the planned logitudinal velocity $v(t)$ is fixed when planning laterally, a perhaps more intuitive way to think about the costs of the curvature $\kappa(t) = \frac{a_{lat}(t)}{v(t)^2}$ and its derivatives is in form of lateral acceleration and corresponding derivatives. Thus, $\dot{\kappa}$ can be looked at as jerk and used as a metric to measure lateral comfort.
 
