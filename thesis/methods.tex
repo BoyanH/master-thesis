@@ -63,7 +63,7 @@ Although many systems of interest are non-linear in nature, a good local linear 
 \begin{align}
 	\text{minimize} \quad & x'_TPx_T + \sum_{k=0}^{T-1} x'_kQx + u'_kRu_k \label{eq:lqr-objective} \\
 	\text{subject to } \quad & x_{k+1} = Ax_k + Bu_k \quad [+E z_k] \label{eq:lqr-linear-constraint} \\
-	& x_i \in \mathcal{X}, u_i \in \mathcal{U} \quad \forall i \in 1, \dots, T-1 \label{eq:constrained-lqr}
+	& x_i \in \mathcal{X}, u_i \in \mathcal{U} \quad \forall i \in 1, \dots, T \label{eq:constrained-lqr}
 \end{align}
 \caption*{Constrained Linear Quadratic Regulator}
 \end{figure}
@@ -287,11 +287,166 @@ The time-variant system matrices used in the lateral problem formulation are dep
 Using CVXPY, we naturally had to solve the convex optimization problems in Python, while the rest of the functionality is implemented in C++. We used a simple ROS node to provide the two corresponding services, delegating the functionality to separately implemented solver classes. To allow the planning horizon and discrete time step size to be changed during simulation, yet avoid unnecessarily recompiling the problems, we used a simple caching technique --a memoized function is used to retrieve a solver instance built for the given request parameters. Changing cost function weights is possible via the standard \textit{dynamic\_reconfigure} ROS package. The last bit of performance can be squeezed from our implementation by using CVXPYgen \cite{schaller2022embedded} to generate problem-specific low-level code, something we left out for the sake of simplicity, having already achieved a decent runtime.
 
 \subsection{Driving Corridor Extraction}\label{sec:driving-corridor-extraction}
+% TODO: Many references available in Manzinger, none of which I read...
+In this section, we describe how the collision-avoidance constraints applied to the convex optimization problems discussed in the previous chapter can be obtained. As previously argued, the occupancies of obstacles and other traffic participants result in a non-convex set of admissible ego vehicle positions. Our goal is to find convex subsets to constrain the longitudinal and lateral motion to, which we'll refer to as driving corridors. Their extraction is closely related to the identification of trajectory homotopy classes and has already been a topic of research \cite{manzinger}. In essence, the task is to identify a unique passing side for each obstacle over time. Figure \ref{fig:trajectory-homotopy-classes} shows three trajectories belonging to different homotopy classes, for which we'll aim to extract corresponding driving corridors. We use the framework proposed by Manzinger et al. \cite{manzinger}, which uses a reachability analysis algorithm proposed by Söntges and Althoff \cite{sontges2017computing}, due to two main reasons. First, it was shown to be capable of finding narrow passages in small and convoluted solution spaces in real time. Second, we believe the method can be extended to model soft obstacles, as described in section \ref{sec:soft-obstacles}, providing an approach to risk-aware path planning.
+
+We start by formally defining driving corridors in the context of reachability analysis. Then, we propose a novel algorithm for their extraction. Last, we discuss some of the more interesting implementation details.
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[height=2cm]{./plots/methods/trajectory-homotopy-classes.png}
+	\caption{Trajectories belonging to different homotopy classes \cite{manzinger} \\© Copyright 2021 IEEE}
+	\label{fig:trajectory-homotopy-classes}
+\end{figure}
+
+\subsubsection{Definitions}
+The reachability analysis yields the states in time the ego vehicle can reach in a collision-free manner. For each discrete time step $k$, it provides axis-aligned rectangles w.r.t. the curvilinear coordinate system $D_k^{(i)}$, with their union $D_k$ being referred to as the drivable area at that step. Additionally, a directed acyclic  graph (DAG) $\mathcal{G}$ stores the many-to-many reachability relation $D_{k-1}^{(j)} \rightarrow D_{k}^{(i)}$. The longitudinal and lateral driving corridor  follow definitions \ref{def:lon-corridor} and \ref{def:lat-corridor} respectively, which were adapted from Manzinger et al. \cite{manzinger} to be complete and match our notation. The most notable difference lies in the additional implications that must hold.
+
+\begin{definition}[Projection Operator]
+	The operator $proj_{\diamond}(x)$ projects a set $x$ to the axes denoted by $\diamond$. For example, $proj_{s}(D_k^{(i)})$ yields the longitudinal positions w.r.t. curvilinear coordinate system of an axis aligned rectangle $D_k^{(i)} \in \R^2$. We similarly use $proj_{\diamond}(X) = \{proj_{\diamond}(x) | x \in X\}$.
+	\label{def:projection}
+\end{definition}
+
+\begin{definition}[Longitudinal Driving Corridor]
+	A longitudinal driving corridor $C_{lon}$ is a sequence of connected sets $C_{lon, k} \subseteq D_k$ over time steps $k \in \{0, \dots, T\}$. 
+	Additionally, the following implication must hold.
+	\begin{align*}
+		& D_{k-1}^{(i)} \in C_{lon, k-1} \land D_k^{(j)} \in C_{lon, k} \\
+		\Rightarrow & \exists D_k^{(l)} \in C_{lon, k}: D_{k-1}^{(i)} \rightarrow D_{k}^{(l)} \in \mathcal{G} \land D_k^{(l)} \cap D_k^{(j)} \neq \emptyset
+	\end{align*}
+	\label{def:lon-corridor}
+\end{definition}
+
+\begin{definition}[Lateral Driving Corridor]
+	A lateral driving corridor $C_{lat} \subseteq C_{lon}$ must satisfy all conditions for a longitudinal driving corridor. 
+	Additionally, given the longitudinal positions $s_{r, 0}, \dots, s_{r, T}$ as retrieved by the solution of the corresponding optimization problem, 
+	the following implication must hold.
+	\begin{align*}
+		D_{k}^{(i)} \in C_{lat, k} \Rightarrow s_{r, k} \in proj_{s}(D_{k}^{(i)})
+	\end{align*}
+	\label{def:lat-corridor}
+\end{definition}
+
+\begin{figure}[!htb]
+	\begin{subfigure}[c]{.45\linewidth}
+		\begin{subfigure}{\linewidth}
+			\caption{Reachability graph $\mathcal{G}$}
+			\includegraphics[width=\linewidth]{./plots/methods/corridors/manzinger-reachability-graph.png}
+			\vspace{0.5cm}
+			\label{fig:reachability-graph}
+		\end{subfigure}
+		\begin{subfigure}{\linewidth}
+			\caption{Identification of lateral driving corridors. The lines represent the planned longitudinal positions.}
+			\includegraphics[width=\linewidth]{./plots/methods/corridors/manzinger-lat-corridor.png}
+			\label{fig:lat-corridor-extraction}
+		\end{subfigure}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[c]{.45\linewidth}
+		\caption{Identification of longitudinal driving corridors}
+		\includegraphics[width=\linewidth]{./plots/methods/corridors/manzinger-lon-corridor.png}
+		\label{fig:lon-corridor-graph}
+	\end{subfigure}
+	\caption{Identification of driving corridors from drivable area \cite{manzinger}\\© Copyright 2021 IEEE}
+	\label{fig:driving-corridor-identification}
+\end{figure}
+
+Let's go through an example from Manzinger et al. \cite{manzinger} to elaborate the implications of these definitions. The reachability graph and corresponding longitudinal corridors are shown for three consecutive discrete time steps in figures \ref{fig:reachability-graph} and \ref{fig:lon-corridor-graph} respectively. First, note that the conditions implicitly define a directed acyclic graph over connected sets. Each path between nodes corresponding to subsets of the drivable area at the first and last step, in the example between $C_0^{(1)}$ and $C_2^{(2)}$, forms a driving corridor.
+
+The implication in definition \ref{def:lon-corridor} ensures a connected component is reachable from its predecessor in the same corridor, for which a single connection between individual rectangles suffices. This is an over-approximation, as a sequence of positions, each sampled from successive sets of a corridor, will not necessarily form a feasible trajectory according to the kinematics used for the reachability analysis. For example, $D_2^{(1)}$ is not reachable from $D_1^{(1)}$, yet they belong to the same corridor. In practice, choosing conservative constraints for the analysis, combined with preferring corridors with larger accumulated areas, results in broad enough constraints that a feasible path can usually be found. Still, the ability to find and plan for successive driving corridors in the case of failures must be designed for.
+
+Note that the connectivity of sets in no way guarantees their convexity. However, their projection onto any axis is always convex. By separating motion, we are first able to find a longitudinal plan constrained to the corresponding corridor. We then use the planned positions to find a matching lateral corridor, as described by the implication in definition \ref{def:lat-corridor}, from which we can similarly extract the lateral constraints, see \eqref{eq:corridor-constraints}. Naturally, the planned longitudinal motion restricts the possible lateral corridors. In figure \ref{fig:lon-corridor-graph}, up to three such corridors can be extracted depending on the plan. For the example shown in \ref{fig:lat-corridor-extraction}, as $D_1^{(3)} \rightarrow D_2^{(0)} \notin G$, only two remain. We'll discuss this in more detail in section \ref{sec:evaluation}.
+
+\begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			s_{min, k} = inf \left\{ proj_s(C_{lon, k }) \right\} && s_{max, k} = sup \left\{ proj_s(C_{lon, k }) \right\} \\
+			d_{min, k} = inf \left\{ proj_d(C_{lat, k }) \right\} && d_{max, k} = sup \left\{ proj_d(C_{lat, k }) \right\}
+		\end{aligned}
+		\label{eq:corridor-constraints}
+	\end{equation}
+	\caption*{Extracting constraints from driving corridors}
+\end{figure}
+
+Lastly, note that, in practice, the drivable area sets extracted by the reachability analysis rarely progress over time steps as nicely as schematically illustrated. In figure \ref{fig:drivable-area-and-corridors-on-scenarios}, we show the drivable area at the final step computed for two of our toy scenarios using the python interface of a readily available CommonRoad-Reach \cite{creach} implementation. As the ego vehicle can stop, and furthermore with the here used configuration reverse, the resulting area is quite large. Over time steps, it, figuratively speaking, rather spills out than progresses. This makes the static visualization of entire corridors hard. A great number of small axis-aligned rectangles is naturally needed to represent more complex areas, whereas for simpler ones few suffice. The way these are computed, as we'll discuss in chapter \ref{sec:reachability-analysis}, results in continuously changing rectangles over time steps. Thus, with the lateral corridor identification illustrated in figure \ref{fig:lat-corridor-extraction}, each $C_{lat, k}$ is of different size, resulting in those also not progressing as nicely over time steps. Hence why we chose to only visualize the extracted constraints in this thesis, while in our implementation we allow individual steps of the area and planned for corridors to be displayed in Rviz.
+
+\begin{figure}[!htb]
+	\begin{subfigure}{\linewidth}
+		\caption{$D_k$ on \textit{04-merge}}
+		\includegraphics[width=\linewidth]{./plots/methods/corridors/reachsets-04-merge.png}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\caption{$C_{lon, k}$ on \textit{04-merge}}
+		\includegraphics[width=\linewidth]{./plots/methods/corridors/lon-corridor-04-merge.png}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\centering
+		\caption{$C_{lon, k}$ on \textit{06-around}}
+		\includegraphics[height=1.5cm]{./plots/methods/corridors/reachsets-06-around.png}
+	\end{subfigure}
+	\caption{Drivable area and corresponding corridors for a discrete time step on two of our toy scenarios}
+	\label{fig:drivable-area-and-corridors-on-scenarios}
+\end{figure}
+
+\subsubsection{Algorithm}
+Let's begin by elaborating the construction of the connected components graph implicitly defined by the driving corridor definitions. Starting from the drivable area at the last step, the connected components are identified. In the case of lateral corridors, the rectangles not containing the planned longitudinal position are first excluded. These components form the roots of the graph. For each node, all rectangles at the previous step that can reach any one of the node's rectangles are retrieved from the reachability graph $\mathcal{G}$. In the case of lateral corridors, these are filtered to the ones including the planned positions. Lastly, these rectangles are grouped into connected components, forming the child nodes. The process is repeated on child nodes recursively to construct the entire graph.
+
+The number of corridors in this graph can be quite large. Imagine a slalom scenario, where $n$ obstacles can be passed on both sides. There are then up to $2^n$ lateral corridors. Since it's infeasible to explore them all, our goal would be to extract the most optimal ones according to some metric. As the corridors are used to determine the optimization problem constraints, it makes sense to optimize for the largest accumulated drivable area, hopefully resulting in more loose constraints.
+
+\bigskip
+
+The algorithm proposed by Manzinger et al. \cite{manzinger} and implemented in CommonRoad-Reach \cite{creach} begins by constructing the graph in a depth-first manner. It thereby retrieves all paths and finally sorts them by their accumulated drivable area. Given the worst case upper bound on the number of paths, this algorithm has an exponential runtime. The authors include a threshold on the maximum number of paths to be retrieved, which limits the runtime, but results in corridors that are no longer guaranteed to be optimal.
+
+We argue that the graph construction, requiring the computation of connected components, is the most expensive computational step in practice. In the following of this section, we present an alternative algorithm, which uses an implicit graph representation and thus avoids the construction of the entire graph when not necessary. We outline how it can be improved to a polynomial time algorithm w.r.t. the number of connected components, which we didn't manage to implement under the time constraints. To conclude this section, we discuss the integration of further heuristics.
+
+\bigskip
+
+Maximizing the area of each component on the path is equivalent to assigning it as weight to its incoming edge and finding the longest path. It's well known that the longest path in a graph $G$ is equivalent to the shortest path in $-G$ with all edge weights negated. In a general graph, the problem is NP-complete, as it can be reduced to finding a Hamiltonian path. Given the absence of cycles in a DAG, it can be solved by the Bellman-Ford algorithm in polynomial time. However, this would require the entire graph to be constructed, defying the purpose. Dijkstra's algorithm can be applied efficiently on an implicit graph representation, with its edges and vertices being computed only when necessary. We believe large parts of the graph will thereby remain unexplored, resulting in a better runtime in practice. However, to the best of our knowledge, the constraint on the graph being a DAG is not sufficient to apply Dijkstra. Intuitively, it's greedy approach works due to the fact that a partial path cannot possibly become any shorter, while in the longest path setting, things can always get worse. In our concrete graph, however, each node of depth $d$ is a subset of the drivable area $D_{T-d}$. Therefore, we can compute the \textit{drivable area lost}, $A(D_k) - A(C_k^{(i)})$. As maximizing the drivable area is equivalent to minimizing the area lost, using the metric to compute edge weights converts the problem to shortest paths. Therefore, Dijkstra can be applied on this modified graph to retrieve the first driving corridor.
+
+No feasible trajectory is guaranteed to exist for any corridor, necessitating the implementation's capability to retrieve successive corridors with decreasing optimality. This is known as the $k$ shortest path setting, for which polynomial time algorithms exist. Yen's algorithm \cite{yen} works in combination with any shortest path algorithm and explores successive paths that don't use certain edges and nodes. Therefore, it can be applied efficiently on an implicit graph in combination with Dijkstra, resulting in a polynomial time algorithm for extracting $k$ driving corridors. Due to time constraints, we used a simplified graph instead, which allowed for a very elegant implementation solely using Dijkstra, unfortunately at the cost of exponential runtime w.r.t. the connected components. More specifically, we enforced the uniqueness of the path between any two nodes, effectively representing the graph as a forest of $m$-ary trees. For example, even though $C_1^{(1)}$ and $C_1^{(2)}$ share a child $C_0^{(1)}$, two separate nodes are created for it in the graph. This leads to two major simplifications in the implementation. First, we don't have to detect that any two nodes are indeed identical. Given that these are represented by a potentially great number of axis-aligned rectangles, we believe absolutely equality rarely exists, requiring the design of a well-suited metric. Second, the uniqueness of the path to any node makes backtracking and memory management trivial, as we'll see in the following implementation section.
+
+\bigskip
+
+Constructing the connected components graph starting from the end states makes it possible to constrain corridors to end in a certain goal region. Hence why the approach was chosen by Manzinger et al. \cite{manzinger} and also used in our implementation. However, given that the reachability graph is pruned from nodes not reaching the final state, starting from the initial state instead also has its benefits. In case a great number of nodes has been explored and no corridor is extracted yet, we can switch to a DFS approach, with so extracted corridors being guaranteed to be optimal w.r.t. the first discrete time steps. We believe it's more beneficial for the drivable area to be large in these initial steps, making it possible to find trajectories with more optimal beginning, with their succession anyways not being certain in a dynamic environment and being optimized for as the planning horizon recedes. This target can be integrated explicitly by weighting edges based on a node's depth. In that setting, starting exploration from the initial states will result in decreasing edge weights along each path and therefore a more efficient traversal closer to DFS.
+
+Other metrics can be integrated as well. Since we're able to find kinematically optimal trajectories constrained to a corridor, this effectively converts the path planning problem to a routing one, without the drawbacks on trajectory discovery or smoothness otherwise imposed by discretization based methods. More obvious examples include optimizing for corridors closer to the reference or previously driven path. With the addition of soft obstacles, discussed in section \ref{sec:soft-obstacles}, it's possible to prioritize the avoidance of various undesirable areas, such as potholes or blind spots. However, it would result in more complex graphs, making the optimizations outlined in this section crucial for achieving real-time performance.
+
+\subsubsection{Implementation}
+Striving for an elegant and maintainable implementation, we separated the functionalities for graph representation and traversal, as described in the following paragraphs. The structure of the drivable area exploited in the prior and our unfamiliarity with the tools required for the latter made it hard to ensure the correctness of our code. Therefore, we developed this component in a test-driven manner using GoogleTest\footnote{\url{https://github.com/google/googletest}}, creating small toy examples representing the main edge cases and highlighting the intended usage.
+
+\bigskip
+
+We created an abstract class to represent nodes in the connected components graph, with separate implementations for the longitudinal and lateral counterparts. It provides methods for retrieving the contained drivable area, the parent node, and discovering the weighted edges to its child nodes. The last virtual method makes the necessary computations and is thus crucial for the implicit graph representation. The root node is created from the drivable area at the last step with its children being the corresponding connected components. This unifies the treatment of all nodes and ensures the size of the final state components is taken into account by any standard shortest paths implementation. For lateral corridors, we used the length of the projection as measure, since the longitudinal bounds are irrelevant at this point.
+
+As a consequence of simplifying the connected components graph to an $m$-ary tree, as discussed in the previous section, there is a unique path to each node, with any node being discovered only once by Dijkstra. This has two important implications we exploited in our implementation. First, the $k$ shortest paths can be simply retrieved in order by running the algorithm until $k$ leaves are reached. At each, a driving corridor is constructed solely by tracing the parent relation up to the root. Second, by storing each node in its children via shared pointers, the memory will be automatically freed as soon as all of its subbranches are explored. This results in a very compact implementation closer to BFS than standard Dijkstra, with the FIFO queue being replaced by a priority one, but otherwise no additional bookkeeping required.
+
+The computation of further driving corridors is only necessary if no feasible trajectory could yet be found. It's thus desirable to \textit{freeze} the algorithm after the retrieval of each corridor to save computational resources. While this can be achieved in a conventional synchronous program by a dedicated bookkeeping data structure, it would obscure the implementation and reduce its maintainability. Instead, we delegated this functionality to the Boost\footnote{\url{https://www.boost.org/doc/libs/1_85_0/libs/coroutine2/doc/html/index.html}} library's implementation of coroutines. We found its interface way too complicated for our simple use-case, especially compared to the elegant equivalent in the face of Python's generator functions\footnote{\url{https://wiki.python.org/moin/Generators}}. To simplify usage, as well as to allow the implementation and thus dependency on Boost to be exchanged independently of our corridor extraction algorithm, we employed the Facade \cite{gamma1993design} pattern by implementing our own version of generator functions in C++. See figure \ref{fig:generators-in-c++} for an example usage.
+
+\begin{figure}[!htb]
+\begin{lstlisting}[language=C++]
+void rangeImplementation(coroutine::Yield<int> yield, int n) {
+  for (int i = 0; i < n; i++) {
+    yield(i);
+    std::cout << 0;
+  }
+}
+
+coroutine::GeneratorFunction<int, int> range(rangeImplementation);
+
+for (int i : range(5)) {
+  std::cout << i+1;
+}
+\end{lstlisting}
+\caption{Example usage of our generator function implementation \\ Prints 1020304050}
+\label{fig:generators-in-c++}
+\end{figure}
 
 \subsection{Reachability Analysis}\label{sec:reachability-analysis}
 
 
-
+% Overview -> linear system, all admissible inputs; discretization & repartition to reduce size; store relationships in graph;
+% Propagation -> Minkowski sum, Pontryagin's bang-bang thing
+% Implementation -> Basic parameter passing and structure; debugging minkowski sum; visualization?
 
 
 
