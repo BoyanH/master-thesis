@@ -68,7 +68,7 @@ Although many systems of interest are non-linear in nature, a good local linear 
 \caption*{Constrained Linear Quadratic Regulator}
 \end{figure}
 
-It's often easier to formulate a continuous-time system, i.e. in terms of the state's derivative, as we did for the kinematic single-track model in \eqref{eq:kinematic-single-track} and as shown in \eqref{eq:continuous-time}. For larger discrete time step sizes $\Delta t$, such as the 100ms used in our implementation, the approximation of the corresponding discrete-time matrices by the Euler method, shown in \eqref{eq:discrete-matrix-approximation}, is not sufficient. If a state is controlled by its $n$th derivative, as will be the case for our systems, it would require $n$ steps for the input to change it. Assuming constant input between steps, it can be shown that the matrices can be computed as in \eqref{eq:discrete-matrix-computation} \cite{wiki:discretization, underactuated}. Furthermore, if the time-continuous matrices are in a triangular form, their discrete counterparts can be derived by sequentially integrating individual rows \cite{wiki:discretization-triangular}.
+It's often easier to formulate a continuous-time system, i.e. in terms of the state's derivative, as we did for the kinematic single-track model in \eqref{eq:kinematic-single-track} and as shown in \eqref{eq:continuous-time}. For larger discrete time step sizes $\Delta t$, such as the 100ms used in our implementation, the approximation of the corresponding discrete-time matrices by the Euler method, shown in \eqref{eq:discrete-matrix-approximation}, is not sufficient. If a state is controlled by its $n$th derivative, as will be the case for our systems, it would require $n$ steps for the input to change it. It can be shown that the matrices can be computed as in \eqref{eq:discrete-matrix-computation} \cite{wiki:discretization} and assuming constant input between steps as in \eqref{eq:discrete-matrix-computation-constant-input} \cite{wiki:discretization, underactuated}. Furthermore, if the time-continuous matrices are in a triangular form, their discrete counterparts can be derived by sequentially integrating individual rows \cite{wiki:discretization-triangular}.
 
 \begin{figure}[!htb]
 	\begin{align}
@@ -80,7 +80,8 @@ It's often easier to formulate a continuous-time system, i.e. in terms of the st
 \begin{figure}[!htb]
 	\begin{align}
 		A \approx& I + A_c \Delta t &&  B \approx B_c \Delta t \label{eq:discrete-matrix-approximation} \\
-		A  =& e^{A_c \Delta t} && B = A_c^{-1}(A - I)B_c \label{eq:discrete-matrix-computation}
+		A  =& e^{A_c \Delta t} && B = \int_{0}^{\Delta t} e^{A_c(\Delta t - \tau)} Bu(\tau) d\tau \label{eq:discrete-matrix-computation} \\
+											 &&& B \overset{\text{($u$ const.)}}{=} A_c^{-1}(A - I)B_c \label{eq:discrete-matrix-computation-constant-input}
 	\end{align}
 	\caption*{Computing discrete-time matrices}
 \end{figure}
@@ -90,7 +91,7 @@ To ensure smooth inputs are applied to the physical system, these are often mode
 
 Depending on whether the system matrices in \eqref{eq:lqr-linear-constraint} are dependent on time or not, the setting is known as linear time-variant (LTV) or time-invariant (LTI) system respectively, with both being solvable using the same tools \cite{underactuated}.
 
-\subsubsection{Linearization And Separation of Motion}
+\subsubsection{Linearization And Separation of Motion}\label{sec:linearization-and-separation-of-motion}
 \begin{figure}[!htb]
 	\centering
 	\includegraphics[height=3cm]{./plots/methods/curvilinear-motion.png}
@@ -239,9 +240,10 @@ To find smooth trajectories even for reference paths with drastic orientation ch
 \subsubsection{Implementation}
 As hinted in the beginning of the section, there are many types of convex optimization problems and corresponding mathematical methods to solve them. While most concrete problem structures can be exploited to design a tailored, thus more efficient or accurate, implementation, this process requires a lot of expertise and is error-prone. Furthermore, such an in-house implementation, even perhaps asymptotically more efficient, will rarely match the performance of mature, industry-standard solvers such as ECOS \cite{domahidi2013ecos} and OSQP \cite{osqp} in practice. Reformulating a problem in the structure expected by a given solver is, yet again, cumbersome. Moreover, especially in the early prototyping stage, such a formulation can hinder or at least significantly slow down further development. CVXPY \cite{cvxpy1, cvxpy2} provides a domain-specific language (DSL), in which problems can be formulated in quite the same form as presented in this section, and is  able to automatically reformulate these as required by generic solvers.
 
-We formulated the optimization problems in CVXPY, conforming with two methodologies. First, a set of predefined atoms, representing variables, functions and sets, must be used in the formulation. Combined with a corresponding convexity ruleset, the tool is then able to ensure the problem is indeed convex and bring it in the desired form. This is referred to as disciplined convex programming (DCP) \cite{dcp}. For our problems, this process was straightforward. An example formulation can be seen in figure \ref{fig:cvxpy-example}. The second methodology, disciplined parametrized programming (DPP) \cite{dpp}, as the name suggests, allows parameters to be used in the formulation. Hence, a problem can be compiled only once and efficiently resolved for various parameter sets. All expressions in a DPP-conform problem must be either parameter-free or parameter-affine. For example, to define a paremetrized quadratic form, it must be reformulated as in \eqref{eq:dpp-reformulation}, making use of the existing \textit{sum\_squares} atom. Thereby, we parametrized the cost functions as well, allowing these to be exchanged on-the-fly with no additional cost, making the exploration of multiple trajectories with successively relaxed kinematic constraints possible. The so formulated problems are solved via the ECOS solver \cite{domahidi2013ecos}.
+We formulated the optimization problems in CVXPY, conforming with two methodologies. First, a set of predefined atoms, representing variables, functions and sets, must be used in the formulation. Combined with a corresponding convexity ruleset, the tool is then able to ensure the problem is indeed convex and bring it in the desired form. This is referred to as disciplined convex programming (DCP) \cite{dcp}. For our problems, this process was straightforward. An example formulation can be seen in figure \ref{fig:cvxpy-example}. The second methodology, disciplined parametrized programming (DPP) \cite{dpp}, as the name suggests, allows parameters to be used in the formulation. Hence, a problem can be compiled only once and efficiently resolved for various parameter sets. All expressions in a DPP-conform problem must be either parameter-free or parameter-affine. For example, to define a paremetrized quadratic form, it must be reformulated as in \eqref{eq:dpp-reformulation}, making use of the existing \textit{sum\_squares} atom and the new parameters $P_1$ and $P_2$ to replace $Q$ and $x_t$. Thereby, we parametrized the cost functions as well, allowing these to be exchanged on-the-fly with no additional cost, making the exploration of multiple trajectories with successively relaxed kinematic constraints possible. The so formulated problems are solved via the ECOS solver \cite{domahidi2013ecos}.
 
 \begin{figure}[!htb]
+\scriptsize
 \begin{lstlisting}[language=python]
 import cvxpy as cp
 import numpy as np
@@ -423,6 +425,7 @@ As a consequence of simplifying the connected components graph to an $m$-ary tre
 The computation of further driving corridors is only necessary if no feasible trajectory could yet be found. It's thus desirable to \textit{freeze} the algorithm after the retrieval of each corridor to save computational resources. While this can be achieved in a conventional synchronous program by a dedicated bookkeeping data structure, it would obscure the implementation and reduce its maintainability. Instead, we delegated this functionality to the Boost\footnote{\url{https://www.boost.org/doc/libs/1_85_0/libs/coroutine2/doc/html/index.html}} library's implementation of coroutines. We found its interface way too complicated for our simple use-case, especially compared to the elegant equivalent in the face of Python's generator functions\footnote{\url{https://wiki.python.org/moin/Generators}}. To simplify usage, as well as to allow the implementation and thus dependency on Boost to be exchanged independently of our corridor extraction algorithm, we employed the Facade \cite{gamma1993design} pattern by implementing our own version of generator functions in C++. See figure \ref{fig:generators-in-c++} for an example usage.
 
 \begin{figure}[!htb]
+\scriptsize
 \begin{lstlisting}[language=C++]
 void rangeImplementation(coroutine::Yield<int> yield, int n) {
   for (int i = 0; i < n; i++) {
@@ -432,7 +435,6 @@ void rangeImplementation(coroutine::Yield<int> yield, int n) {
 }
 
 coroutine::GeneratorFunction<int, int> range(rangeImplementation);
-
 for (int i : range(5)) {
   std::cout << i+1;
 }
@@ -442,20 +444,292 @@ for (int i : range(5)) {
 \end{figure}
 
 \subsection{Reachability Analysis}\label{sec:reachability-analysis}
+The last main component of our path planner, the reachability analysis, is responsible for computing the drivable area. It is used to extract driving corridors and thereby the optimization problem constraints, as described in the previous section. With these in hand, the final trajectory can be planned as described in section \ref{sec:optimization}.
 
+We begin with an overview of the method, as proposed by Söntges and Althoff \cite{sontges2017computing}. Next, we elaborate the perhaps most interesting step, namely the propagation of reachable sets. To conclude this section, we again discuss some implementation details and corresponding challenges. Although an efficient C++ implementation of the method, CommonRoad-Reach \cite{creach}, was readily available, integrating it in the existing infrastructure and ensuring its correctness wasn't as straightforward as we hoped.
 
-% Overview -> linear system, all admissible inputs; discretization & repartition to reduce size; store relationships in graph;
-% Propagation -> Minkowski sum, Pontryagin's bang-bang thing
-% Implementation -> Basic parameter passing and structure; debugging minkowski sum; visualization?
+\subsubsection{Overview}
+The main goal of the reachability analysis as applied to the path planning task is to significantly reduce the search space. It can thus only be beneficial if efficiently computable. It's the task of any planner, including our continuous optimization based one described in section \ref{sec:optimization}, to ensure the created trajectories are kinematically feasible. Therefore, the reachability analysis aims to over-approximate the drivable area w.r.t. the vehicle's dynamics, while under-approximating it w.r.t. collision constraints.
 
+For the reasons already discussed in the previous sections, as well as to allow for an even simpler and thus computationally more efficient kinematic model, we again linearize and separate motion. Each set of the drivable area at a discrete time step k, $D_k^{(i)}$, is represented by a reachable set $\mathcal{R}_k^{(i)} = \mathcal{P}_{s, k}^{(i)} \times \mathcal{P}_{d, k}^{(i)}$ consisting of the cartesian product of two convex polygons , describing position and velocity bounds along the longitudinal and lateral axis of the curvilinear coordinate system respectively. These are propagated between successive time steps as described by the linear time-invariant system in \eqref{eq:reachability-lti}, with an approximation for all admissible inputs $u_k$. The so modeled vehicle can translate sideways and make sharp turns even at high velocities. However, combined with conservative constraints on acceleration and velocity, for which naturally separate values are used in the two directions, the so retrieved area is a sufficient approximation for the extraction of driving corridors, with kinematic feasibility anyways ensured by the following planning procedure. 
 
+\begin{figure}[!htb]
+	\begin{equation}
+		\begin{aligned}
+			\begin{pmatrix}
+				\dot{x} \\ \ddot{x}
+			\end{pmatrix} 
+			= &
+			\begin{pmatrix}
+				0 & 1 \\
+				0 & 0
+			\end{pmatrix}
+			\begin{pmatrix}
+				x \\ \dot{x}
+			\end{pmatrix} 
+			+
+			\begin{pmatrix}
+				0 \\
+				1
+			\end{pmatrix} u \\
+			& \dot{x} \in [v_{min}, v_{max}] \\
+			& u \in [a_{min}, a_{max}]
+		\end{aligned}
+		\label{eq:reachability-lti}
+	\end{equation}
+	\caption*{Continuous-time LTI system modeling one-dimensional motion}
+\end{figure}
 
+Figure \ref{fig:reachability-analysis-steps} shows the main steps of the process. After propagating the reachable sets according to the system dynamics, these are then projected onto the curvilinear position domain to retrieve the potential sets of the drivable area at the next step. These axis-aligned rectangles are split along their larger axis until each of them is collision-free or below a certain size threshold. As each point in this set represents a potential rear axle position, choosing a minimum rectangle diameter equal to the radius of an inscribed circle centered at the axle, as proposed by \cite{sontges2017computing}, results in an over-approximation of the drivable area. In the CommonRoad-Reach \cite{creach} implementation we used, the radius of a circumscribed circle is used to inflate all obstacles beforehand, thus resulting in an under-approximation of the area, with the threshold effectively only controlling the trade-off between precision and computational efficiency.
 
+\begin{figure}[!htb]
+	\centering
+	\begin{subfigure}{.3\linewidth}
+			\caption{Previous reachable set}
+			\includegraphics[width=\linewidth]{./plots/methods/reachability-analysis/reachability-analysis-1.png}
+	\end{subfigure}
+	\begin{subfigure}{.3\linewidth}
+		\caption{Forward propagation}
+		\label{ref:fig-reachset-propagation}
+		\includegraphics[width=\linewidth]{./plots/methods/reachability-analysis/reachability-analysis-2.png}
+	\end{subfigure}
+	\begin{subfigure}{.3\linewidth}
+		\caption{Re-partitioning}
+		\includegraphics[width=\linewidth]{./plots/methods/reachability-analysis/reachability-analysis-3.png}
+	\end{subfigure}
+	\begin{subfigure}{.3\linewidth}
+		\caption{Removal of forbidden states}
+		\includegraphics[width=\linewidth]{./plots/methods/reachability-analysis/reachability-analysis-4.png}
+	\end{subfigure}
+	\begin{subfigure}{.3\linewidth}
+		\caption{Creation of base sets}
+		\includegraphics[width=\linewidth]{./plots/methods/reachability-analysis/reachability-analysis-5.png}
+	\end{subfigure}
+	\begin{subfigure}{.3\linewidth}
+		\caption{Update of reachability graph}
+		\includegraphics[width=\linewidth]{./plots/methods/reachability-analysis/reachability-analysis-6.png}
+	\end{subfigure}
+	\caption{Steps in the reachable set computation \cite{manzinger} \\© Copyright 2021 IEEE}
+	\label{fig:reachability-analysis-steps}
+\end{figure}
 
+The collision checking and splitting procedure naturally results in the number of reachable sets rapidly growing at each step, leading to an increased computation effort. To avert this effect, the rectangles of the drivable area are repartitioned by a sweep-line algorithm \cite{lipski1980finding}. This can be done both prior to or after the propagation step, and is indeed configurable in CommonRoad-Reach. We believe the runtime of this step needs to be measured against the time required for propagation and splitting both with and without it, using the existing implementation, in order to make any conclusive decisions. Generally, employing it as the last step is sufficient to keep the number of sets low and would also improve the efficiency of the following driving corridor extraction, perhaps explaining the default implementation setting. In any case, no two edges will perfectly match in practice, which is why a discretization step, inflating the rectangles to a predefined grid size, is also included.
 
+Once the propagated drivable area is collision free, new reachable sets need to be found that represent it for the process to continue at the next iteration. The combined effect of splitting and repartitioning results in a many-to-many relation between these axis-aligned rectangles and convex polygons respectively. For each rectangle, all reachable sets intersecting it are first retrieved. These are then cut down to match the new positional bounds, which can be done efficiently by four half-space intersections. Since their union is not necessarily convex, its convex hull is used to over-approximate the velocity bounds and form the new reachable set.
 
+Finally, the reachability relation between sets at successive time steps is stored in a graph. This is the same many-to-many relation just discussed and used to extract driving corridors.
 
+\subsubsection{Propagation Of Reachable Sets}
+The propagation of reachable sets is perhaps the most theoretically complex operation, and also happened to be implemented incorrectly in the used CommonRoad-Reach implementation. We will thus describe it in more detail in this section and discuss corresponding issues in the next one.
 
+% Minkowski sum, zero state and zero input
+First, note that the result of propagating a convex set according to the dynamics shown in \eqref{eq:reachability-lti}, due to these being linear, will be convex, if the set of admissible inputs is. Similarly to section \ref{sec:optimization}, we need to discretize the system to be able to simulate it over discrete time steps. While the discrete counterpart of the state transition matrix $A$ can be computed as in \eqref{eq:discrete-matrix-computation}, the goal will now be to find a convex set over-approximating $Bu$ for all possible inputs $u$. Note that this set is independent of the system's state. It's impact on the system can thus be computed for any state and used throughout, with the zero state being the obvious chose, which is why it's often referred to as the zero state response of the system. Similarly, for any given state $x$, the set $Ax$ is independent of the input and is often referred to as a zero input response. Thereby, a reachable set can be propagated by the Minkowski sum of its corresponding zero input and the fixed zero state response.
+
+% Approximation of zero state polygon
+Söntges \cite{sontges2017computing} states that, given a terminal position at time $\Delta t$, its minimum (maximum) velocity can be obtained by a bang-bang control, i.e. applying maximum acceleration (deceleration) until time $\gamma\Delta t$, followed by maximum deceleration (acceleration) for the remaining time. Thereby, each admissible position and corresponding velocity bounds in the zero state response can be expressed by a switching time $\gamma$. The state equations for the lower bound, as extended by Manzinger \cite{manzinger} to include separate acceleration and deceleration bounds and used in CommonRoad-Reach, are given in \eqref{eq:bang-bang-control-position} and \eqref{eq:bang-bang-control-velocity} for position and velocity respectively. The set can be over-approximated by computing the lower and upper state bounds' gradients w.r.t. $\gamma$ and finding the intersection of the so defined half-spaces. In figure \ref{fig:zero-state-polygon}, an exact zero state response and its approximation by the half-spaces retrieved from three switching times is shown. The longitudinal and lateral responses, $\mathcal{P}_{u, s}$ and $\mathcal{P}_{u, d}$ are computed equivalently up to the different acceleration bounds, with $\mathcal{P}_{u, x}$ denoting any of them.
+
+% Zero state polygon
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[height=5cm]{./plots/methods/zero-state-polygon.png}
+	\caption{Approximation of admissible inputs \cite{sontges2017computing} \\© Copyright 2017 IEEE}
+	\label{fig:zero-state-polygon}
+\end{figure}
+
+% Equations of zero state lower bound
+\begin{figure}[!htb]
+	\begin{align}
+		x_{t}^{(h)}(\gamma) &= x_0 + \dot{x_0} t + \frac{1}{2}a_{max}t^2(1 - 2\gamma + \gamma^2) + \frac{1}{2}a_{min}t^2(2\gamma - \gamma^2) \label{eq:bang-bang-control-position} \\
+		\dot{x}_{t}^{(h)}(\gamma) &= \dot{x}_0 + a_{max}t(1 - \gamma) + a_{min}t\gamma \label{eq:bang-bang-control-velocity}
+	\end{align}
+	\caption*{Lower position and velocity bounds for switching time$\gamma$}
+\end{figure}
+
+After propagating longitudinal and lateral convex polygons as just described, these are then intersected with the half-spaces representing their velocity constraints. This can result in intermediate constraint violation between time steps for some acceleration profiles contained in the zero state response, but the effect is negligible given the small discrete time step size of 100ms employed in the implementation.
+
+Computing the over-approximated zero state response is also implemented by the successive intersection of a convex polygon with a half-space in CommonRoad-Reach, although more efficient algorithms exist \cite{berg2008}. Constructing collision-free reachable sets from the drivable area, as discussed in the previous section, depends on the same intersection functionality. As we'll see in the next section, the implementation suffered from numerical issues we were able to resolve.
+
+\subsubsection{Issues In Existing Implementation}
+With a great number of sets used to represent the drivable area and reachable set polygons, ensuring the correctness of the implementation can be challenging. While we naturally spent significant time chasing all sorts of issues, one incident required a more scientific approach we discuss in this section.
+
+We observed the reachability analysis occasionally yielding an empty set of reachable sets for the last time step. Upon closer inspection of the last successfully propagated sets, we noticed they don't meet the necessary assertions. More specifically, a common assumption throughout the implementation is that convex polygons are stored as a list of vertices ordered in counter-clockwise direction, bottom left first. Combined with a circular array data structure, this allows the efficient implementation of all necessary operations. A convex polygon can have up to one extreme vertex in any direction, including along the y-axis, which we observed wasn't the case, assuming the vertices are correctly ordered. We implemented a method to test this premise and called it between any two operations of the reachability analysis, which indicated the issue lied in the half-space intersection implementation.
+
+Figure \ref{fig:wrong-halfspace-intersection} illustrates the intersection algorithm implemented in CommonRoad-Reach and the discussed numerical issue. Let's ignore edge-cases such as a line not intersecting a polygon at all, being coincident with an edge or going through a vertex. Due to convexity, it must then intersect exactly two edges. Let $R$ and $Q$ be the vertices lying in the half-space, with respective successor $S_r$ and predecessor $P_q$ on the outside. We denote the intersection points between the line representing the half-space and edges $\overrightarrow{RS_r}$ and $\overrightarrow{P_qQ}$ with $I_r$ and $I_q$ respectively. Then, the result is given by the ordered vertices $\{Q, \dots, R,  I_r, I_q\}$. When two lines are close to parallel, their intersection is ill-formed and would probably suffer from numerical issues when computed. A greatly exaggerated example is shown in figure \ref{fig:wrong-halfspace-intersection} with $I_r=E$(erroneous) and $I_q=P$(precise). The resulting \textit{dip}, no matter how small in practice, can lead to an erroneous Minkowski sum when the algorithm relies on the convexity its inputs.
+
+\begin{algorithm}
+	\caption{MinkowskiSum($\mathcal{P}$, $\mathcal{R}$) \cite{berg2008}}
+	\label{alg:minkowski-sum}
+	
+	\textbf{Input} Convex polygons $\mathcal{P}$ and $\mathcal{R}$ with vertices $v_1, \dots, v_n$ and $w_1, \dots, w_m$ in counter-clockwise order, bottom left first, respectively \\
+	\textbf{Output} $\mathcal{P} \oplus \mathcal{R}$ \\
+	
+	\begin{algorithmic}
+		\State $i \gets 1; j \gets 1$
+		\State $v_{n+1} \gets v_1; v_{n+2} \gets v_2; w_{m+1} \gets w_1; w_{m+2} \gets w_2$
+
+		\Repeat
+			\State Add $v_i + w_j$ as vertex to $\mathcal{P} \oplus \mathcal{R}$
+			\If{$angle(v_{i}v_{i+1}) < angle(w_{j}w_{j+1}) \quad$ [\textbf{or} $j=m+1$]}
+				\State $i \gets (i+1)$
+			\ElsIf{$angle(v_{i}v_{i+1}) > angle(w_{j}w_{j+1}) \quad$ [\textbf{or} $i=n+1$]}
+				\State $j \gets (j+1)$
+			\Else
+				\State $i \gets (i+1); j \gets{j+1}$
+			\EndIf
+		\Until{$i = n+1$ \textbf{and} $j = m+1$}
+	\end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[!htb]
+	\begin{subfigure}[c]{.3\linewidth}
+			\caption{Exaggerated numerical issue for an ill-posed half-space intersection}
+			\label{fig:wrong-halfspace-intersection}
+			\includegraphics[width=\linewidth]{./plots/halfspace-intersection/wrong-halfspace-intersection.png}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[c]{.6\linewidth}
+		\caption{Wrong Minkowski sum and resulting \\potential issues with successive half-space intersections}
+		\label{fig:wrong-minkowski-sum}
+		\includegraphics[width=\linewidth]{./plots/halfspace-intersection/wrong-minkowski-sum.png}
+	\end{subfigure}
+	\caption{Numerical issues in half-space intersection and resulting errors due to false assumptions.}
+	\label{fig:numerical-issues-with-halfspace-intersection}
+\end{figure}
+
+Algorithm \ref{alg:minkowski-sum} presents the textbook way to compute the Minkowski sum of two convex polygons, as in \cite{berg2008}. It uses the observation that any resulting vertex is the sum of two others, extreme in a common direction. The angle test, combined with the ordering of the vertices, ensures exactly these pairs are identified. For polygons meeting all assumptions, it can be shown that $i \leq n+1$ and $j \leq m+1$. This premise was explicitly enforced in the existing implementation by the additional if statement conditions shown in square brackets. Thus, the resulting Minkowski sum of a rectangle with the same dip as in figure \ref{fig:wrong-halfspace-intersection}, and an equally sized ordinary rectangle, is shown in \ref{fig:wrong-minkowski-sum}. As the edge $\overrightarrow{EP}$ is pointing down-right, it will be traversed after all edges of the other polygon, leading to a resulting set of vertices that doesn't even describe a valid polygon. Omitting the additional conditions will compute a superset of the correct sum, also including the black polygon from the figure. A successive half-space intersection on the resulting figure is also heavily dependent on the concrete implementation, with ours choosing the last $R$ and $Q$ vertices. An example intersection is shown in \ref{fig:wrong-minkowski-sum}, with the red striped area visualizing the intersected polygon.
+
+\bigskip
+
+Motivated by our example, we argue it's better to exclude vertices resulting from an ill-posed intersection, thereby under-approximating the reachable sets. Shorter edges and smaller angles between them and the intersecting half-space naturally lead to lower approximation errors in terms of reduced polygon area. CommonRoad-Reach uses Cramer's rule to find the intersection point, as shown in \eqref{eq:cramers-rule}. Thereby, $det(A)$ indicates the lines are parallel or coincident, in which case no or infinitely many solutions exist respectively. However, due to numerical issues, a determinant of exactly zero would rarely be computed even for singular matrices. Generally, the determinant is a very bad metric for the closeness of a linear system to being singular, since it scales with the matrix' entries. More specifically, for $A \in \R^{n \times n}$, it holds that $det(\alpha A) = \alpha^n det(A)$. Numerical analysis theory yields more robust metrics to measure the stability of a linear equation system, such as the matrix condition number, as well as approximation error bounds \cite{neumaier}. These metrics and bounds, however, come at a higher computational cost and would thereby have a great impact on the overall system performance, with the essential intersection operation being heavily used throughout. We argue that, in our special case, the determinant is indeed a good metric. It can be interpreted as the cross product's norm of the two rows of $A$, the vectors describing the two half-spaces, in 3D space. Denoting these vectors with $v_1$ and $v_2$ and the angle between them with $\theta$, the determinant's value is $|v_1| |v_2| sin(\theta)$. Due to the discretization step of the reachability analysis, we don't expect half-space vectors with very small norm. On the other hand, a smaller norm of a convex polygon edge indicates skipping the corresponding intersection vertex is a good approximation. In any case, low values of $sin(\theta)$ and thus $\theta$ indicate an ill-posed problem. Therefore, we omitted vertices retrieved from a system with $|det(A)| \leq 10^{-10}$. With that, we didn't observe our premise being false ever again.
+
+\begin{figure}[!htb]
+	\begin{align}
+		\underbrace{
+			\begin{pmatrix}
+				a_1 & b_1 \\
+				a_2 & b_2
+			\end{pmatrix}
+		}_A
+		\begin{pmatrix}
+			x \\
+			y
+		\end{pmatrix}
+		=
+		\begin{pmatrix}
+			c_1 \\
+			c_2
+		\end{pmatrix}
+		&&
+		x = \frac{
+			\begin{vmatrix}
+				c_1 & b_1 \\
+				c_2 & b_2
+			\end{vmatrix}
+		}{det(A)}
+		&&
+		y = \frac{
+			\begin{vmatrix}
+				a_1 & c_1 \\
+				a_2 & c_2
+			\end{vmatrix}
+		}{det(A)}
+		\label{eq:cramers-rule}
+	\end{align}
+	\caption*{Cramer's rule for computing the intersection of two lines}
+\end{figure}
+
+Another more obvious issue we found in the implementation was a false condition for whether a point $(x, y)$ lies in a half-space. The inequality $ax + by \leq c$ was implemented as a strict inequality instead. After fixing this issue, it \textit{seemed} the reachability analysis wasn't failing as frequently on our scenarios, but the test premise was still occasionally false. We even added a small tolerance, $ax + by \leq c + 10^{-10}$, to prevent the need for computing certain ill-posed intersections such as the one shown in the example, but the premise was still not always true. One would expect these issues to quickly accumulate, with the reachability analysis never succeeding at all. The convex hull computation at the end of each step is probably the reason this wasn't the case.
+
+\subsubsection{Implementation}
+The existing CommonRoad-Reach implementation was designed to be used in conjunction with CommonRoad scenarios \cite{commonroad}. While implemented in C++,  its intended usage is through a user-friendly Python interface, allowing the reachability analysis to be easily computed and visualized for a given scenario and vehicle configuration. Despite us having specified our scenarios in the same format, it was our goal to evaluate the planner in a setting most similar to the one used by the real autonomous vehicles of FU Berlin in production. Therefore, we were unable to utilize the high level interfaces, having to reverse-engineer a significant part of the functionality to find the correct sequence of lower-level APIs to employ and their intended usage. Our C++ implementation conforms to the existing planner interface and can thereby be employed on real vehicles with minimal changes.
+
+\bigskip
+
+To ease experimentation and debugging, we visualized the reachable sets and reference path in Rviz. Our implementation allows for an interactive exploration of the sets at various discrete time steps, with the ability to overlay multiple ones. The longitudinal and lateral corridors used for planning can be displayed as well. To decouple the main algorithm from its visualization, we employed the Strategy \cite{gamma1993design} pattern, which also allows for alternative visualization implementations or easily disabling the functionality in production via the Null Object pattern to save computational resources.
+
+\bigskip
+
+We forked\footnote{\url{https://git.imp.fu-berlin.de/autoauto/commonroad-reach}} the CommonRoad-Reach repository to make the necessary changes for its integration. This includes cleaning its CMake build so the project can be added as an external dependency, fixing the functionality for loading all necessary configurations directly from C++, as well as resolving the issue from the previous section.
+
+\bigskip
+
+We kept the original configuration data structure, since it was used throughout various abstraction levels of the implementation. Being able to adjust certain parameters in runtime, such as planning horizon size and acceleration bounds, eases the experimentation process. We added separate entries overwriting these via the \textit{dynamic\_reconfigure} ROS package. Other, more algorithmic ones, such as the minimum reachable set size threshold, we kept static. The total number of parameters is quite large, with some configuration entries being inferred from others by the Python interface we didn't use. Therefore, we created a simple script that generates the complete CommonRoad-Reach configuration from a smaller custom configuration file.
+
+\subsection{Summary}
+With the three main components in hand, our path planner is described by algorithm \ref{alg:path-planner}, an adapted version of the one presented by Manzinger et al. \cite{manzinger}.
+We begin by computing the reference path $\Gamma$ from the lanes of the route provided by the global planner. Then, we construct the corresponding curvilinear coordinate system, in which we represent the initial vehicle state and obstacle predictions. Using the drivable area and reachability graph retrieved by the reachability analysis, we then extract the first longitudinal corridor and try to find a feasible longitudinal plan constrained to it. Only if unsuccessful do we proceed with the extraction of further corridors and solving of successive optimization problems. Similarly, we use the results of the reachability analysis and longitudinal plan to extract a lateral corridor and hopefully a constrained to it plan, falling back to successive corridors whenever necessary. Lastly, we construct the planned trajectory, which is then followed by a separate component.
+
+\begin{algorithm}
+	\caption{PathPlanner}
+	\label{alg:path-planner}
+	
+	\textbf{Input} Initial longitudinal $x_{lon, 0}$ and lateral $x_{lat, 0}$ states, reference path $\Gamma$ and obstacle predictions $\mathcal{O}_k$ for all discrete time steps $k \in 0, \dots, T$ in the planning horizon \\
+	\textbf{Output} Planned trajectory $\mathcal{T}$, a temporal sequence of vehicle states \\
+	
+	\begin{algorithmic}
+		\State $D, \mathcal{G} \gets  ReachabilityAnalysis(x_{lon, 0}, x_{lat, 0}, \Gamma, \mathcal{O})$
+		
+		\For{$C_{lon}^{(i)} \in ExtractLongitudinalCorridors(D, \mathcal{G})$}
+			\State $isOptimal, x_{lon}, u_{lon} \gets LongitudinalConvexOptimization(x_{lon, 0}, C_{lon}^{(i)})$
+			\If{$isOptimal$}
+				\For{$C_{lat}^{(j)} \in ExtractLateralCorridors(D, \mathcal{G}, x_{lon})$}
+					\State $isOptimal, x_{lat}, u_{lat} \gets LateralConvexOptimization(x_{lat, 0}, C_{lat}^{(j)}, x_{lon}, \Gamma)$
+					\If{$isOptimal$}
+						\Return $ConstructTrajectory(x_{lon}, x_{lat}, \Gamma)$
+					\EndIf
+				\EndFor
+			\EndIf
+		\EndFor
+	\end{algorithmic}
+\end{algorithm}
+
+\bigskip
+
+Manzinger et al. \cite{manzinger} don't describe their proposed approach completely. Most notably, they solely refer to the work of Pek and Althoff \cite{pek2018computationally} for descriptions of the convex optimization problems. We believe the latter work was done in close collaboration with Gutjahr \cite{gutjahr2016recheneffiziente, gutjahr2016lateral, gutjahr2019phd}. To the best of our knowledge, the main differences to our implementation are as follows.
+
+First, we don't use goal states, but instead constrain the path to follow the road sections provided by the global planner. To attribute for the thereby relaxed longitudinal position constraints, we employ a target velocity to penalize stand still plans. We further utilize the value to conservatively reduce velocity on higher curvatures, leaving enough headroom for the lateral plan. Due to issues in the computation of the longitudinal enlargement \footnote{\url{https://commonroad.in.tum.de/forum/t/longitudinal-enlargement-computation-meaning/1467/5}} and time constraints, we weren't able to implement the three-circle collision checking and thus to ensure the entire vehicle and not only the rear axle is collision-free at all times. Lastly, we tackle the path planning and following tasks disjointly, as opposed to in a model predictive control manner. While naturally inferior, this approach allowed us to reduce the readily large scope of this thesis.
+
+\subsection{Environment-Specific Details}
+In this section, we discuss the handling of the main algorithmic entities in our concrete infrastructure.
+We first describe the construction of static and dynamic obstacles, as well as road boundaries. Then, we elaborate on the retrieval of initial kinematic quantities. Next we discuss the reference path, which is used to define the curvilinear coordinate system w.r.t. which the reachability analysis and convex optimization problems are defined. Furthermore, as we tackle the path planning and following task separately in this thesis, it's also used in the construction of the final trajectory, which we elaborate on last.
+
+\subsubsection{Obstacles}
+Obstacles are modeled as rectangular bounding boxes. While our scenarios include their exact positions at each discrete time step, the simulation only discloses the current one. We then use the readily available obstacle prediction functionality to retrieve the positions for the duration of the planning horizon. It assumes other vehicles will travel along their lanes with constant velocity, which proved sufficient for our experiments.
+
+Static obstacles are used to account for road boundaries. These are usually quite large and not necessarily always oriented along the reference path. For a proper representation in the curvilinear coordinate system, we used a collection of rectangles to model each boundary, with their size configurable to balance the trade-off between precision and computational efficiency. The left and rightmost lane boundaries of the road sections along the route were used to extract these. Due to the restriction of lanes within a section to share a boundary, we also allowed the boundaries of the neighboring two sections to be used, so that merging lanes can be handled correctly. While this was sufficient for our scenarios, we believe the road boundaries should only constrain regions the ego vehicle can't reach in a collision free manner. After all, it must be possible to swerve through the opposite lane, even if not permitted by the lane marking, to avoid a traffic accident. To penalize such lane changes when not absolutely necessary, soft obstacles as described in section \ref{sec:soft-obstacles} can be employed.
+
+\subsubsection{Kinematics}
+The path planning interface provides the current vehicle kinematics in the form of a standard ROS odometry message and an acceleration scalar. The virtual front wheel angle, or steering angle, is encoded in the orientation of the given velocity vector. We first compute the rear axle center point velocity, assuming the Ackermann model discussed in section \ref{sec:ackermann}. Using the vehicle's orientation quaternion, we then construct the rear axle velocity vector. By projecting it onto the curvilinear coordinate system's tangential and normal vectors at the rear axle position, we find the initial longitudinal and lateral velocity for the reachability analysis respectively.
+
+We use that same longitudinal velocity in the initial state of the optimization problem. To compute the initial acceleration, we scale the given value by the ratio between longitudinal and total velocity, thereby accounting for misalignment from the reference path and curvature. Laterally, while the initial curvature at the rear axle can be inferred from the steering angle, its rate of change isn't available and is set to zero. As we'll see in section \ref{sec:evaluation}, this is more than compensated for by the PID controller, but results in path freezing not working correctly.
+
+\bigskip
+
+Let's refer back to section \ref{sec:linearization-and-separation-of-motion} to elaborate the implications of these choices. We assumed the vehicle would follow the reference path closely, both in terms of angular and lateral deviation. In that setting, the longitudinal and total velocity are nearly identical and so any choice is valid. As soon as these assumptions no longer hold, the question of which one to use as initial value for the longitudinal optimization problem, and thus starting point for the planned total velocity profile, arises. Unsurprisingly, it turns out no formulation is ideal. 
+
+Our approach allows for the correct handling of the initial vehicle orientation in the reachability analysis. Due to the thereby extracted longitudinal positional constraints, we are then forced to use the same value in the optimization problem. The same approach is used to compute the reachability analysis for a scenario in CommonRoad-Reach, while the authors make no comments on the matter.
+
+By using the longitudinal velocity in the optimization problem, $v_{lon}=v \; cos(\theta)$, we under-approximate the true lateral distance traveled $v \; sin(\theta) \geq v_{lon} sin(\theta)$ and therefore plan for lower than the initial velocity. Plugging the total velocity instead models the vehicle traveling faster along the reference path than possible perhaps even at the highest acceleration, resulting in wrong collision checking. At higher lateral deviations, the length of the planned path can significantly deviate from the modeled reference path arc length, resulting in a mismatch between planned temporal positions and velocities, thus again questionable collision checking.  In realistic traffic scenarios, Gutjahr \cite{gutjahr2019phd} argues the approximation error due to orientation mismatch is up to $3\%$ laterally and $9\%$ longitudinally, while larger lateral deviations can only occur at low velocities and can therefore be neglected. We believe the last statement to only be true if the reference path is well chosen, i.e. follows the same lanes as the planned path. In section \ref{sec:evaluation}, we show a scenario in which larger deviations indeed occur and see no reason why it can't be scaled up to allow for higher velocities.
+
+\subsubsection{Reference Path}
+The reference path, as the name suggests, aims to describe the ideal ego vehicle trajectory in the absence of obstacles. In its most simple form, it is the center line of the possibly curved lane to be driven on. When a lane change must be performed, however, it must describe the exact shape of the maneuver, which is naturally dependent on velocity and traffic situation. With the optimization problem targeted at minimizing deviations from it, it's clear that its choice can greatly impact the planned path. Therefore, the task of finding a reference path is tightly coupled and perhaps even dependent on the path planning task. In this thesis, we chose the simplest possible approach for its computation, as described in this section, to ease the study of the combined approach. We believe feeding  the planned path as a reference in the next planning step is worth investigating in future work. This can reduce the approximation error of the linearized motion, as well as increase the consistency between successive plans.
+
+\bigskip
+
+The global route planner, as introduced in section \ref{sec:environment}, yields a sequence of lanes to be followed for the ego vehicle to reach its goal position. Routes are found by a simple Dijkstra implementation over the lane network. Thereby, the length of each lane is used as edge weight not only to its successor, but also to its left and right neighbors. Therefore, whenever multiple lanes must be changed, the global route chooses to do so within the shortest road section. As a single preferred lane is provided for each road section, it's not guaranteed that a lane's successor in a route is also its successor in the road network. Thus, we linearly interpolated from the start of the previous lane's successor to the end of the preferred route lane to compute the reference path. Positions along a lane were sampled from its spline representation. To balance the trade-off between computational efficiency and exact, smooth path representation, we made the distance between sampled points configurable. This also allows larger distances to be used when a kink in the reference path otherwise greatly reduces the projection domain of the corresponding curvilinear coordinate system.
+
+A route must naturally start from the current ego vehicle position. In the event of lane change or transition between road segments, the entire vehicle can be in two lanes simultaneously, with the choice of reference point determining which lane must be first on the route. Our path planner uses the rear axle center point as reference, while the front is used by all other components. To ensure the initial position can be expressed in the coordinate system defined by the reference path, we retrieved the the initial lane from the map, adjusting the provided route whenever necessary. 
+
+\subsubsection{Planned Path Construction}
+The presented path planning approach is best utilized in a model predictive control setting. As seen in section \ref{sec:evaluation}, it produces smooth controls in the form of acceleration and curvature rate, which can be directly applied. With its real-time capability, the planner is able to swiftly react to changes in the environment or localization and path following errors. However, given the non-linear relationship between planned controls and corresponding actuators, and the time constraints for this thesis, we had to rely on the existing disjoint handling of path planning and following. Therefore, our implementation needs to produce a temporal sequence of vehicle states, each including position, orientation and velocity. 
+
+\bigskip
+
+We retrieved the longitudinal and lateral positions from the solutions of the corresponding optimization problems and mapped them to euclidean coordinates using the curvilinear coordinate system to retrieve the planned positions. Due to approximation errors caused by linearizing the vehicle kinematics, this temporal sequence of positions doesn't exactly match the velocities retrieved from the longitudinal optimization problem. Therefore, we divided the traveled distance in terms of arc length between successive points by the discrete time step size to determine the planned velocities and accelerations. While this yields the average values between points instead of the planned ones at them, we believe this error would be smaller than the linear approximation error in the grand scheme of things. Extracting the rear axle curvature from the solution of the lateral optimization problem, we retrieved the velocity values w.r.t. the front axle center point assuming the Ackermann model discussed in section \ref{sec:ackermann}.
+
+\bigskip
+
+As we'll see in section \ref{sec:evaluation}, while the path following shortcut was sufficient to investigate the planner's behavior, it expectedly proved unsuitable for production. Therefore, we believe future effort is best put towards an MPC application of the method rather than improving the existing path construction functionality.
 
 
 
