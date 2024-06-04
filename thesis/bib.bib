@@ -1,3 +1,4 @@
+% main paper we implement & evaluate
 @article{manzinger,
 	title={Using reachable sets for trajectory planning of automated vehicles},
 	author={Manzinger, Stefanie and Pek, Christian and Althoff, Matthias},
@@ -9,6 +10,7 @@
 	publisher={IEEE}
 }
 
+% a bit older approach on lateral optimization planning than Pek, but more elaborately explained; better see phd
 @article{gutjahr2016lateral,
 	title={Lateral vehicle trajectory optimization using constrained linear time-varying MPC},
 	author={Gutjahr, Benjamin and Gr{\"o}ll, Lutz and Werling, Moritz},
@@ -20,6 +22,7 @@
 	publisher={IEEE}
 }
 
+% another work of gutjahr on optimization based planners, shows contribution with pek
 @article{gutjahr2016recheneffiziente,
 	title={Recheneffiziente Trajektorienoptimierung f{\"u}r Fahrzeuge mittels quadratischem Programm},
 	author={Gutjahr, Benjamin and Pek, Christian and Gr{\"o}ll, Lutz and Werling, Moritz},
@@ -31,6 +34,7 @@
 	publisher={De Gruyter Oldenbourg}
 }
 
+% describes control loop, details on PID controllers, delays, etc.
 @techreport{gohring2012controller,
 	title={Controller architecture for the autonomous cars: Madeingermany and e-instein},
 	author={G{\"o}hring, Daniel},
@@ -38,6 +42,7 @@
 	institution={Freie Universitat Berlin},
 }
 
+% used reachability analysis algorithm
 @article{sontges2017computing,
 	title={Computing the drivable area of autonomous road vehicles in dynamic road scenes},
 	author={S{\"o}ntges, Sebastian and Althoff, Matthias},
@@ -49,6 +54,7 @@
 	publisher={IEEE}
 }
 
+% python framework/DSL for convex optimization problem formulation
 @article{cvxpy1,
 	author  = {Steven Diamond and Stephen Boyd},
 	title   = {{CVXPY}: {A} {P}ython-embedded modeling language for convex optimization},
@@ -59,6 +65,7 @@
 	pages   = {1--5},
 }
 
+% they said to cite both...
 @article{cvxpy2,
 	author  = {Agrawal, Akshay and Verschueren, Robin and Diamond, Steven and Boyd, Stephen},
 	title   = {A rewriting system for convex optimization problems},
@@ -69,7 +76,7 @@
 	pages   = {42--60},
 }
 
-
+% creating CommonRoad scenarios
 @inproceedings{crdesigner,
 	editor = {},
 	author = {Sebastian Maierhofer, Moritz Klischat, and Matthias Althoff},
@@ -101,9 +108,10 @@
 	formats and manually-created map data.},
 	keywords = {},
 	note = {},
-	url = {},
+	url = {}
 }
 
+% quintic-polynomial fitting discretization based planner
 @inproceedings{werling2010optimal,
 	title={Optimal trajectory generation for dynamic street scenarios in a frenet frame},
 	author={Werling, Moritz and Ziegler, Julius and Kammel, S{\"o}ren and Thrun, Sebastian},
@@ -113,6 +121,7 @@
 	organization={IEEE}
 }
 
+% a lot of details on optimization based planner, as used by Pek and Manzinger
 @book{gutjahr2019phd,
 	title={Recheneffiziente Trajektorienoptimierung f{\"u}r automatisierte Fahreingriffe},
 	author={Gutjahr, Benjamin},
@@ -120,6 +129,7 @@
 	publisher={KIT Scientific Publishing}
 }
 
+% nice graphic and explanation on ackermann steering
 @misc{raw.org,
 	author    = "Robert Eisele",
 	title     = "Ackerman Steering Introduction",
@@ -130,6 +140,7 @@
 	note = {Accessed: \today}
 }
 
+% fail-safe trajectories based on reachability analysis, but also reference for optimization based planner of Manzinger
 @inproceedings{pek2018computationally,
 	title={Computationally efficient fail-safe trajectory planning for self-driving vehicles using convex optimization},
 	author={Pek, Christian and Althoff, Matthias},
@@ -139,6 +150,7 @@
 	organization={IEEE}
 }
 
+% used by CommonRoad-reach, among others for curvilinear coordinate system
 @inproceedings{drivability-checker,
 	editor = {},
 	author = {Christian Pek, Vitaliy Rusinov, Stefanie Manzinger, Murat Can Üste, and Matthias Althoff},
@@ -159,9 +171,10 @@
 	},
 	keywords = {justITSELF},
 	note = {},
-	url = {},
+	url = {}
 }
 
+% book on control theory, nice intro to LQR
 @book{borrelli2017predictive,
 	title={Predictive control for linear and hybrid systems},
 	author={Borrelli, Francesco and Bemporad, Alberto and Morari, Manfred},
@@ -169,6 +182,7 @@
 	publisher={Cambridge University Press}
 }
 
+% the solver we used
 @inproceedings{domahidi2013ecos,
 	title={ECOS: An SOCP solver for embedded systems},
 	author={Domahidi, Alexander and Chu, Eric and Boyd, Stephen},
@@ -178,6 +192,7 @@
 	organization={IEEE}
 }
 
+% nice derivation of discretizing continuous time LTI/LTV systems
 @misc{wiki:discretization,
 	author = "Wikipedia",
 	title = "Discretization --- {W}ikipedia{,} The Free Encyclopedia",
@@ -187,6 +202,7 @@
 	
 }
 
+% row-wise integration to retrieve discrete time LTI/LTV matrices
 @misc{wiki:discretization-triangular,
 	author = "Wikibooks",
 	title = "Control Systems/Time Variant System Solutions --- Wikibooks{,} The Free Textbook Project",
@@ -195,6 +211,7 @@
 	note = {Accessed: \today}
 }
 
+% Reduce sampling/discretization space of Werling's quintic polynomials approach
 @inproceedings{wursching2021sampling,
 	title={Sampling-based optimal trajectory generation for autonomous vehicles using reachable sets},
 	author={W{\"u}rsching, Gerald and Althoff, Matthias},
@@ -204,6 +221,7 @@
 	organization={IEEE}
 }
 
+% web book, referenced by Pieter Abbeel in Advanced Robotics
 % TODO: Doesn't display nicely as inbook
 %			   Taken from chapter 10.2.4
 @book{underactuated,
@@ -215,6 +233,7 @@
 	url          = "https://underactuated.csail.mit.edu",
 }
 
+% disciplined convex programming
 @book{dcp,
 	title={Disciplined convex programming},
 	author={Grant, Michael and Boyd, Stephen and Ye, Yinyu},
@@ -222,6 +241,7 @@
 	publisher={Springer}
 }
 
+% disciplined parametrized programming
 @article{dpp,
 	title={Differentiable convex optimization layers},
 	author={Agrawal, Akshay and Amos, Brandon and Barratt, Shane and Boyd, Stephen and Diamond, Steven and Kolter, J Zico},
@@ -230,6 +250,7 @@
 	year={2019}
 }
 
+% alternative solver to ecos, quite popular
 @article{osqp,
 	author  = {Stellato, B. and Banjac, G. and Goulart, P. and Bemporad, A. and Boyd, S.},
 	title   = {{OSQP}: an operator splitting solver for quadratic programs},
@@ -242,6 +263,7 @@
 	url     = {https://doi.org/10.1007/s12532-020-00179-2},
 }
 
+% CVXPY-gen, generates efficient low-level code; just suggest, ours works fast enough
 @article{schaller2022embedded,
 	title={Embedded code generation with CVXPY},
 	author={Schaller, Maximilian and Banjac, Goran and Diamond, Steven and Agrawal, Akshay and Stellato, Bartolomeo and Boyd, Stephen},
@@ -264,6 +286,7 @@
 	publisher={EDP Sciences}
 }
 
+% CommonRoad-Reach implements reachability analysis algorithm of Söntges
 @inproceedings{creach,
 	editor = {},
 	author = {Irani Liu, Edmond and  Würsching, Gerald and  Klischat Moritz and  Althoff, Matthias},
@@ -286,6 +309,7 @@
 	url = {},
 }
 
+% k-shortest paths algorithm; might not be as well known as Dijkstra, better cite
 @article{yen,
 	title = "Finding the K Shortest Loopless Paths in a Network",
 	author = "Jin Y. Yen",
@@ -298,6 +322,7 @@
 	year = "1971",
 }
 
+% gang of four design patterns
 @inproceedings{gamma1993design,
 	title={Design patterns: Abstraction and reuse of object-oriented design},
 	author={Gamma, Erich and Helm, Richard and Johnson, Ralph and Vlissides, John},
@@ -307,6 +332,7 @@
 	organization={Springer}
 }
 
+% numerical stability issues, determinant and matrix condition number
 @inbook{neumaier,
 	place={Cambridge}, 
 	title={Linear Systems of Equations}, 
@@ -317,6 +343,7 @@
 	pages={61–129}
 }
 
+% sweep line algorithm for repartitioning; might need adjustments in implementation for soft obstacles
 @article{lipski1980finding,
 	title={Finding the contour of a union of iso-oriented rectangies},
 	author={Lipski Jr, Witold and Preparata, Franco P},
@@ -328,6 +355,7 @@
 	publisher={Elsevier}
 }
 
+% reference I used to learn/explain geometric algorithms; minkowski sums, half-space intersection for convex polygons
 @book{berg2008,
 	title={Computational geometry: algorithms and applications},
 	author={de Berg, Mark and Cheong, Otfried and van Kreveld, Marc and Overmars, Mark},
@@ -336,6 +364,7 @@
 	doi={10.1007/978-3-540-77974-2}
 }
 
+% CommonRoad-IO reference for scenarios and benchmarks
 @inproceedings{commonroad,
 	author={Althoff, Matthias and Koschi, Markus and Manzinger, Stefanie},
 	booktitle={2017 IEEE Intelligent Vehicles Symposium (IV)}, 
@@ -347,3 +376,249 @@
 	keywords={Benchmark testing;Planning;Mathematical model;Cost function;Libraries;Vehicle dynamics;Roads},
 	doi={10.1109/IVS.2017.7995802}
 }
+
+% Not used
+% should argue about separating motion being suboptimal
+@inproceedings{bender2015combinatorial,
+	title={The combinatorial aspect of motion planning: Maneuver variants in structured environments},
+	author={Bender, Philipp and Ta{\c{s}}, {\"O}mer {\c{S}}ahin and Ziegler, Julius and Stiller, Christoph},
+	booktitle={2015 IEEE Intelligent Vehicles Symposium (IV)},
+	pages={1386--1392},
+	year={2015},
+	organization={IEEE}
+}
+
+% work at FU, describes architecture; better graphic of control loop and actuators
+@book{boroujeni2020local,
+	title={Local Trajectory Planning for Autonomous Driving},
+	author={Boroujeni, Zahra},
+	year={2020},
+	publisher={Freie Universitaet Berlin (Germany)}
+}
+
+% perhaps the original paper on Atlas maps?
+@article{czerwionka2014three,
+	title={A three dimensional map format for autonomous vehicles},
+	author={Czerwionka, Paul},
+	journal={Master's thesis, Freie Universit{\"a}t Berlin},
+	year={2014}
+}
+
+% latest thesis on path planning at FU, contains info on software architecture
+% Swarm behavior even if perfect localization (maps, features)
+% are available to be able to react to situation (snowfall, dense traffic in mexico city)
+@phdthesis{ulbrich2022swarm,
+	title={Swarm-Based Trajectory Planning for Autonomous Cars},
+	author={Ulbrich, Fritz},
+	year={2022}
+}
+
+% ros
+@inproceedings{ros,
+	title={ROS: an open-source Robot Operating System},
+	author={Quigley, Morgan and Conley, Ken and Gerkey, Brian and Faust, Josh and Foote, Tully and Leibs, Jeremy and Wheeler, Rob and Ng, Andrew Y and others},
+	booktitle={ICRA workshop on open source software},
+	volume={3},
+	number={3.2},
+	pages={5},
+	year={2009},
+	organization={Kobe, Japan}
+}
+
+% Very well cited end-to-end learning approach with CNNs
+@article{bojarski2016end,
+	title={End to end learning for self-driving cars},
+	author={Bojarski, Mariusz and Del Testa, Davide and Dworakowski, Daniel and Firner, Bernhard and Flepp, Beat and Goyal, Prasoon and Jackel, Lawrence D and Monfort, Mathew and Muller, Urs and Zhang, Jiakai and others},
+	journal={arXiv preprint arXiv:1604.07316},
+	year={2016}
+}
+
+% Less but still well cited end-to-end learning approach with RL
+@inproceedings{kendall2019learning,
+	title={Learning to drive in a day},
+	author={Kendall, Alex and Hawke, Jeffrey and Janz, David and Mazur, Przemyslaw and Reda, Daniele and Allen, John-Mark and Lam, Vinh-Dieu and Bewley, Alex and Shah, Amar},
+	booktitle={2019 international conference on robotics and automation (ICRA)},
+	pages={8248--8254},
+	year={2019},
+	organization={IEEE}
+}
+
+% Deep learning driving survey
+@article{grigorescu2020survey,
+	title={A survey of deep learning techniques for autonomous driving},
+	author={Grigorescu, Sorin and Trasnea, Bogdan and Cocias, Tiberiu and Macesanu, Gigel},
+	journal={Journal of field robotics},
+	volume={37},
+	number={3},
+	pages={362--386},
+	year={2020},
+	publisher={Wiley Online Library}
+}
+
+% Survey with good terminology but bad taxonomy
+@article{paden2016survey,
+	title={A survey of motion planning and control techniques for self-driving urban vehicles},
+	author={Paden, Brian and {\v{C}}{\'a}p, Michal and Yong, Sze Zheng and Yershov, Dmitry and Frazzoli, Emilio},
+	journal={IEEE Transactions on intelligent vehicles},
+	volume={1},
+	number={1},
+	pages={33--55},
+	year={2016},
+	publisher={IEEE}
+}
+
+% Most recent and perhaps extensive survey
+@article{yurtsever2020survey,
+	title={A survey of autonomous driving: Common practices and emerging technologies},
+	author={Yurtsever, Ekim and Lambert, Jacob and Carballo, Alexander and Takeda, Kazuya},
+	journal={IEEE access},
+	volume={8},
+	pages={58443--58469},
+	year={2020},
+	publisher={IEEE}
+}
+
+% Older survey used by yurtsever
+@article{gonzalez2015review,
+	title={A review of motion planning techniques for automated vehicles},
+	author={Gonz{\'a}lez, David and P{\'e}rez, Joshu{\'e} and Milan{\'e}s, Vicente and Nashashibi, Fawzi},
+	journal={IEEE Transactions on intelligent transportation systems},
+	volume={17},
+	number={4},
+	pages={1135--1145},
+	year={2015},
+	publisher={IEEE}
+}
+
+% hardness of motion planning
+@book{canny1988complexity,
+	title={The complexity of robot motion planning},
+	author={Canny, John},
+	year={1988}
+}
+
+% social dilemma
+@article{bonnefon2016social,
+	title={The social dilemma of autonomous vehicles},
+	author={Bonnefon, Jean-Fran{\c{c}}ois and Shariff, Azim and Rahwan, Iyad},
+	journal={Science},
+	volume={352},
+	number={6293},
+	pages={1573--1576},
+	year={2016},
+	publisher={American Association for the Advancement of Science}
+}
+
+% MPC - old survey, used by Paden et al. as general reference
+@article{garcia1989model,
+	title={Model predictive control: Theory and practice—A survey},
+	author={Garcia, Carlos E and Prett, David M and Morari, Manfred},
+	journal={Automatica},
+	volume={25},
+	number={3},
+	pages={335--348},
+	year={1989},
+	publisher={Elsevier}
+}
+
+% path-speed separation; might need to elaborate it more in previous work or remove, just hangs in there...
+@article{kant1986toward,
+	title={Toward efficient trajectory planning: The path-velocity decomposition},
+	author={Kant, Kamal and Zucker, Steven W},
+	journal={The international journal of robotics research},
+	volume={5},
+	number={3},
+	pages={72--89},
+	year={1986},
+	publisher={Sage Publications Sage CA: Thousand Oaks, CA}
+}
+
+% newer work of manzinger
+@article{schafer2021computation,
+	title={Computation of solution spaces for optimization-based trajectory planning},
+	author={Sch{\"a}fer, Lukas and Manzinger, Stefanie and Althoff, Matthias},
+	journal={IEEE Transactions on Intelligent Vehicles},
+	year={2021},
+	publisher={IEEE}
+}
+
+% state lattice
+@inproceedings{pivtoraiko2005efficient,
+	title={Efficient constrained path planning via search in state lattices},
+	author={Pivtoraiko, Mihail and Kelly, Alonzo},
+	booktitle={International Symposium on Artificial Intelligence, Robotics, and Automation in Space},
+	pages={1--7},
+	year={2005},
+	organization={Munich Germany}
+}
+
+% automotive state lattice
+@inproceedings{ziegler2009spatiotemporal,
+	title={Spatiotemporal state lattices for fast trajectory planning in dynamic on-road driving scenarios},
+	author={Ziegler, Julius and Stiller, Christoph},
+	booktitle={2009 IEEE/RSJ International Conference on Intelligent Robots and Systems},
+	pages={1879--1884},
+	year={2009},
+	organization={IEEE}
+}
+
+% original RRT paper
+@article{lavalle1998rapidly,
+	title={Rapidly-exploring random trees: A new tool for path planning},
+	author={LaValle, Steven},
+	journal={Research Report 9811},
+	year={1998},
+	publisher={Department of Computer Science, Iowa State University}
+}
+
+% bertha; custom driving corridor extraction (minimum vertex graph cut, situation specific merge/yield rules)
+@article{ziegler2014making,
+	title={Making bertha drive—an autonomous journey on a historic route},
+	author={Ziegler, Julius and Bender, Philipp and Schreiber, Markus and Lategahn, Henning and Strauss, Tobias and Stiller, Christoph and Dang, Thao and Franke, Uwe and Appenrodt, Nils and Keller, Christoph G and others},
+	journal={IEEE Intelligent transportation systems magazine},
+	volume={6},
+	number={2},
+	pages={8--20},
+	year={2014},
+	publisher={IEEE}
+}
+
+% reachability analysis - set propagation techniques
+@article{althoff2021set,
+	title={Set propagation techniques for reachability analysis},
+	author={Althoff, Matthias and Frehse, Goran and Girard, Antoine},
+	journal={Annual Review of Control, Robotics, and Autonomous Systems},
+	volume={4},
+	pages={369--395},
+	year={2021},
+	publisher={Annual Reviews}
+}
+
+% non set propagation based reachability analysis approach
+@article{xausa2014computation,
+	title={Computation of safety regions for driver assistance systems by using a Hamilton-Jacobi approach},
+	author={Xausa, Ilaria and Baier, Robert and Bokanowski, Olivier and Gerdts, Matthias},
+	journal={preprint},
+	year={2014}
+}
+
+% Althoff PhD
+@phdthesis{althoff2010reachability,
+	title={Reachability analysis and its application to the safety assessment of autonomous cars},
+	author={Althoff, Matthias},
+	year={2010},
+	school={Technische Universit{\"a}t M{\"u}nchen}
+}
+
+% pek risk-aware
+@inproceedings{nyberg2021risk,
+	title={Risk-aware motion planning for autonomous vehicles with safety specifications},
+	author={Nyberg, Truls and Pek, Christian and Dal Col, Laura and Nor{\'e}n, Christoffer and Tumova, Jana},
+	booktitle={2021 IEEE intelligent vehicles symposium (iv)},
+	pages={1016--1023},
+	year={2021},
+	organization={IEEE}
+}
+
+
+
