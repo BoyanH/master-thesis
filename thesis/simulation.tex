@@ -1,0 +1,135 @@
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[width=\linewidth]{./plots/simulation/rviz-scenario-wide-wtd.png}
+	\caption{Visualization of scenario simulation in Rviz}
+	\label{fig:rviz-scenario}
+\end{figure}
+
+In the previous section, we outlined major challenges in trajectory planning research. We described the existing modular automated vehicle architecture and argued motion planners often exhibit a nested sub-architecture. This goes to show there might be quite a lot of moving parts involved in an implementation. Furthermore, we discussed the multi-faceted trajectory requirements, necessitating the evaluation of methods on diverse traffic scenarios. Reproducing such an evaluation, we argued, might require lengthy experiment descriptions, which can be cumbersome to translate in other systems. An important further aspect we left almost unaddressed is the development work itself. Being able to create new scenarios tailored towards specific planner weaknesses can significantly speed up the process. The further ability to pause and step through them, as in a software debugger, can also be quite useful. Last but not least, an experiment sandbox, allowing planners, their parameters and simulated environment to be configured without a deep understanding of the software infrastructure, can make the field much more accessible to newcomers.
+
+\bigskip
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[width=\linewidth]{./plots/simulation/rqt-reconfigure-wide.png}
+	\caption{Experiment sandbox control panel, powered by \textit{rqt\_reconfigure}}
+	\label{fig:rqt-reconfigure}
+\end{figure}
+
+
+In this section, we first discuss the integration of CommonRoad scenarios \cite{commonroad} in the existing simulator. Next, we describe our experiment sandbox setup. Figure \ref{fig:rviz-scenario} shows an Rviz visualization of a simulated scenario, as well as the planned path and internal intermediate planning results. In figure \ref{fig:rqt-reconfigure}, the control panel is shown, allowing the selection of scenario and employed planner, interactive visualization of intermediate results, as well as the configuration of algorithmic parameters.
+
+\subsection{Scenarios}
+
+CommonRoad scenarios \cite{commonroad} describe the road network, vehicle model, positions of static and motions of dynamic obstacles, as well as define a planning problem in the form of start and goal regions. Furthermore, benchmarks in terms of trajectory cost functions are available, allowing the comparison of various trajectory planners on a collection of community available concrete tasks. Our main goal was to gain deeper insight into the key strengths and weaknesses of the method, as implemented in the existing infrastructure. Thereby, our focus lied not directly on measuring the overall quality of our trajectories, but primarily on understanding why these were particularly good or bad in certain situations. Hence, we didn't integrate vehicle models and cost functions yet. We'll point to some technical challenges regarding these at the very end of the entire section when we discuss the experiment sandbox in more detail.
+
+We begin by describing the existing map format, outlining, to the best of our knowledge, some of the key reasons for the decisions made in its design process. Then we provide an overview of CommonRoad scenarios, elaborating some of the trade-offs between the two. Next, we describe the main challenges and beneficial side products of the integration process. Finally, we elaborate the creation of new scenarios.
+
+\subsubsection{Existing Map Format}
+Proprietary software is responsible for handling the map and its visualization in simulation. While we had access to executables, we didn't have any specification of the binary map format. Thanks to the micro-service architecture of ROS and the lack of further encapsulation measures, we were able to intercept messages between nodes and reverse-engineer the specification, as well as integrate new maps by forging such messages. One might wonder whether that effort was justifiable compared to replacing the maps entirely. Not only were we unfamiliar with the tools needed for their visualization in Rviz, but we also observed a large part of the existing infrastructure is tightly coupled to this concrete format. Therefore, we believe our work on integrating one particular other format can be also beneficial as means to gradually migrate to an arbitrary new one.
+
+\bigskip
+
+An early version of the theoretical map format is proposed in the work of Czerwionka \cite{czerwionka2014three}. While a lot could have changed in the past 10 years, this description is in line with our own observations. In the following paragraph, we will summarize the decisions behind this format as argued by the author. Next, we will point out some of their limitations.
+
+\bigskip
+
+A key requirement was modeling the road network in three dimensional space. Among other things, this allows the distinction of over- and under-passing roads, avoidance of overtaking maneuvers when visibility is limited due to altitude changes, as well as the correct computation of (stopping) distances on sloped roads. Another goal was modeling lane boundaries precisely, while limiting the required storage space and computational effort for retrieving the closest lane and sampling positions along it. It was further desirable to model an ideal path to be followed along a lane, usually but not necessarily its center line. Finally, such high detail maps were to be created from real vehicle measurements, with the ability to manually refine them.
+
+To limit the storage space, curve interpolation was employed to represent lanes by a coarse sequence of support points. Akima splines were chosen for some of their nice properties, such as continuous derivatives and ability to be locally fit using only few neighboring points. This representation was used not only for boundaries, but also for the ideal path, with the additional benefit of it being ($C^1$) smooth. While there are alternative ways, it was decided to model two lanes as adjacent based on the three dimensional space they contain. The author gives banked highway turns as an example where the center lines of neighboring lanes can be of different altitude. Thus, lanes were defined adjacent if they share a boundary. For efficient lookup by position, the bounding boxes of lanes were stored in a k-d tree.
+
+We observed neighboring lanes are contained in so called road sections, with the additional enforcement of these being ordered from right to left in the direction of travel within. While lanes store pointers to their predecessors and successors, intersections are not modeled explicitly.
+
+\bigskip
+
+A major limitation of the existing format are the constraints enforced on road sections. Since lanes within have to be ordered in the direction of travel, a two-way road must be represented by separate sections. As these are required to share a boundary, merging lanes too cannot share a section, see figure \ref{fig:cr-designer} for an example. In the lack of other relations between lanes and sections, retrieving the positional and situational constraints for trajectory planning becomes cumbersome. A manual lookup for neighboring sections must be performed to retrieve the absolute road boundaries, which can be a computationally inefficient and error-prone process. Road intersections are similarly hard to identify based on the map alone. Additional annotations are used to model these and the priorities of participating roads. In fact, all other road entities such as traffic signs and lights are represented by such annotations.
+
+\subsubsection{CommonRoad Scenario Format}
+A complete specification of the XML format used to specify CommonRoad scenarios is readily available \footnote{\url{https://gitlab.lrz.de/tum-cps/commonroad-scenarios/-/blob/master/documentation/XML_commonRoad_2020a.pdf}}. In this section, we aim to provide only a short overview and comparison to the format in the existing infrastructure.
+
+\bigskip
+
+Lane boundaries are defined by a series of two or three dimensional euclidean points, or polylines. While lane center lines can be retrieved from the provided Python API, these are inferred from the boundaries, no ideal trajectory is modeled in the format. Each lane stores pointers to its predecessors, successors, and contrary to our format, also its left and right neighbors. Furthermore, lanes store pointers to traffic signs and lights controlling them. Traffic lights control the end of lanes leading into an intersection, while in the existing infrastructure, the beginning of lanes within is modeled. Intersections are defined in terms of incoming and successor (left, right, straight) lanes. While there are geometrical requirements for lanes to ensure they form a road without holes or incorrect overlaps, these are not enforced and it's up to the scenario creator to meet them.
+
+Both static and dynamic obstacles can be modeled. We only used dynamic ones with so called known behavior, as represented by their exact positions over discrete time steps, while the format also allows the definition of unknown behavior in terms of bounded occupancy sets.
+
+Planning problems are described by an initial position and potentially several goal regions, either defined by lanes or geometric shapes, as well as an interval of admissible velocities, orientations and elapsed times. We limited our implementation to goal shapes, using these as waypoints of the behavior layer. Thereby, we ignored requirements on elapsed time and velocity. Each scenario can have multiple planning problems, with our experiment sandbox allowing their selection.
+
+\bigskip
+
+The design of high definition map formats and accompanying software is a large field of its own, with its scope way beyond our work. We only point out to some larger differences between the CommonRoad road network and our in-house map format, while we chose to integrate CommonRoad scenarios for a rather pragmatic reason -- they are gaining popularity as a benchmark in trajectory planning research, have an open format also containing obstacle positions over time and come with tools to easen the creation process of new scenarios.
+
+Generally, the road networks of CommonRoad contain more information, with neighboring lanes available beyond the constraints of in-house road sections and explicit modeling of intersections. One important exception is the lack of an ideal path to be followed along lanes. Czerwionka \cite{czerwionka2014three} argues its inclusion in the map format is questionable, since such trajectories differ across vehicles, exemplified by a motorbike versus an oversized vehicle. However, when planning for a concrete one in production, it provides yet another level of control.
+
+Another imporant distinction is the spline representation of boundaries in our format versus polylines in CommonRoad. The latter require a great number of points for the smooth representation of curves. With our existing planner heavily relying on the lane center line, this might result in jerky rides.
+
+Lanes sharing a boundary in our format results in a more compact representation. Furthermore, as pointed out by Czerowionka \cite{czerwionka2014three}, it eases the manual curation of boundaries, while in CommonRoad, two lanes need to be adjusted. Thereby, the in-house format also contributes to the consistency of maps created from measurement, avoiding overlaps or holes.
+
+Finally, we want to point out this comparison must be taken with a grain of salt. By making the distiction between data representation and its successive algorithmic interpretation, the difference between lane boundaries becomes vague. Our format solely stores the support points of splines, which can be similarly encoded as polylines in CommonRoad with arbitrary curves fit at runtime. In fact, that's exactly what happens in our case by loading scenarios in the existing infrastructure. Neither format is suited for loading or transmitting maps of excessively large areas, necessitating the use of further algorithms, intermediate representations and storage optimizations. Further assuming a map is neither created nor curated by hand, the benefits of the road section restrictions start vanishing.
+
+\subsubsection{Scenario Conversion}
+All existings maps are stored in a binary format. Since we didn't know the specification of this format, they were essentially read-only to us. Investigating the ROS nodes started via the existing simulation launch file, we noticed a map server node is responsible for publishing a single message, containing the road sections and map annotations. The sections within were encoded as a standard ROS message and were thus human readable. By omitting the map server node and manually publishing a single road section, we were able to confirm the creation of new maps via message forging is indeed possible. We then proceeded to translate the simulation entities contained in CommonRoad scenarios into corresponding infrastructure specific ROS messages.
+
+CommonRoad provides a Python API for parsing scenario files. On one hand, we didn't want our implementation to heavily depend on a specific API version, given the tool is under active development. On the other, the provided interface wasn't ideally suited for the task at hand. One technical example are lanes solely storing the identifiers of their neighbors, with these having to be looked up in the road network, which somewhat breaks abstraction and makes working with lanes inconvenient. Another more semantical example are traffic lights controlling the end of lanes leading into an intersection in CommonRoad, as opposed to beginning of lanes within, as in our current infrastructure.
+
+To address this issue, and in an attempt to make our implementation more understandable and easily adaptable as the rest of the infrastructure evolves and certain components are exchanged, we heavily relied on the Adaptor pattern \cite{gamma1993design}. Thereby, we created our own scenario interface, delegating functionality to CommonRoad. Each simulation entity of interest, such as the initial vehicle odometry, the goal region waypoint, obstacles and traffic light states, was implemented as a subclass of the corresponding ROS message, with its constructor receiving the CommonRoad equivalent and implementing the specific translation. This also resulted in a very compact implementation of only 2347 lines of code, or 1235 not counting comments and blank lines.
+
+\bigskip
+
+We noticed the same annotations published as map messages are also stored in human readable, custom, and as one can perhaps imagine quite large, XML files. We employed a programmatic approach to study their format. By representing each arbitrarily nested attribute by its path in the element tree, we were able to load files as flat Pandas \footnote{\url{https://pandas.pydata.org/}} data frames, a tool we were familiar with for data exploration. We then applied data queries and aggregations, thereby efficiently identifying the annotation types of interest and important relationships between them, as well as concrete examples for their creation. We further referenced public C++ header files, primarily for definitions of enumeration data types, which are stored as integers and were otherwise difficult to interpret.
+
+We observed a format perhaps most similar to an entity-attribute-value (EAV) model \footnote{\url{https://en.wikipedia.org/wiki/Entity-attribute-value_model}}. One annotation describes the general properties of each road entity -- for example, a certain type of traffic sign. Separate annotations, of so called \textit{annotation to} type, each encode the lanes controlled by it, in an EAV manner.
+
+We were able to create annotations for two road entities. Speed limits are described solely by their numerical value. Traffic lights are represented by their geodetic position and orientation, as well as their height. The lanes controlled by both are encoded as described above. We used the Python library \textit{pymap3d} \footnote{\url{https://pypi.org/project/pymap3d/}} to convert cartesian map coordinates in geodetic ones. We further positioned traffic lights over their controlled lanes, as we noticed CommonRoad coordinates were often chosen to optimize two dimensional visualizations and were thus unrealistic. In an attempt to increase the clarity and thus extensibility of our code, we employed a hierarchical Builder pattern \cite{gamma1993design}. To create the final XML structure, we used the lxml \footnote{\url{https://lxml.de/}} Python library.
+
+\bigskip
+
+A higher level Python module is responsible for tying the functionality together. Given a scenario file, it provides all necessary ROS messages for its simulation at each discrete time step. A separately implemented ROS node handles this process, as described in section \ref{sec:simulation-experiment-sandbox}.
+
+\subsubsection{Scenario Creation}
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[width=\linewidth]{./plots/simulation/cr-designer-04-merge-bigger.png}
+	\caption{CommonRoad Scenario Designer}
+	\label{fig:cr-designer}
+\end{figure}
+
+The creation of all our scenarios was greatly supported by CommonRoad Scenario Designer \cite{crdesigner}. Figure \ref{fig:cr-designer} illustrates the editing process of scenario \textit{04-merge}.
+
+Lanes can be drawn by a pencil tool or specified by width, length and curvature. These can then be easily translated or rotated. Shortcuts for creating predecessors, successors or left and right neighbors are also available, with these relations naturally editable afterwards. A lane's type, in terms of directionality and allowed traffic participants, markings and traffic light or sign constraints can be easily defined. Intersections can be modeled manually by specifying the participating lanes, or created from a set of available templates. In summary, road networks can be created in a very time efficient manner.
+
+While the shape and position of static obstacles can be specified easily, modeling dynamic ones can be cumbersome. At the time of writing, their complete states, including position, orientation and velocity, need to be specified manually for individual time steps. We used the accompanying Python interface for editing scenarios programmatically instead to define the trajectories of other participants in the shown scenario.
+
+At the time we created our scenarios, it was not possible to create planning problems, i.e. specify initial and goal positions for the trajectory planning task. We used the convention that such problems begin and end centered on two particular lanes, using a simple parametrized script to create them. By the time of writing, the tool was already extended to support this functionality.
+
+\bigskip
+
+Clearly, the graphical interface has its current limitations. However, it is under active development and open to contributions \footnote{\url{https://github.com/CommonRoad/commonroad-scenario-designer}}. We believe it has the potential to greatly easen future trajectory planning research, allowing the time-efficient creation of reproducible evaluation benchmarks. Therefore, we hope the project will gain widespread adoption and receive valuable contributions from the community.
+
+\bigskip
+
+A major strength of the toolbox is its ability to create scenarios from common open map formats such as OpenStreetMap \footnote{\url{https://www.openstreetmap.de/karte.html}}, Lanelet2 \footnote{\url{https://github.com/fzi-forschungszentrum-informatik/Lanelet2}} and OpenDRIVE \footnote{\url{https://www.asam.net/standards/detail/opendrive/}}. Furthermore, dynamic obstacles can be created by a traffic simulation via SUMO \footnote{\url{https://sumo.dlr.de/docs/index.html}}. It was beyond the scope of our work to implement a robust, production-ready planner, which is why we chose to focus on a set of hand-crafted scenarios to better expose some of its weaknesses. However, we believe these tools can greatly empower the extensive and systematic evaluation of a more refined implementation.
+
+By integrating CommonRoad scenarios in the simulator, we have indirectly thus added support for other formats as well. Naturally, we wouldn't say this is the most efficient approach to achieve this. However, we believe our modular implementation can also aid as an example for a similar direct integration.
+
+\subsection{Experiment Sandbox}\label{sec:simulation-experiment-sandbox}
+Automated driving systems, even simulated ones, can get quite complex with respect to the number of components involved and their parameter sets. By integrating CommonRoad scenarios and implementing another trajectory planner, we only increased the space of possible compositions. We believe a lengthy description of the used setup is insufficient to ensure the true reproducibility of experiments. In case something does not work as expected, as arguably often happens, it becomes hard to judge whether the instructions were not followed precisely or another part of the larger infrastructure evolved in an unexpected way. To address this issue in our work, we created the so called experiment sandbox. By combining the capabilities of ROS nodes, launch files and the \textit{dynamic\_reconfigure} package, we allowed not only algorithmic parameters to be configured, but also exposed the main system compositions investigated in this work in a graphical user interface. Figure \ref{fig:rqt-reconfigure} illustrates some of its capabilities.
+
+\bigskip
+
+We used one primary ROS launch file to define the common components across all experiments. It includes the Rviz visualization tool and its settings for our use-case, the \textit{rqt\_reconfigure} configuration panel with the most important parameters readily highlighted and the simulation ROS node that glues the entire functionality together. Based on the selected trajectory planning implementation, our simulation node then launches an additional set of components, using a corresponding internal launch file. It is thereby possible to easily compare our planner to the existing one, or disable planning entirely, allowing an implementation to be manually started in debug mode. We were unfortunately unable to successfully update the used map across all nodes, which is why selecting a different CommonRoad scenario also relaunches the affected ones. As a result, our main setup can be reproduced using a single ROS launch command.
+
+\bigskip
+
+To advance scenarios, both in terms of the obstacles defined within and the ego vehicle position, we employed ROS' concept of simulation time. By publishing messages to a node responsible for controlling the clock, we were able to simulate the exact discrete time steps defined in each scenario. We added the ability to start/stop, reset and step over the simulation via keyboard shortcuts. The functionality can be easily extended to only advance the clock once a trajectory is planned, allowing yet non real-time capable implementations to be evaluated as if they were. This wasn't necessary in our work.
+
+\bigskip
+
+It is not unusual for nodes to require information from various sources to accomplish their task. For example, a localization node might fuse data from GPS and IMU. A commonly employed pattern is for these to collect the most recent messages published to relevant topics, starting a new computation based on a predefined time interval. In fact, this pattern is not at all unusual for general systems with real-time constraints, making the frequency of a result independent of the arrival times of its dependencies. Naturally, components don't share the same time constraints. Furthermore, some rely on historical data from previous computations. As a result, the evolution of an entire system is also dependent on the initialization time of its components and previous states.
+
+For our sandbox, this has the minor implication that a scenario can't be (re)set without a running clock, as certain components need an unspecified amount of time to process the new state. We worked around the issue by using a stationary initial pose, only setting a scenario's specified start configuration when it's manually started.
+
+In the grand scheme of things, this makes experiment results non-deterministic and the automatic evaluation on a great number of benchmarks challenging. We believe this issue must be addressed early in the design process of the entire infrastructure.
+
+\pagebreak
