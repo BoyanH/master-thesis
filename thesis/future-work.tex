@@ -1,3 +1,114 @@
-To be done in the future...
-
 \subsection{Soft Obstacles}\label{sec:soft-obstacles}
+We have already outlined some of the challenges associated with incorporating risk in a trajectory planner, both in the introduction and when discussing the previous work of Nyberg et al. \cite{nyberg2021risk}. In essence, instead of modeling complex probability distributions, we believe certain dangerous areas can be instead encoded as another type of, so called soft, obstacles. Some examples include pot holes, safety distances as an alternative to obstacle inflation, lines separating oncoming traffic lanes, as well as perhaps indeed probabilistic occupancies, but by their polygonal discretization. Especially regarding the last point, our idea is not entirely new. Söntges and Althoff \cite{sontges2017computing} draw the following conclusion in their work.
+
+\begin{displayquote}
+Another possibility to assess the risk of a situation
+is to compute the drivable area for an uncertain prediction
+with probabilistic occupancies with different level sets of
+probability to determine at which level a collision cannot be
+avoided anymore. \cite{sontges2017computing}
+\end{displayquote}
+
+If we understand correctly, the authors suggest computing the entire reachability analysis with successively larger obstacle occupancies of respectively lower probability of not containing their real future positions. Instead, we believe the otherwise, figuratively speaking, thrown out reachable sets colliding with soft obstacles can be kept to participate in alternative, riskier, driving corridors. Furthermore, we believe this risk can be incorporated in the driving corridor extraction algorithm, and in fact efficiently, as we aim to outline in this section.
+
+\bigskip
+
+In this thesis, we were willing to investigate the tractability of this approach with respect to the number of soft obstacles, as well as its capabilities regarding the risks it can model. Unfortunately, we underestimated the effort required for all the necessary preparations, including the integration of CommonRoad scenarios and implementation of the trajectory planner proposed by Manzinger et al. \cite{manzinger}, which we planned to use as a starting point. Therefore, we were also unable to rigorously formalize and proof the correctness of our proposed algorithms. Their description shall be thus interpreted solely as a proposal, which is why we also included intermediate, more naive alternatives.
+
+\minisection{Naive Approach}
+
+A naive approach consists of creating a separate level of reachable sets on each collision with a, new for it, soft obstacle. In figure \ref{fig:obstacle-slalom}, triangles and rectangles represent soft obstacles and reachable sets respectively, while the ego vehicle is driving on the two lane road from left to right. Whenever sets colliding with $\triangle_A$ are below the predefined size threshold discussed in section \ref{sec:reachability-analysis}, instead of being discarded, are assigned to a new reachability level. During the further propagation of remaining collision-free sets, new contributions are made to this level, while the ones that remain collision-free eventually form the gray set $\square_{\emptyset}$ at a later time step. Similarly, the sets belonging to the new level are propagated as usual, but disregarding collisions with $\triangle_A$, to eventually form $\square_A$. In this naive approach, different levels  are kept entirely separate, potentially growing exponentially with the number of soft obstacles. However, levels can be computed in a lazy manner, i.e. only if lower risk ones don't contain any reachable sets at the final step. By merging the resulting drivable area of hierarchical levels, driving corridors can be extracted as usual. Since this approach shares a lot of technical commonalities with the more advanced one described next, we believe it's worth investigating first as an initial proof of concept in future work.
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[width=\linewidth]{./plots/future-work/soft-obstacle-sets-v2.png}
+	\caption{Representation of collisions with soft obstacles}
+	\label{fig:obstacle-slalom}
+\end{figure}
+
+\minisection{Drivable Area Representation}
+
+We make the observation that reachable sets belonging to different levels overlap, and hopefully to a great extent. Tactical decisions, whether to drive through a dangerous region or not, leading into a reachable area can be encoded in disjunctive normal form (DNF). Whenever  two reachable sets, for example $\square_A$ and $\square_{\emptyset}$,  overlap, they can be repartitioned into a new set described by the disjunction of their combined conjunctions, here $\square_{\emptyset \lor A}$. An otherwise to be discarded or assigned to a separate level set, say $\square_{\emptyset \lor A}$, colliding with a soft obstacle, perhaps $\triangle_B$, would have all its conjunctions extended to express the fact, as in $\square_{(\emptyset \land B) \lor (A \land B)} \equiv \square_{B \lor (A \land B)}$. Our notation slightly abuses the $\emptyset$ symbol to express collision-freeness, which is treated as a logical 1 (true). Lacking logical negations, these DNF expressions can be efficiently encoded, and thereby also automatically simplified to some degree, by the use of nested sets.
+
+To make an analogy, although the number of tactical decisions (or paths in a graph) remains exponential with respect to the amount of soft obstacles (or nodes), we believe the computational effort required for reachability analysis (or graph construction), and successive driving corridor extraction (or finding shortest paths), would not necessarily scale proportionately.
+
+\minisection{Naive Driving Corridor Extraction}
+
+As usual and described in section \ref{sec:driving-corridor-extraction}, a graph stores the reachability relation between sets at successive time steps, which is employed to construct the connected components graph and extract driving corridors as expressed by paths therein. A key strength of this approach is the easy inference of unavoidable collisions, as by the conjunctions encoded in the reachable sets at the final step. Furthermore, these conjunctions also encode all the risks worth taking, i.e. ego vehicle motions that did violate certain safety constraints but made it to the final time step without collisions with standard, or hard, obstacles. 
+
+An obvious way to extract risk-aware corridors is to successively select larger, and thus riskier, subsets of all conjunctions, using these as filter criteria on the connected components graph's nodes,  but otherwise applying the standard algorithm on each iteration. This is quite similar to how planned longitudinal positions are used to extract lateral corridors containing them. For example, choosing to only collide with soft obstacle $\triangle_C$, only the reachable sets $\square_{\emptyset}$, $\square_{\emptyset \lor A}$, $\square_{\emptyset \lor A}$, $\square_{\emptyset \lor A \lor B \lor (A \land B)}$, $\square_{C \lor (A \land C) \lor (B \land C) \lor (A \land B \land C)}$ will be considered, with connectivity and reachability handled exactly as discussed previously in section \ref{sec:driving-corridor-extraction}.
+
+\minisection{Incorporating Risk into Shortest Path Algorithm}
+
+\begin{algorithm}
+	\caption{DiscoverAdjacentNodes}
+	\label{alg:adjacent-nodes}
+	
+	\textbf{Input} Reachability graph $\mathcal{G}$, drivable area $D$, current graph node $n(C_k, R, N)$ at time step $k$, containing its connected component $C_k$, taken risk $R$ and denied risk $N$. $R$ and $N$ are encoded as a set of obstacles (types) and interpreted as a conjunction of accepted or denied ones respectively. \\
+	\textbf{Output} Weighted edges to adjacent nodes \\
+	
+	\begin{algorithmic}[1]
+		\State $edges \gets \emptyset$
+		
+		\State $successors \gets \{ D_{k+1}^{(j)} |  \exists D_{k}^{(i)} \in C_k: D_{k+1}^{(j)} \in \mathcal{G}.successors(D_{k}^{(i)}) \}$
+		\State  $potentialRisks \gets \{ r |$
+		\Statex \hskip \algorithmicindent $r \cap N = \emptyset$
+		\Statex \hskip \algorithmicindent $\land \exists D_{k+1}^{(j)} \in successors \; \exists conjunction \in D_{k+1}^{(j)}.DNF:$
+		\Statex	\hskip \algorithmicindent \hskip \algorithmicindent  $r = conjunction \backslash R$
+		%\Statex \hskip \algorithmicindent \hskip \algorithmicindent$\land \forall conjunction' \in D_{k+1}^{(j)}.DNF: conjunction' \backslash R \supseteq conjunction \backslash R$
+		\Statex $\}$
+		
+		\For{$addedRisk \in \mathcal{P}(potentialRisks)$}
+			\State $deniedRisk \gets \bigcup\limits_{r \in potentialRisks} r \backslash addedRisk $
+			\State $R' \gets R \cup addedRisk$
+			\State $N' \gets N \cup deniedRisk$
+			
+			\State $filteredSuccessors \gets \{$
+			\Statex \hskip \algorithmicindent \hskip \algorithmicindent $D_{k+1}^{(j)} | D_{k+1}^{(j)} \in successors \; \exists conjunction \in D_{k+1}^{(j)}.DNF:$
+			\Statex \hskip \algorithmicindent \hskip \algorithmicindent \hskip \algorithmicindent $conjunction \backslash R' = \emptyset$
+			\Statex \hskip \algorithmicindent $\}$
+			
+			\For{$C_{k+1} \in ConnectedComponents(filteredSuccessors)$}
+				\State $edgeWeight \gets EdgeWeight(C_{k+1}, D_{k+1}, addedRisk)$
+				\State $edges.append(n(C_{k}, R, N), n(C_{k+1}, R', N'), edgeWeight)$
+			\EndFor
+		\EndFor
+		
+		\State \Return $edges$
+	\end{algorithmic}
+\end{algorithm}
+
+In our example, let's assume all soft collisions are equally bad. If planning fails for the initial driving corridor only colliding with $\triangle_C$, successive corridors with relaxed constraints need to be retrieved. Instead of choosing to relax $\triangle_A$ or $\triangle_B$ at random, it would be more optimal to explore the latter first, due to the larger resulting drivable area.
+
+Having reformulated the corridor extraction framework of Manzinger et al. \cite{manzinger} as a shortest path algorithm on implicit graphs, we believe these can be extended to model the trade-off between risk, in terms of collisions with soft obstacles, and other desired corridor properties such as accumulated drivable area size. A very early draft of our idea is formulated in algorithm \ref{alg:adjacent-nodes}. 
+
+Contrary to Manzinger et al., we now construct the connected components graph starting at the first step. Each graph node representing a connected component stores the risk taken when being used in a driving corridor. It is encoded as a set of obstacles (types) collided with. Similarly to the original algorithm, the successor drivable area rectangles of the component are first retrieved from the reachability graph. Next, for each of them, we compute the set of extra collisions to be accepted in order to satisfy at least one of its conjunctions, as contained in its DNF expression. The powerset of these, denoted $\mathcal{P}(potentialRisks)$, contains all possibilities to relax soft collision constraints and include successors of higher risk. By filtering the drivable area rectangles whose DNF expressions are satisfied by each possibility, or larger risk $R \cup addedRisk$, and retrieving their connected components as usual, the new nodes and edges are finally constructed. A combination of the drivable area lost metric discussed in section \ref{sec:driving-corridor-shortest-paths} and an additional collision cost can be used to compute the edge weights.
+
+\bigskip
+
+At this point, it becomes clear the combinatorics of the problem scale beyond tractability. To counteract this, we make a further simplification that a tactical decision can be made only once within a corridor. More specifically, by choosing to take a certain (or none) risk, as an instance of $addedRisk \in \mathcal{P}(potentialRisks)$, all other ones, as in $deniedRisk$, can be encoded as denied in the newly created connected component. These will then not be considered when computing any of its descendants. We believe this would greatly reduce the combinations in practice, where, among others, road boundaries limit the reachable area and thus perhaps the time steps and positions where two reachable sets of different collision levels can first meet. Setting higher costs on soft collisions can constrain the shortest path algorithm to search for collision-free corridors first, only exploring successively riskier paths when absolutely necessary. The further usage of an implicit graph representation can postpone much of the graph construction until needed.
+
+\bigskip
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[height=5cm]{./plots/future-work/sweep-line-segment-tree.png}
+	\caption{Sweep line algorithm for repartitioning drivable area rectangles \cite{lipski1980finding}}
+	\label{fig:sweep-line-repartition}
+\end{figure}
+
+\minisection{Repartitioning Drivable Area}
+
+To address the last open point, we believe the same sweep line algorithm proposed by Lipski et al. \cite{lipski1980finding} and used in CommonRoad-Reach \cite{creach} to repartition the drivable area, can be extended to handle soft obstacle collisions as illustrated in figure \ref{fig:obstacle-slalom}. We only roughly sketch the algorithm to present our idea, while we refer readers to the original work for further details. The method was designed to find the contour of a set of axis aligned rectangles, as exemplified in figure \ref{fig:sweep-line-repartition}, but can be similarly applied to compute a compact representation of their union.
+
+\bigskip
+
+A segment tree is employed to efficiently store the y-coordinates included in the union at each x-coordinate position. More specifically, the tree's root represents the interval between the smallest and largest y-coordinate of all rectangles. The left and right child of each node represent the corresponding halves of an interval. The depth of this tree is chosen to be able to represent the interval between the y-coordinates of any two rectangle's vertices.
+
+In order to repartition rectangles, their vertical edges are processed from left to right. A left or opening edge increments the counters of all segments it intersects, while a right edge decrements these. Whenever a segment's count of 0 is incremented, the corresponding x-coordinate is stored as its beginning. Decrementing a segment's count to 0 closes it, thereby yielding a rectangle with edges as determined by the segment, its x-coordinate beginning, and the current edge's x-coordinate. Rectangles resulting from the simultaneous closure of multiple neighboring segments with equal x-coordinate beginnings are merged.
+
+For example, the segment(s) $e_9$ intersects will be incremented and decremented a total of 4 times, beginning at $e_2$ and finally closed when processing $e_{9}$, creating one repartitioned rectangle with its y-coordinates defined by $e_9$ and x-coordinates by $e_2$ and $e_9$. Similarly, the segment(s) $e_5$ intersect will also be incremented and decremented 4 times, but in different order and thus yield two rectangles.
+
+\bigskip
+
+In essence, segments are employed to determine the opening and closure points, with respect to x-coordinates, of discretized y-coordinate slices. Overlapping rectangles each contribute to a segment being open, or reachable. A simple counter suffices to keep track of these. When adding soft obstacles, however, a segment can be reached with or without various collisions, as defined by the DNF expression of rectangles. So, roughly speaking, extra segment splits need to be made whenever these conditions change. Therefore, we propose replacing the counter with a dictionary, containing the counts of each conjunction. Thereby, when processing a left (right) edge of a rectangle, all conjunctions in its DNF expression will be incremented (decremented) in the segments it intersects. The degenerate case of all conjunctions for a segment being zero and some of them being incremented when processing an edge is handled as usual, by marking a new x-coordinate beginning. Otherwise, the event of at least one conjunction being decremented to or incremented from zero is handled as a simultaneous segment closure and opening. Thereby, a rectangle is created and a new x-coordinate beginning is marked.

@@ -13,7 +13,7 @@ When a vehicle is going around a corner, the inside and outside wheels trace out
 	% LICENSE: CC BY 4.0, see https://raw.org/about/
 \end{figure}
 
-% TODO: Not sure rear axle center point has anything to do with slip assumptions... Elaborate more on why rear/front as reference, why ackermann; Generally include intro to chapter;
+% TODO: Not sure rear axle center point has anything to do with slip assumptions... Elaborate more on why rear/front as reference, why ackermann; Generally include intro to chapter; -> https://tuprints.ulb.tu-darmstadt.de/21625/1/TIV3156370_accepted_version.pdf
 
 The vehicle dynamics we assume in this work contain two simplifications compared to the described geometry. First, we only model two wheels centered at the front and rear axle, which is often referred to as the single-track or bicycle model. Second, we ignore all slip angles, resulting in the kinematic single-track model. Using the rear axle center point as reference for planning, the angle can be assumed to be zero at low and generally neglected at high velocities \cite{gutjahr2016lateral}. The dynamics are non-holonomic and can thus be described only in terms of derivatives. Given the rear axle center point velocity $v^r$, the vehicle's orientation $\theta$ and the rear axle curvature $\kappa^r = \frac{1}{R^r}$ ($R^r=r$ in figure), the forward kinematics are described by \eqref{eq:kinematic-single-track}, with the position given in $(x, y)$ coordinates.
 
@@ -401,7 +401,7 @@ Lastly, note that, in practice, the drivable area sets extracted by the reachabi
 	\label{fig:drivable-area-and-corridors-on-scenarios}
 \end{figure}
 
-\subsubsection{Algorithm}
+\subsubsection{Algorithm}\label{sec:driving-corridor-shortest-paths}
 Let's begin by elaborating the construction of the connected components graph implicitly defined by the driving corridor definitions. Starting from the drivable area at the last step, the connected components are identified. In the case of lateral corridors, the rectangles not containing the planned longitudinal position are first excluded. These components form the roots of the graph. For each node, all rectangles at the previous step that can reach any one of the node's rectangles are retrieved from the reachability graph $\mathcal{G}$. In the case of lateral corridors, these are filtered to the ones including the planned positions. Lastly, these rectangles are grouped into connected components, forming the child nodes. The process is repeated on child nodes recursively to construct the entire graph.
 
 The number of corridors in this graph can be quite large. Imagine a slalom scenario, where $n$ obstacles can be passed on both sides. There are then up to $2^n$ lateral corridors. Since it's infeasible to explore them all, our goal would be to extract the most optimal ones according to some metric. As the corridors are used to determine the optimization problem constraints, it makes sense to optimize for the largest accumulated drivable area, hopefully resulting in more loose constraints.
