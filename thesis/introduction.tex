@@ -63,7 +63,7 @@ Systems build from a collection of nodes can be defined in so called launch file
 A great number of open-source packages were made available to the community. Rviz is the de facto standard 3D visualization tool, capable of displaying common data such as axes, points and lines, but also open for extension. To visualize reachable sets and driving corridors, we additionally used the \textit{jsk\_recognition} package \footnote{\url{https://github.com/jsk-ros-pkg/jsk_recognition}}. The \textit{dynamic\_reconfigure} \footnote{\url{http://wiki.ros.org/dynamic_reconfigure}} package allows implementation parameters to be modified during an experiment. The current set of parameters can be easily exported, which we employed to ensure our experiments are reproducible.
 
 \subsubsection{Related Work on Trajectory Planning}
-\paragraph{On Modular Architecture}
+\minisection{On Modular Architecture}
 Many variations of the modular architecture described in the previous section, and thereby of the planning task's scope, exist.
 
 Model Predictive Control (MPC) \cite{garcia1989model} is a fundamental control methodology with broad applications reaching way beyond the general field of robotics. Given a locally good, not necessarily exact, model of the physical system's state evolution under control, the task is to find an optimal sequence of inputs over a finite time horizon. While these are applied, the optimization problem is resolved, taking into account the observed state evolution and finding a corresponding new optimal sequence, thereby closing the loop. Trajectory tracking is one popular application of MPC, replacing the control loop of the existing architecture \cite{paden2016survey}.  Contrary to a PID controller with a desired steering angle derived, for example, from pure pursuit, MPC is able to account for the future trajectory evolution and concrete vehicle dynamics. More interestingly, the framework has been applied to fuse the planning and control tasks \cite{paden2016survey}.
@@ -78,7 +78,7 @@ So far we only discussed alternative architectures fusing certain components. On
 
 \bigskip
 
-\paragraph{Sub-architecture}
+\minisection{Sub-architecture}
 % Based also on Gonzalez 2015; More recent and perhaps slightly better overview
 Yurtsever et al. \cite{yurtsever2020survey} divide classical motion planning algorithms into four groups.
 
@@ -92,8 +92,7 @@ Optimization based methods aim to minimize a constrained cost function. Thereby,
 
 We argue the most popular examples within these families should be viewed less as complete planning methods, but more like building blocks of a yet another modular sub-architecture. Planners often combine techniques from various fields, making their study hard for newcomers. For their discretization based method discussed above, Werling et al. \cite{werling2010optimal} use control theory to argue their choice of quintic polynomials, with the method fitting these perhaps also falling under the family of interpolating curve algorithms as by Yurtsever et al. \cite{yurtsever2020survey}. We focused our attention on one particular trajectory planning framework, hoping to extend it in a useful way, as described next. We outline some possible variations of it, while admitting the existence of completely different ones, whose exploration was unfortunately beyond the scope of our work.
 
-\paragraph{Driving Corridor Extraction Framework}
-
+\minisection{Driving Corridor Extraction Framework}
 An interesting take on such a sub-architecture is the work of Manzinger et al. \cite{manzinger}, separating the trajectory planning task in three main components. All states feasibly reachable from the initial configuration within the planning horizon are retrieved by a reachability analysis algorithm proposed by Söntges and Alhoff \cite{sontges2017computing}. Longitudinal and lateral driving corridors are then extracted from these states. The corridors represent tactical decisions, such as whether to follow or overtake a leading vehicle, in terms of convex collision-avoidance constraints. Finally, the longitudinal and lateral motion are planned separately by an optimization based method described by Pek and Althoff \cite{pek2018computationally}. We first outline some possible variations thereof, elaborating on our decision to investigate this exact method in our work next.
 
 \bigskip
@@ -110,7 +109,6 @@ Reachability analysis is a general concept concerned with the possible evolution
 The chosen motion planning framework attempts to avoid collision with all obstacles, failing to produce a trajectory whenever that is not possible. We believe the reachability analysis method can be extended to model obstacles of different severity. Thereby, certain soft obstacles such as pot holes can be avoided whenever possible, but not at all costs. A natural extension of the idea is an attempt to optimize for low-risk trajectories. Risk-aware planning usually refers to modeling ego vehicle position and obstacle prediction uncertainties \cite{yurtsever2020survey}. Nyberg \cite{nyberg2021risk} provide a good overview of current challenges and propose a trajectory risk measure based on the expected severity of a safety violation under uncertainty. Their planner does not directly optimize risk, but rather picks a risk optimal trajectory from a set of alternatives. The authors point out real-time methods considering all possible states of distribution remain a challenge \cite{nyberg2021risk}. A further, not discussed aspect, is the ego vehicle behavior being likely to influence others. We were thus willing to explore whether certain common dangerous regions, such as following a vehicle too closely or crossing into the opposite lane, could not be integrated as soft obstacles in an attempt to optimize risk efficiently and at what point in terms of number of such obstacles this becomes unfeasible. We have outlined our idea in section \ref{sec:soft-obstacles}, while unfortunately not being able to carry out the implementation in this work. It was, however, the main reason for choosing the framework.
 
 \subsection{Contributions}
-
 Our main contribution is the implementation and evaluation of a trajectory planner based on reachability analysis and convex optimization as proposed by Manzinger et al. \cite{manzinger} in the existing infrastructure of FU Berlin.
 
 \bigskip

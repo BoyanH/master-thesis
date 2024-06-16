@@ -5,7 +5,13 @@
 	\input{./titlepage.tex}
 	
 	\begin{abstract}
-		To be abstracted...
+		We implement an existing trajectory planning method in the modular automated vehicle infrastructure of FU Berlin. Set based reachability analysis is employed to compute the temporal positions reachable in a collision-free manner under relaxed kinematic constraints. Driving corridors, expressing tactical decisions such as whether to overtake or follow a leading vehicle, are extracted therefrom. Convex optimization problems are solved to plan the longitudinal and thereby constrained lateral motion under stricter, yet again relaxed, kinematic constraints. Finally, the planned trajectory in the form of a temporal sequence of ego vehicle configurations is constructed, while a separate component is responsible for controlling the vehicle along it.
+		
+		A set of hand-crafted traffic scenarios is used to evaluate the method in simulation, showing its capability of finding narrow passages and smooth trajectories contained within in real time, in line with previous work. However, we also report some issues that need to be addressed for the successful deployment of the method in production. As a significant side product of our work, support for an open scenario definition format was added to our infrastructure. We conclude this thesis with a, to the best of our knowledge, novel proposal for incorporating risk in the method, while its implementation was unfortunately not carried out.
+		
+		%We implement an existing trajectory planning method in the modular automated vehicle infrastructure of FU Berlin. Separate components are responsible for map based localization, finding a lane route towards the desired goal destination, detection of obstacles and prediction of their motion within the planning horizon, as well as providing steering, throttle and brake commands to control the vehicle along the planned trajectory. What's left for our method is creating this trajectory in the form of a temporal sequence of ego vehicle configurations. To be able to react to the rapidly changing environment, new plans are successively created based on the latest available information with a target frequency of 10Hz.
+		
+		%Set based reachability analysis is employed to compute the temporal positions reachable in a collision-free manner under relaxed kinematic constraints. Driving corridors, expressing tactical decisions such as whether to overtake or follow a leading vehicle, are extracted therefrom. Convex optimization problems are solved to plan the longitudinal and thereby constrained lateral motion under stricter yet again relaxed kinematic constraints. Finally, the planned trajectory in the form of a temporal sequence of ego vehicle configurations is constructed, while a separate component is responsible for controlling the vehicle along it.
 	\end{abstract}
 	
 	\newpage
@@ -38,10 +44,10 @@
 	\section{Evaluation}\label{sec:evaluation}
 	\input{./evaluation.tex}
 	
-	\section{Conclusion} \label{sec:conclusion}
-	\input{./conclusion.tex}
+	%\section{Conclusion} \label{sec:conclusion}
+	%\input{./conclusion.tex}
 	
-	\section{Future Work} \label{sec:future-work}
+	\section{Conclusion \& Future Work} \label{sec:future-work}
 	\input{./future-work.tex}
 	
 	\section*{Acknowledgments}	
