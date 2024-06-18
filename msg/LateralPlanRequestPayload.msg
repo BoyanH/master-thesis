@@ -5,6 +5,9 @@ int64 T
 # Discrete time step size in seconds
 float64 dt
 
+# Last plan
+float64[] d_prev
+
 # Longitudinal plan
 float64[] velocities
 float64[] accelerations
