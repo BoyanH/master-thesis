@@ -111,6 +111,16 @@ LateralPlan LQOptimizationPlanner::planLaterally(
     req.T = config_planning.steps_computation;
     req.dt = config_planning.dt;
 
+    size_t max_elapsed_expected = 2;
+    auto elapsed_steps = (parameters.start->header.stamp - last_plan_stamp).toSec() / req.dt;
+    auto interpolation_factor = elapsed_steps / static_cast<double>(max_elapsed_expected);
+    auto & last_positions = last_plan.response.payload.positions;
+    for (size_t i = 0; i + max_elapsed_expected < last_positions.size(); i++) {
+        auto position = last_positions.at(i) * (1 - interpolation_factor) +
+                        last_positions.at(i + max_elapsed_expected) * interpolation_factor;
+        req.d_prev.emplace_back(position);
+    }
+
     auto & ego_config = analysis.reach_config->vehicle().ego;
     auto wheelbase_length = ego_config.wheelbase;
     auto a_lat_max = analysis.reach_config->vehicle().ego.a_lat_max;
@@ -203,6 +213,8 @@ LateralPlan LQOptimizationPlanner::planLaterally(
         ROS_ERROR("Lateral plan infeasible");
     }
 
+    last_plan = lateral_plan;
+    last_plan_stamp = parameters.start->header.stamp;
     return lateral_plan;
 }
 

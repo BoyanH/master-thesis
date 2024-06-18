@@ -50,6 +50,9 @@ class LateralPlannerCosts:
     # Slack variables cost
     w_slack: float = 1000
 
+    # Consistency (lateral deviation) cost
+    w_c: float = 1
+
 
 class LateralPlanner:
     def __init__(
@@ -121,6 +124,12 @@ class LateralPlanner:
         p.Q_sqrt_dot_x_target.value = p.Q_sqrt.value @ x_target
         p.F_sqrt_dot_x_target.value = p.F_sqrt.value @ x_target[:, -1]
 
+        consistency_target = np.array([[
+            req.d_prev[i] if len(req.d_prev) > i else 0
+            for i in range(self.T)
+        ]])
+        p.C_sqrt_dot_x_target.value = p.C_sqrt.value @ consistency_target
+
         # Set system state matrix parameters
         dynamics = self._dynamics_calculator.compute(
             # We don't care about the final longitudinal state,
@@ -146,7 +155,7 @@ class LateralPlanner:
         self._problem.solve(
             solver='ECOS',
             enforce_dpp=True,
-            verbose=False,
+            verbose=True,
         )
 
         if not self._problem.status.startswith('optimal'):
@@ -208,6 +217,8 @@ class LateralPlanner:
             cost += cp.sum_squares(p.Q_sqrt @ v.x[:, t+1] - p.Q_sqrt_dot_x_target[:, t])
             cost += cp.sum_squares(p.R_sqrt @ v.u[:, t])
 
+            cost += cp.sum_squares(p.C_sqrt @ v.x[:1, t+1] - p.C_sqrt_dot_x_target[:, t])
+
         # costs for slack variables
         cost += cp.sum_squares(p.S_sqrt @ v.s)
 
@@ -231,6 +242,7 @@ class LateralPlanner:
         ])
         self._params.R_sqrt.value = self._get_cost_matrix_root([costs.w_u])
         self._params.S_sqrt.value = self._get_cost_matrix_root([costs.w_slack])
+        self._params.C_sqrt.value = self._get_cost_matrix_root([costs.w_c])
 
     @classmethod
     def _get_continuous_orientations(
@@ -333,11 +345,13 @@ class _OptimizationProblemParameters:
         self.Q_sqrt = cp.Parameter((n, n))  # state costs
         self.F_sqrt = cp.Parameter((n, n))  # final state costs
         self.R_sqrt = cp.Parameter((m, m))  # input costs
+        self.C_sqrt = cp.Parameter((1, 1))  # consistency (position) costs
         # Parameter multiplications is not affine and thus not DPP-conform
         # But we can use a parameter for the result of the product
         # Q(x-x_t) = Qx - Qx_t
         self.Q_sqrt_dot_x_target = cp.Parameter((n, T))
         self.F_sqrt_dot_x_target = cp.Parameter(n)
+        self.C_sqrt_dot_x_target = cp.Parameter((1, T))
         # Slack costs
         self.S_sqrt = cp.Parameter((s, s))
 

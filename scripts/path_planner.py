@@ -55,6 +55,7 @@ class PathPlanner:
             fw_d_kappa=config['lat_fw_d_kappa'],
             w_u=config['lat_w_u'],
             w_slack=config['lat_w_slack'],
+            w_c=config['lat_w_c'],
         )
         self.lateral_slack_duration = config['lat_slack_duration']
 

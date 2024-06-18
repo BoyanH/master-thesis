@@ -82,5 +82,8 @@ class LQOptimizationPlanner {
 
     static double getMaxReachNodeValueByKey(reach::ReachNodeList nodes,
                                             const std::function<double(const reach::ReachNodePtr &)> & key);
+
+    LateralPlan last_plan;
+    ros::Time last_plan_stamp;
 };
 }  // namespace fub_reachability_based_planner::planning
