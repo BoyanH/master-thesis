@@ -4,6 +4,7 @@
 #include <fub_reachability_based_planner/LongitudinalPlan.h>
 #include <fub_reachability_based_planner/ReachabilityBasedPlannerConfig.h>
 #include <fub_trajectory_planner/TrajectoryPlanner.h>
+#include <tf2/LinearMath/Vector3.h>
 #include "fub_reachability_based_planner/LateralPlanResponse.h"
 #include "fub_reachability_based_planner/LongitudinalPlanResponse.h"
 
@@ -66,11 +67,11 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
      *
      * Assigns the extracted corridors to the reachability analysis, so they can be visualized.
      */
-    fub_trajectory_msgs::TrajectoryPtr planViaReachabilityAnalysis(
+    std::tuple<fub_trajectory_msgs::TrajectoryPtr, std::vector<tf2::Vector3>> planViaReachabilityAnalysis(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         reachability::ReachabilityAnalysis & analysis);
 
-    static fub_trajectory_msgs::TrajectoryPtr createTrajectory(
+    static std::tuple<fub_trajectory_msgs::TrajectoryPtr, std::vector<tf2::Vector3>> createTrajectory(
         const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
         const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlan & lon_plan,
         const LateralPlan & lat_plan);
@@ -118,5 +119,8 @@ class ReachabilityBasedPlanner : public fub_trajectory_planner::TrajectoryPlanne
 
     /// publisher for /analytics/planning_step used for evaluation
     ros::Publisher pub_planning_step_;
+
+    /// store last trajectory to feed back as reference path
+    std::vector<tf2::Vector3> last_rear_axle_plan;
 };
 }  // namespace fub_reachability_based_planner
