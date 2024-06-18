@@ -37,7 +37,8 @@ void ReachabilityAnalyser::setConfig(ReachabilityBasedPlannerConfig & config) {
 
 ReachabilityAnalysis ReachabilityAnalyser::compute(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-    const fub_trajectory_planner::TrajectoryPlannerConfig & base_config) {
+    const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+    const std::vector<tf2::Vector3> & last_trajectory) {
     reachability::ReachabilityAnalysis analysis;
 
     setCommonRoadReachConfig(base_config, parameters.start, parameters.accel);
@@ -46,11 +47,20 @@ ReachabilityAnalysis ReachabilityAnalyser::compute(
     auto initial_lane = getInitialLane(parameters, rear_axle_position);
     auto route_segments = getRouteSegmentsIncludingInitialLane(parameters, initial_lane);
 
-    if (!last_reference_path_  || !config_.freeze_reference_path) {
+    if (config_.freeze_reference_path && last_reference_path_) {
+        analysis.reference_path = last_reference_path_;
+    }
+    else if (config_.feed_back_trajectory_as_reference && !last_trajectory.empty()) {
+        last_reference_path_ = std::make_shared<geometry::EigenPolyline>(
+            createReferencePath(last_trajectory, config_.reference_path_resolution));
+        analysis.reference_path = last_reference_path_;
+    }
+    else {
         last_reference_path_ = std::make_shared<geometry::EigenPolyline>(
             createReferencePath(initial_lane, route_segments, parameters.map, config_.reference_path_resolution));
+        analysis.reference_path = last_reference_path_;
     }
-    analysis.reference_path = last_reference_path_;
+
     analysis.coordinate_system = std::make_shared<geometry::CurvilinearCoordinateSystem>(
         *analysis.reference_path
     );
@@ -178,6 +188,41 @@ geometry::EigenPolyline ReachabilityAnalyser::createReferencePath(
     }
 
     return reference_path;
+}
+
+geometry::EigenPolyline ReachabilityAnalyser::createReferencePath(const std::vector<tf2::Vector3> & last_trajectory,
+                                                                  double resolution) {
+    geometry::EigenPolyline reference_path;
+
+    auto back_gradient = (last_trajectory.at(0) - last_trajectory.at(1)).normalized();
+    auto first_point = last_trajectory.at(0) + 10 * back_gradient;
+    reference_path.emplace_back(toEigen(first_point));
+
+
+    for (auto & point : last_trajectory) {
+        Eigen::Vector2d reference_path_point = toEigen(point);
+
+        if (reference_path.empty() || point == last_trajectory.back() ||
+            (reference_path.back() - reference_path_point).norm() >= resolution) {
+            reference_path.emplace_back(reference_path_point);
+        }
+    }
+
+    auto front_gradient =
+        (last_trajectory.at(last_trajectory.size() - 1) - last_trajectory.at(last_trajectory.size() - 2)).normalized();
+    auto last_point = last_trajectory.at(last_trajectory.size() - 1) + 10 * front_gradient;
+    reference_path.emplace_back(toEigen(last_point));
+
+    return reference_path;
+}
+
+Eigen::Vector2d ReachabilityAnalyser::toEigen(const tf2::Vector3 & vector) {
+    Eigen::Vector2d eigen;
+
+    eigen[0] = vector.x();
+    eigen[1] = vector.y();
+
+    return eigen;
 }
 
 fub_atlas_tools::ConstLanePtr ReachabilityAnalyser::getInitialLane(

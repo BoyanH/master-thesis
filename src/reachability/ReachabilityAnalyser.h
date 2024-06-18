@@ -39,7 +39,8 @@ class ReachabilityAnalyser {
     virtual ~ReachabilityAnalyser();
 
     ReachabilityAnalysis compute(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-                                 const fub_trajectory_planner::TrajectoryPlannerConfig & base_config);
+                                 const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+                                 const std::vector<tf2::Vector3> & last_trajectory);
 
     void setConfig(ReachabilityBasedPlannerConfig & config);
 
@@ -57,11 +58,21 @@ class ReachabilityAnalyser {
 
     /**
      * @return a reference path for the planning problem as expected by CommonRoad Reach
+     *         created from lane route
      */
     static geometry::EigenPolyline createReferencePath(
         const autonomos::atlas::ConstLanePtr & initial_lane,
         const std::vector<autonomos_navigation_msgs::RouteSegment> & segments,
         const std::shared_ptr<autonomos::atlas::Atlas const> & map, double resolution);
+
+    /**
+     * @return a reference path for the planning problem as expected by CommonRoad Reach,
+     *         created from last trajectory
+     */
+    static geometry::EigenPolyline createReferencePath(const std::vector<tf2::Vector3> & last_trajectory,
+                                                       double resolution);
+
+    static Eigen::Vector2d toEigen(const tf2::Vector3 & vector);
 
     /**
      * @return the closest lane to the start position in the planning problem

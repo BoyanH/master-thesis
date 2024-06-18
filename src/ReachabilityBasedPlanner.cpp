@@ -107,7 +107,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
         ROS_INFO("Started reachability analysis...");
         auto analysis_start_stamp = ros::WallTime::now().toNSec();
         analysis = std::make_shared<reachability::ReachabilityAnalysis>(
-            reachability_analyser->compute(parameters, base_config_));
+            reachability_analyser->compute(parameters, base_config_, last_rear_axle_plan));
         analysis->start_stamp = analysis_start_stamp;
         analysis->end_stamp = ros::WallTime::now().toNSec();
         ROS_INFO("Completed reachability analysis.");
@@ -120,7 +120,9 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     // and using them as constraints in a convex optimization problem.
     fub_trajectory_msgs::TrajectoryPtr trajectory;
     try {
-        trajectory = planViaReachabilityAnalysis(parameters, *analysis);
+        auto plan = planViaReachabilityAnalysis(parameters, *analysis);
+        trajectory = std::get<0>(plan);
+        last_rear_axle_plan = std::get<1>(plan);
     } catch (std::exception & ex) {
         publishPlanningStep(*parameters.start);
         ROS_ERROR("Path planning via reachability analysis failed: %s", ex.what());
@@ -131,7 +133,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::plan(
     return trajectory;
 }
 
-fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachabilityAnalysis(
+std::tuple<fub_trajectory_msgs::TrajectoryPtr, std::vector<tf2::Vector3>> ReachabilityBasedPlanner::planViaReachabilityAnalysis(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     reachability::ReachabilityAnalysis & analysis) {
     int remaining_corridors = config_.max_corridors;
@@ -161,9 +163,9 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
             lat_plan = planner->planLaterally(lon_plan_response, parameters, config_, analysis);
             ROS_INFO("Planned laterally.");
             if (lat_plan.response.success) {
-                auto trajectory = createTrajectory(parameters, analysis, lon_plan, lat_plan);
+                auto [trajectory, rearAxlePositions] = createTrajectory(parameters, analysis, lon_plan, lat_plan);
                 publishPlanningStep(*parameters.start, analysis, *trajectory, lon_plan, lat_plan);
-                return trajectory;
+                return {trajectory, rearAxlePositions};
             }
 
             if (remaining_corridors <= 0) {
@@ -177,7 +179,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
     return {};
 }
 
-fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
+std::tuple<fub_trajectory_msgs::TrajectoryPtr, std::vector<tf2::Vector3>> ReachabilityBasedPlanner::createTrajectory(
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     const reachability::ReachabilityAnalysis & analysis, const LongitudinalPlan & lon_plan,
     const LateralPlan & lat_plan) {
@@ -207,7 +209,9 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     trajectory_msg->trajectory.emplace_back(start_position);
     fub_trajectory_msgs::TrajectoryPoint & last_point = start_position;
 
-    for (size_t idx = 1; idx < lon_plan_response.positions.size(); idx++) {
+    std::vector<tf2::Vector3> rear_axle_positions;
+
+    for (size_t idx = 0; idx < lon_plan_response.positions.size(); idx++) {
         fub_trajectory_msgs::TrajectoryPoint point;
 
         // Set orientation from lateral plan
@@ -225,6 +229,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
             auto position = analysis.coordinate_system->convertToCartesianCoords(lon_position, lat_position);
             rear_axle_position.setX(position.x());
             rear_axle_position.setY(position.y());
+            rear_axle_positions.emplace_back(rear_axle_position);
         } catch (std::invalid_argument & e) {
             if (trajectory_msg->trajectory.empty()) {
                 ROS_WARN("Perhaps first points are outside of projection domain...");
@@ -233,6 +238,10 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
                 ROS_WARN("Reached coordinate system boundary. Skipping last trajectory positions. %s", e.what());
                 break;
             }
+        }
+
+        if (idx == 0) {
+            continue;
         }
 
         // Determine the front axle position given the planned rear axle position.
@@ -266,7 +275,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::createTrajectory(
     }
 
     ROS_INFO("Returning trajectory with size %zu", trajectory_msg->trajectory.size());
-    return trajectory_msg;
+    return {trajectory_msg, rear_axle_positions};
 }
 
 geometry_msgs::Twist ReachabilityBasedPlanner::getVelocity(const geometry_msgs::Pose & previous,
