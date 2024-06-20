@@ -4,7 +4,7 @@
 
 # #steps = trajectory_duration / trajectory_step_duratition
 # used to configure reach_config.planning.steps_computation
-trajectory_duration: 5.0
+trajectory_duration: 8.0
 # used to configure reach_config.plannin.dt
 trajectory_step_duratition: 0.1
 
@@ -15,7 +15,7 @@ constant_speed_limit: 17.0
 max_longitudinal_acceleration: 1.5
 # Used to configure reach_config.vehicle.ego.a_lat_max
 # and              -reach_config.vehicle.ego.a_lat_min
-max_centrifugal_acceleration: 2.0
+max_centrifugal_acceleration: 10.0
 
 # Used to configure -reach_config.vehicle.ego.a_lon_min
 soft_brake_acc_const: 4.0

@@ -2,8 +2,7 @@
 steering_lookahead_time: 0.5
 steering_min_lookahead_dist: 0.1
 
-# More stable for proof of concept, but naturally suboptimal,
-# as it increases the planner's time to react.
-# Path following needs to be more precise,
-# issues with curvature influencing planned velocities need to be resolved
-velocity_lookahead_time: 3.0
+# Good value if ignoring initial acceleration
+# Otherwise, at least 3.0 needed with current
+# optimization based planner due to smooth changes of acceleration
+velocity_lookahead_time: 0.5
