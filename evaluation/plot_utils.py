@@ -132,6 +132,31 @@ class Experiment:
 
         plt.legend(fontsize=15).set_zorder(99)
 
+    def plot_velocity_and_derivatives(self, timestep: int):
+        self._assert_planning_steps()
+
+        step = self.planning_steps[timestep]
+        time = timestep*self.dt + np.arange(self.T+1)*self.dt
+        dynamics = step.longitudinal_plan_response
+        constraints = step.longitudinal_plan_request
+
+        plt.xlabel('time [s]')
+
+        # Velocity
+        plt.plot(time, dynamics.velocities, label='velocity [$m/s$]')
+
+        v_target = np.repeat(constraints.v_ref, self.T+1)
+        plt.plot(time, v_target, label='target velocity [$m/s$]', linestyle=':')
+
+        # Acceleration
+        plt.plot(time, dynamics.accelerations, label='acceleration [$m/s^2$]', linestyle='--')
+
+        # Jerk
+        plt.plot(time, dynamics.jerks, label='jerk [$m/s^3$]', linestyle='-.')
+
+        plt.legend()
+        plt.show()
+
     def plot_lon_plan(self, timestep: int):
         """
         Plots the constraints and solution of the
@@ -153,7 +178,7 @@ class Experiment:
         # Plan
         plt.plot(time, dynamics.positions, label='planned')
         plt.xlabel('time [s]')
-        plt.ylabel(r'position $\zeta$ [$m$]')
+        plt.ylabel(r'longitudinal position [$m$]')
 
         # Constraints
         s_max = [s.max for s in constraints.s]
@@ -234,6 +259,29 @@ class Experiment:
 
         plt.show()
 
+    def plot_curvature_and_derivatives(self, timestep: int):
+        """
+        Plots the constraints and solution of the
+        lateral planning problem.
+        """
+        self._assert_planning_steps()
+
+        step = self.planning_steps[timestep]
+        time = timestep*self.dt + np.arange(self.T+1)*self.dt
+        constraints = step.lateral_plan_request
+        dynamics = step.lateral_plan_response
+
+        plt.xlabel('time [s]')
+
+        # Curvature
+        plt.plot(time, dynamics.curvatures, label=r'curvature $\kappa$ [$\frac{1}{m}$]')
+
+        # Curvature rate
+        plt.plot(time, dynamics.d_curvatures, label=r'curvature rate $\dot{\kappa}$ [$\frac{1}{m s}$]', linestyle='--')
+
+        plt.legend()
+        plt.show()
+
     def plot_lat_plan(self, timestep: int):
         """
         Plots the constraints and solution of the
@@ -252,7 +300,7 @@ class Experiment:
         # Plan
         plt.plot(time, dynamics.positions, label='planned')
         plt.xlabel('time [s]')
-        plt.ylabel(r'lateral position $\eta$ [$m$]')
+        plt.ylabel(r'lateral position [$m$]')
 
         # Constraints
         d_max = [d.max for d in constraints.d]
@@ -315,7 +363,7 @@ class Experiment:
         ################
         # Curvature rate rate
 
-        plt.plot(time, dynamics.d_curvatures, label='planned')
+        plt.plot(time[:-1], dynamics.dd_curvatures, label='planned')
         plt.xlabel('time [s]')
         plt.ylabel(r'curvature rate rate $\ddot{\kappa}$ [$\frac{1}{m s^2}$]')
 
