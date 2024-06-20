@@ -1,13 +1,13 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<commonRoad timeStepSize="0.1" commonRoadVersion="2020a" author="Boyan Hristov" affiliation="Freie Universitaet Berlin, Germany" source="DEU_01straightahead-1_1_T-1.xml" benchmarkID="DEU_01straightahead-1_1_T-1" date="2023-07-17">
+<commonRoad timeStepSize="0.1" commonRoadVersion="2020a" author="Boyan Hristov" affiliation="Freie Universitaet Berlin, Germany" source="DEU_01straightahead-1_1_T-1.xml" benchmarkID="DEU_01straightahead-1_1_T-1" date="2024-06-20">
   <location>
     <geoNameId>-999</geoNameId>
     <gpsLatitude>999.0</gpsLatitude>
     <gpsLongitude>999.0</gpsLongitude>
   </location>
   <scenarioTags>
-    <single_lane/>
     <lane_following/>
+    <single_lane/>
     <no_oncoming_traffic/>
   </scenarioTags>
   <lanelet id="4">
@@ -865,6 +865,350 @@
       <lineMarking>solid</lineMarking>
     </rightBound>
     <predecessor ref="4"/>
+    <successor ref="7"/>
+    <laneletType>unknown</laneletType>
+    <trafficSignRef ref="6"/>
+  </lanelet>
+  <lanelet id="7">
+    <leftBound>
+      <point>
+        <x>50.0</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>50.5263</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>51.0526</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>51.5789</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>52.1052</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>52.6315</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>53.1578</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>53.6842</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>54.2105</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>54.7368</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>55.2631</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>55.7894</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>56.3157</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>56.8421</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>57.3684</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>57.8947</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>58.421</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>58.9473</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>59.4736</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>60.0</x>
+        <y>1.5</y>
+      </point>
+      <lineMarking>solid</lineMarking>
+    </leftBound>
+    <rightBound>
+      <point>
+        <x>50.0</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>50.5263</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>51.0526</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>51.5789</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>52.1052</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>52.6315</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>53.1578</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>53.6842</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>54.2105</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>54.7368</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>55.2631</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>55.7894</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>56.3157</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>56.8421</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>57.3684</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>57.8947</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>58.421</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>58.9473</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>59.4736</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>60.0</x>
+        <y>-1.5</y>
+      </point>
+      <lineMarking>solid</lineMarking>
+    </rightBound>
+    <predecessor ref="5"/>
+    <successor ref="8"/>
+    <laneletType>unknown</laneletType>
+    <trafficSignRef ref="6"/>
+  </lanelet>
+  <lanelet id="8">
+    <leftBound>
+      <point>
+        <x>60.0</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>60.5263</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>61.0526</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>61.5789</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>62.1052</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>62.6315</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>63.1578</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>63.6842</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>64.2105</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>64.7368</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>65.2631</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>65.7894</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>66.3156</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>66.8421</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>67.3684</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>67.8947</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>68.4209</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>68.9473</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>69.4736</x>
+        <y>1.5</y>
+      </point>
+      <point>
+        <x>70.0</x>
+        <y>1.5</y>
+      </point>
+      <lineMarking>solid</lineMarking>
+    </leftBound>
+    <rightBound>
+      <point>
+        <x>60.0</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>60.5263</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>61.0526</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>61.5789</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>62.1052</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>62.6315</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>63.1578</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>63.6842</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>64.2105</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>64.7368</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>65.2631</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>65.7894</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>66.3156</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>66.8421</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>67.3684</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>67.8947</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>68.4209</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>68.9473</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>69.4736</x>
+        <y>-1.5</y>
+      </point>
+      <point>
+        <x>70.0</x>
+        <y>-1.5</y>
+      </point>
+      <lineMarking>solid</lineMarking>
+    </rightBound>
+    <predecessor ref="7"/>
     <laneletType>unknown</laneletType>
     <trafficSignRef ref="6"/>
   </lanelet>
@@ -919,7 +1263,7 @@
           <width>3</width>
           <orientation>0.0</orientation>
           <center>
-            <x>45.2631</x>
+            <x>65.2631</x>
             <y>0.0</y>
           </center>
         </rectangle>
@@ -972,7 +1316,7 @@
           <width>3</width>
           <orientation>0.0</orientation>
           <center>
-            <x>45.2631</x>
+            <x>65.2631</x>
             <y>0.0</y>
           </center>
         </rectangle>
