@@ -10,7 +10,7 @@ trajectory_step_duratition: 0.1
 
 # maximum vehicle velocity,
 # used to configure reach_config.vehicle.ego.v_lon_max
-constant_speed_limit: 17.0
+constant_speed_limit: 25.0
 # used to configure reach_config.vehicle.ego.a_lon_max
 max_longitudinal_acceleration: 1.5
 # Used to configure reach_config.vehicle.ego.a_lat_max

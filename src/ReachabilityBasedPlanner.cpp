@@ -158,7 +158,7 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
             analysis.lat_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lat_corridor);
             remaining_corridors--;
 
-            lat_plan = planner->planLaterally(lon_plan_response, parameters, config_, analysis);
+            lat_plan = planner->planLaterally(lon_plan_response, parameters, base_config_, config_, analysis);
             ROS_INFO("Planned laterally.");
             if (lat_plan.response.success) {
                 auto trajectory = createTrajectory(parameters, analysis, lon_plan, lat_plan);

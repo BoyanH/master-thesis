@@ -34,11 +34,12 @@ vehicle:
     # Don't drive backwards.
     v_lon_min: 0.0
     # Maximum velocity reachable (or desirable) by vehicle.
+    # Taken from constant_speed_limit config
     v_lon_max: 17.0
 
-    # TODO: What are good values for these?
-    # These are the default values in CommonRoad
+    # Overwritten from ReachabilityBasedPlanner.cfg
     a_lat_min: -2.0
     a_lat_max: 2.0
+
     v_lat_min: -4.0
     v_lat_max: 4.0

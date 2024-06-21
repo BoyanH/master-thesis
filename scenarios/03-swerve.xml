@@ -2547,4 +2547,57 @@
       </velocity>
     </goalState>
   </planningProblem>
+  <planningProblem id="2">
+    <initialState>
+      <time>
+        <exact>0</exact>
+      </time>
+      <position>
+        <point>
+          <x>5.2631</x>
+          <y>0.0</y>
+        </point>
+      </position>
+      <orientation>
+        <exact>0.0</exact>
+      </orientation>
+      <velocity>
+        <exact>17.0</exact>
+      </velocity>
+      <acceleration>
+        <exact>0.0</exact>
+      </acceleration>
+      <yawRate>
+        <exact>0.0</exact>
+      </yawRate>
+      <slipAngle>
+        <exact>0.0</exact>
+      </slipAngle>
+    </initialState>
+    <goalState>
+      <time>
+        <intervalStart>0</intervalStart>
+        <intervalEnd>100</intervalEnd>
+      </time>
+      <position>
+        <rectangle>
+          <length>6</length>
+          <width>3</width>
+          <orientation>0.0</orientation>
+          <center>
+            <x>65.2631</x>
+            <y>0.0</y>
+          </center>
+        </rectangle>
+      </position>
+      <orientation>
+        <intervalStart>-0.0872</intervalStart>
+        <intervalEnd>0.0872</intervalEnd>
+      </orientation>
+      <velocity>
+        <intervalStart>0.0</intervalStart>
+        <intervalEnd>1.0</intervalEnd>
+      </velocity>
+    </goalState>
+  </planningProblem>
 </commonRoad>

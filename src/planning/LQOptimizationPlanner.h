@@ -46,11 +46,10 @@ class LQOptimizationPlanner {
      * used to compute the reference velocity, there should be enough room for a
      * feasible lateral plan.
      */
-    LongitudinalPlan planLongitudinally(
-        const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-        const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
-        const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
-        const reachability::ReachabilityAnalysis & analysis);
+    LongitudinalPlan planLongitudinally(const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+                                        const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+                                        const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
+                                        const reachability::ReachabilityAnalysis & analysis);
 
     /**
      * Computes the parameters for the lateral planning optimization problem
@@ -60,9 +59,10 @@ class LQOptimizationPlanner {
      * plans, consider using more conservative values longitudinally and less so laterally.
      */
     LateralPlan planLaterally(const LongitudinalPlanResponsePayload & longitudinal_plan,
-                                        const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
-                                        const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
-                                        const reachability::ReachabilityAnalysis & analysis);
+                              const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+                              const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
+                              const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
+                              const reachability::ReachabilityAnalysis & analysis);
 
    private:
     std::unique_ptr<ros::ServiceClient> longitudinal_planner_client;

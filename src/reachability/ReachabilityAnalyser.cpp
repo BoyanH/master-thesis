@@ -108,10 +108,12 @@ void ReachabilityAnalyser::setCommonRoadReachConfig(const fub_trajectory_planner
     auto initial_velocity = tf2::Vector3(linear_twist.x, linear_twist.y, linear_twist.z).length();
     // Allow for 10% higher speed (than wanted or current) in reachability analysis.
     ego.v_lon_max = 1.1 * std::max(base_config.constant_speed_limit, initial_velocity);
-    ego.a_lon_max = 1.1 * std::max(base_config.max_longitudinal_acceleration, accel);
-    ego.a_lon_min = 1.1 * std::min(-base_config.soft_brake_acc_const, accel);
-    ego.a_lat_max = base_config.max_centrifugal_acceleration;
-    ego.a_lat_min = -base_config.max_centrifugal_acceleration;
+    ego.a_lon_max = std::max(base_config.max_longitudinal_acceleration, accel);
+    ego.a_lon_min = std::min(-base_config.soft_brake_acc_const, accel);
+    ego.a_lat_max = config_.reach_a_lat_max;
+    ego.a_lat_min = -config_.reach_a_lat_max;
+    ego.v_lat_max = config_.reach_v_lat_max;
+    ego.v_lat_min = -config_.reach_v_lat_max;
 }
 
 geometry::EigenPolyline ReachabilityAnalyser::createReferencePath(

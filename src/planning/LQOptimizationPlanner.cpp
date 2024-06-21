@@ -72,7 +72,7 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
             analysis.coordinate_system->curvatureRange(std::clamp(s_min, 0.0, analysis.coordinate_system->length()),
                                                        std::clamp(s_max, 0.0, analysis.coordinate_system->length()));
         auto max_curvature = std::max(std::abs(min_signed_curvature), std::abs(max_signed_curvature));
-        max_velocity_for_curvature = std::sqrt(vehicle_config.a_lat_max / max_curvature);
+        max_velocity_for_curvature = std::sqrt(base_config.max_centrifugal_acceleration / max_curvature);
     }
 
     // initial positions as first s constraint
@@ -97,6 +97,7 @@ LongitudinalPlan LQOptimizationPlanner::planLongitudinally(
 LateralPlan LQOptimizationPlanner::planLaterally(
     const LongitudinalPlanResponsePayload & longitudinal_plan,
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
+    const fub_trajectory_planner::TrajectoryPlannerConfig & base_config,
     const fub_reachability_based_planner::ReachabilityBasedPlannerConfig & config,
     const reachability::ReachabilityAnalysis & analysis) {
     if (!longitudinal_planner_client) {
@@ -113,7 +114,7 @@ LateralPlan LQOptimizationPlanner::planLaterally(
 
     auto & ego_config = analysis.reach_config->vehicle().ego;
     auto wheelbase_length = ego_config.wheelbase;
-    auto a_lat_max = analysis.reach_config->vehicle().ego.a_lat_max;
+    auto a_lat_max = base_config.max_centrifugal_acceleration;
 
     auto max_steering_angle = config.max_steering_angle;
     auto max_steering_velocity = config.max_steering_velocity;
