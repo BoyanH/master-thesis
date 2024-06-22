@@ -2439,11 +2439,11 @@
     </initialState>
   </staticObstacle>
   <staticObstacle id="19">
-    <type>pedestrian</type>
+    <type>car</type>
     <shape>
       <rectangle>
-        <length>1.0</length>
-        <width>1.0</width>
+        <length>5.0</length>
+        <width>2.0</width>
         <orientation>0.0</orientation>
         <center>
           <x>0.0</x>
@@ -2458,7 +2458,7 @@
       <position>
         <point>
           <x>40.0</x>
-          <y>3.0</y>
+          <y>3.5</y>
         </point>
       </position>
       <orientation>
