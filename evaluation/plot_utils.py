@@ -14,6 +14,7 @@ import genpy
 from operator import itemgetter, attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, Union, List, Tuple, Optional
+from contextlib import contextmanager
 
 # Drawing scenarios
 from commonroad.common.file_reader import CommonRoadFileReader
@@ -38,7 +39,7 @@ class Experiment:
             scenario_path: str,
             scenario_start: int = 0,
             scenario_figsize: Tuple[int, int] = (20, 3),
-            scenario_fontsize: int = 15,
+            scenario_fontsize: int = 18,
             cmap: str = 'viridis',
             wheelbase_length: float = 2.709,
     ):
@@ -60,6 +61,18 @@ class Experiment:
         self.scenario_fontsize = scenario_fontsize
         self.cmap = mpl.colormaps[cmap]
         self.wheelbase_length = wheelbase_length
+
+        # Set global larger font size
+        mpl.rcParams.update({'font.size': self.scenario_fontsize})
+
+    @contextmanager
+    def with_font_size(self, size):
+        current = self.scenario_fontsize
+        self.scenario_fontsize = size
+        mpl.rcParams.update({'font.size': self.scenario_fontsize})
+        yield
+        self.scenario_fontsize = current
+        mpl.rcParams.update({'font.size': self.scenario_fontsize})
 
     def plot_plan_evolution(self):
         """
@@ -130,7 +143,7 @@ class Experiment:
             linestyle='-.',
         )
 
-        plt.legend(fontsize=15).set_zorder(99)
+        plt.legend(fontsize=self.scenario_fontsize).set_zorder(99)
 
     def plot_velocity_and_derivatives(self, timestep: int):
         self._assert_planning_steps()
@@ -482,7 +495,7 @@ class Experiment:
         diff_ratio[euclidean_dist == 0] = None
 
         plt.plot(time, diff_ratio, color='purple', linewidth=0.5)
-        plt.ylabel('Ratio of driven to longitudinal curvilinear distance', color='purple')
+        plt.ylabel('driven/longitudinal distance', color='purple')
 
     def plot_lat_plan_following_and_evolution(
             self,
@@ -579,6 +592,7 @@ class Experiment:
             odom.header.stamp.to_sec() - initial_time
             for odom in odoms
         ])
+        times -= first*0.01  # Odometry data published at 100Hz
 
         #############
         # Orientations
