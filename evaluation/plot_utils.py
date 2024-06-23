@@ -295,7 +295,7 @@ class Experiment:
         plt.legend()
         plt.show()
 
-    def plot_lat_plan(self, timestep: int):
+    def plot_lat_plan(self, timestep: int, until: int = -1):
         """
         Plots the constraints and solution of the
         lateral planning problem.
@@ -318,8 +318,8 @@ class Experiment:
         # Constraints
         d_max = [d.max for d in constraints.d]
         d_min = [d.min for d in constraints.d]
-        plt.plot(time, d_max, label='max', linestyle='--')
-        plt.plot(time, d_min, label='min', linestyle='--')
+        plt.plot(time[:until], d_max[:until], label='max', linestyle='--')
+        plt.plot(time[:until], d_min[:until], label='min', linestyle='--')
 
         # Target is always 0 (on reference path)
         plt.plot(time, np.zeros(self.T+1), label='target', linestyle=':')
