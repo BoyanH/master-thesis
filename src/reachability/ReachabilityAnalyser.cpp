@@ -401,7 +401,9 @@ std::vector<reach::Polyline> ReachabilityAnalyser::createStaticObstacles(
 
         const auto & bounding_box = autonomos_obstacle.obstacle.bounding_box;
         auto obstacle = createObstacle(bounding_box, bounding_box.center_pose, reach_config, planner_config);
-        obstacles.emplace_back(obstacle);
+        if (obstacle.has_value()) {
+            obstacles.emplace_back(obstacle.value());
+        }
     }
 
     return obstacles;
@@ -428,14 +430,16 @@ std::map<int, std::vector<reach::Polyline>> ReachabilityAnalyser::createDynamicO
         for (auto pose = trajectory.begin(); pose < trajectory.end(); pose++) {
             int index = static_cast<int>(pose - trajectory.begin());
             auto obstacle = createObstacle(bounding_box, *pose, reach_config, planner_config);
-            dynamic_obstacles[index].emplace_back(obstacle);
+            if (obstacle.has_value()) {
+                dynamic_obstacles[index].emplace_back(obstacle.value());
+            }
         }
     }
 
     return dynamic_obstacles;
 }
 
-reach::Polyline ReachabilityAnalyser::createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
+std::optional<reach::Polyline> ReachabilityAnalyser::createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
                                                      const geometry_msgs::Pose & pose,
                                                      const reach::Configuration & reach_config,
                                                      const ReachabilityBasedPlannerConfig & planner_config) {
@@ -447,12 +451,17 @@ reach::Polyline ReachabilityAnalyser::createObstacle(const autonomos_obstacle_ms
     auto size_x = size.x;
     auto size_y = size.y;
 
+    auto & planning_config = reach_config.config_planning;
+    auto & coordinate_system = planning_config.CLCS;
+
+    if (!coordinate_system->cartesianPointInProjectionDomain(position.x, position.y)) {
+        return {};
+    }
+
     if (planner_config.max_obstacle_inflation != 0) {
         // Inflate obstacles based on their time-to-reach (TTR) in seconds
         // and configured max inflation in meters. Inflation maps linearly
         // (0, max ttr) -> (0, max inflation).
-        auto & planning_config = reach_config.config_planning;
-        auto & coordinate_system = planning_config.CLCS;
         auto lon_position = coordinate_system->convertToCurvilinearCoords(position.x, position.y).x();
         // time to reach obstacle, in seconds
         auto ttr = std::abs(lon_position - planning_config.p_lon_initial) / planning_config.v_lon_initial;
@@ -482,6 +491,13 @@ reach::Polyline ReachabilityAnalyser::createObstacle(const autonomos_obstacle_ms
     obstacle.emplace_back(center + vector_x + vector_y);
     obstacle.emplace_back(center - vector_x + vector_y);
     obstacle.emplace_back(center - vector_x - vector_y);
+
+    // Skip obstacle if not within projection domain
+    for (auto & point : obstacle) {
+        if (!coordinate_system->cartesianPointInProjectionDomain(point.x(), point.y())) {
+            return {};
+        }
+    }
 
     return obstacle;
 }

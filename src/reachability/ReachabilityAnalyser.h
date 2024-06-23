@@ -111,7 +111,7 @@ class ReachabilityAnalyser {
      *
      * @return an obstacle, as expected by CommonRoad, created from the given bounding_box and pose.
      */
-    static reach::Polyline createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
+    static std::optional<reach::Polyline> createObstacle(const autonomos_obstacle_msgs::BoundingBox & bounding_box,
                                           const geometry_msgs::Pose & pose, const reach::Configuration & reach_config,
                                           const ReachabilityBasedPlannerConfig & planner_config);
 
