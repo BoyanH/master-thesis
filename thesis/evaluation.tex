@@ -1,4 +1,4 @@
-In this chapter we evaluate our implementation against a set of sample scenarios carefully chosen to put various aspects of a trajectory planner to the test. Before we go on with that, and to start on a positive note, we would first like to restate some of the key strengths of the method as reported by other authors, as well as some views of our own. The following analysis would then concentrate more on the aspects that require further attention for the planner to be used in production.
+In this chapter we evaluate our implementation against a set of toy scenarios putting various aspects of our trajectory planner to the test. Before we go on with that, we would first like to restate some of the key strengths of the method as reported by other authors, as well as some views and observations of our own.
 
 \subsection{Key Strengths} \label{sec:key-strengths}
 \subsubsection{Performance}
@@ -8,38 +8,39 @@ We ran our implementation in a single thread on Intel i5-13600k, results are sho
 
 \begin{table}[hbt!]
 	\begin{subtable}{.5\linewidth}
-		\caption{02-twisty --lower criticality, 213 planning steps}
+		\caption{Scenario \ref{scenario:02-twisty} --lower criticality, 215 planning steps}
 		\centering
 		\scriptsize
 		\begin{tabular}{lrrrr}
 			\toprule
 			& reachability & lon plan & lat plan & total \\
 			\midrule
-			mean & \textbf{0.086} & 0.010 & 0.015 & \textbf{0.112} \\
-			std & 0.012 & 0.001 & 0.001 & 0.011 \\
-			min & 0.058 & 0.009 & 0.014 & 0.085 \\
-			25\% & 0.079 & 0.009 & 0.015 & 0.104 \\
-			50\% & 0.088 & 0.010 & 0.015 & 0.114 \\
-			75\% & 0.095 & 0.010 & 0.015 & 0.120 \\
-			max & 0.107 & 0.014 & 0.027 & 0.132 \\
+			mean & \textbf{0.084} & 0.010 & 0.015 & \textbf{0.110} \\
+			std & 0.013 & 0.001 & 0.001 & 0.013 \\
+			min & 0.055 & 0.009 & 0.014 & 0.082 \\
+			25\% & 0.075 & 0.009 & 0.015 & 0.100 \\
+			50\% & 0.085 & 0.010 & 0.015 & 0.111 \\
+			75\% & 0.092 & 0.010 & 0.015 & 0.117 \\
+			max & 0.121 & 0.014 & 0.022 & 0.146 \\
 			\bottomrule
 		\end{tabular}
 	\end{subtable}%
 	\begin{subtable}{.5\linewidth}
-		\caption{03-swerve -- higher criticality, 102 planning steps}
+		\caption{Scenario \ref{scenario:03-swerve} -- higher criticality, 117 planning steps}
 		\centering
 		\scriptsize
 		\begin{tabular}{lrrrr}
 			\toprule
 			& reachability & lon plan & lat plan & total \\
 			\midrule
-			mean & \textbf{0.071} & 0.011 & 0.015 & \textbf{0.099}\\
-			std & 0.022 & 0.001 & 0.001 & 0.022 \\
-			min & 0.010 & 0.010 & 0.014 & 0.039 \\
-			25\% & 0.059 & 0.011 & 0.015 & 0.088 \\
-			50\% & 0.068 & 0.011 & 0.015 & 0.096 \\
-			75\% & 0.089 & 0.011 & 0.016 & 0.117 \\
-			max & 0.113 & 0.022 & 0.018 & 0.140 \\
+			count & 117.000 & 117.000 & 117.000 & 117.000 \\
+			mean & \textbf{0.069} & 0.010 & 0.015 & \textbf{0.096} \\
+			std & 0.013 & 0.001 & 0.001 & 0.014 \\
+			min & 0.046 & 0.009 & 0.014 & 0.072 \\
+			25\% & 0.059 & 0.010 & 0.015 & 0.085 \\
+			50\% & 0.068 & 0.010 & 0.015 & 0.096 \\
+			75\% & 0.080 & 0.011 & 0.015 & 0.108 \\
+			max & 0.109 & 0.017 & 0.020 & 0.135 \\
 			\bottomrule
 		\end{tabular}
 	\end{subtable}
@@ -55,599 +56,690 @@ The method has been shown to produce smooth trajectories constrained to the extr
 
 The formulation of the longitudinal and lateral optimization problems allows for the easy integration of system and comfort constraints at little computational cost. Gutjahr et al. \cite{gutjahr2016recheneffiziente} use slack variables to optimize for constant acceleration phases, which are reported as more comfortable for passengers. Göhring argues the human perception of a comfortable acceleration is dependent on velocity \cite{gohring2012controller}, which can be modeled similarly. Furthermore, some other trade-offs such as higher curvatures versus deviations from a reference path, are also velocity- or even situation-specific. This can be addressed by the simple exchange of the corresponding cost function weights, which comes at no additional cost. In contrast to sampling and machine learning based methods, all these constraints and targets can be modeled in an explicit and explainable manner.
 
+\subsection{Obstacle-Free Scenarios -- Following the Plan}
+The first group of experiments investigates our method as part of the modular automated driving infrastructure, in the absence of obstacles. Our focus lies on the following main aspects. First, we measure the quality of produced trajectories in the simplest of cases, thereby our choice of optimization problem cost function weights. Second, we investigate the ability of the separate control loop, or trajectory follower, to control the vehicle along them, as well as the interplay between the two components. For us, these experiments served the main purpose of \textit{calibrating} our planner to the existing control loop.
 
-\subsection{Experiments on Sample Scenarios} \label{sec:toy-scenario-experiments}
+\subsubsection{Velocity Control -- A Simple Braking Maneuver}\label{scenario:01-straight-ahead}
+Scenario \ref{scenario:01-straight-ahead}, designed as a simple sanity check, consists solely of a single straight lane. The ego vehicles starts with a velocity of $16m/s$ and has to decelerate to $12.6m/s$, or $90\%$ of the $14m/s$ speed limit. In this section, we lay our focus on the smoothness of the velocity profiles produced by our planner to handle this simple braking maneuver, as measured by jerk, and the ability of the control loop to implement them.  
 
-We manually created six sample scenarios using the CommonRoad Scenario Designer \cite{crdesigner}, each geared towards evaluating a specific aspect of the trajectory planner. These were then integrated in the existing simulator of FU Berlin as discussed in section \ref{sec:simulation}. We were then able to run our planner in the same ROS environment as used by FU Berlin's autonomous vehicles in production. Striving for reproducibility, we have created a simple shell script that stores the currently set ROS node parameters, as well as a ROS bag file collecting the relevant messages. All plots shown in this section were created with data extracted from these bags. Some issues were easier to illustrate via screenshots from Rviz, these have been taken separately.
-%In the next section, we introduce three of the used scenarios on which we'll primarily focus in the subsequent sections. 
+\minisection{Effects of Initial Acceleration on Trajectory Planning and Following}
+The trajectory follower uses a PI controller to bring the velocity to the value planned for in a configured amount of look-ahead time. Our longitudinal planner aims to minimize all derivatives up to jounce, producing very smooth velocity plans with values in the near future being highly dependent on the initial acceleration. Figure \ref{fig:eval-velocity-stop-with-acc} shows the initial and planned for velocity profiles by our planner across three succeeding time steps.
 
-\subsubsection{Stability over Iterations}
-To be able to react to the changing environment, as well as to correct any deviations from a previously planned trajectory, a new plan needs to be computed repeatedly, with higher replanning rates naturally decreasing the vehicle's reaction time. The smoothness of the driven trajectory is determined not only by the smoothness of individual trajectories, but of course also by the transitions between them. Even assuming a fully deterministic planning algorithm, it is well known that sensor noise, false predictions of obstacles' state over time and larger deviations from the previously planned trajectory can all cause successive plans to differ significantly, resulting in a jerky drive. The problem is further magnified by stability issues in the planning algorithm itself. 
-
-On scenario \textit{03-swerve}, the task is to swerve around two static obstacles -- a parked vehicle on the right lane and a pedestrian on the left. In simulation, the planner always receives correct, noise-free data. Figure \ref{fig:plan-at-step-03-swerve} shows the planned path at successive discrete time steps, while in figure \ref{fig:plan-evolution-03-swerve} we have overlaid these.
+It's important to note that, whenever a plan is not available, the controller tries to bring the vehicle to a stop. In case no feasible trajectory can be found, perhaps due to an unavoidable collision, this ensures the vehicle's velocity is reduced as much as possible prior to the event. Unfortunately, due to some of the issues described in section \ref{sec:simulation-experiment-sandbox}, we were not able to ensure our planner is given enough time at the beginning of the simulation to produce a trajectory. This explains the initial acceleration of roughly $-4m/s^2$ in the figure.
 
 \begin{figure}[!htb]
-	\captionsetup[subfigure]{labelformat=empty}
+	\begin{subfigure}{0.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/01-straight-ahead-stop-with-initial-acc/0.0.png}
+		\caption{t=0.0s}
+	\end{subfigure}
+	\begin{subfigure}{0.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/01-straight-ahead-stop-with-initial-acc/1.0.png}
+		\caption{t=1.0s}
+		\label{fig:eval-velocity-stop-with-acc-at-1s}
+	\end{subfigure}
+	\begin{subfigure}{0.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/01-straight-ahead-stop-with-initial-acc/1.5.png}
+		\caption{t=1.5s}
+	\end{subfigure}
+	
+	\caption{Velocity profile on scenario \ref{scenario:01-straight-ahead}, taking initial acceleration into account, PI look-ahead time = 3.0s}
+	\label{fig:eval-velocity-stop-with-acc}
+\end{figure}
+
+In \ref{fig:eval-velocity-stop-with-acc-at-1s}, we see the planner aiming to reduce deceleration, yet planning for much lower than the current and target values in the next seconds. Therefore, the velocity PI controller has to use a look-ahead time of at least 3 seconds, as we did in this experiment, in order to correctly track the desired future velocity profile, or \textit{see past the dip}. While this suffices for the situation at hand, on constant acceleration plans, it would result in great difference between current and desired velocities, thus larger than planned applied accelerations.
+
+\minisection{Ignoring Initial Acceleration}
+\begin{figure}[!htb]
+	\begin{subfigure}{0.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/01-straight-ahead-stop-ignore-initial-acc/0.0.png}
+		\caption{t=0.0s}
+		\label{fig:eval-velocity-stop-without-acc-1}
+	\end{subfigure}
+	\begin{subfigure}{0.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/01-straight-ahead-stop-ignore-initial-acc/2.0.png}
+		\caption{t=2.0s}
+		\label{fig:eval-velocity-stop-without-acc-2}
+	\end{subfigure}
+	\begin{subfigure}{0.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/01-straight-ahead-stop-ignore-initial-acc/3.0.png}
+		\caption{t=3.0s}
+	\end{subfigure}
+	
+	\caption{Velocity profile on scenario \ref{scenario:01-straight-ahead}, ignoring initial acceleration, PI look-ahead time = 0.5s}
+	\label{fig:eval-velocity-stop-without-acc}
+\end{figure}
+
+In figure \ref{fig:eval-velocity-stop-without-acc}, we show the planned and tracked velocity profiles across three succeeding time steps when the initial acceleration is ignored by the planner. Using a look-ahead time of 0.5 seconds, larger acceleration changes are tracked sufficiently precisely. The planned velocity after two seconds in figure \ref{fig:eval-velocity-stop-without-acc-1}, $\sim 13.6 m/s$, is quite close to the observed value in \ref{fig:eval-velocity-stop-without-acc-2}, $\sim 13.86 m/s$. Due to the vanishing planned acceleration afterwards, small desired deviations cannot be tracked properly. We believe the behavior suffices for our early experiments, which is why we used this setup in our successive scenarios including obstacles. Both figures show our longitudinal cost functions weights of choice result in sufficiently smooth acceleration changes, with absolute jerk values of less than $\sim 2.13 m/s^3$ and $\sim 1.7 m/s^3$, as seen in figures \ref{fig:eval-velocity-stop-with-acc} and \ref{fig:eval-velocity-stop-without-acc} respectively.
+
+\bigskip
+
+We admit this single experiment isn't sufficient to really evaluate the ability of the control loop to track our produced velocity profiles across the board. The PI controller's output is naturally not only dependent on the current velocity mismatch, but also, due to its integral part, on the past errors. Different planned velocity curves and their evolution throughout the simulation are tracked to a different degree. This experiment serves more as an argument for omitting initial velocity in our early experiments. Ideally, a control loop directly tracking planned accelerations should be used instead. This was unfortunately out of scope for this thesis.
+
+\subsubsection{Steering Control -- A Twisty Road}\label{scenario:02-twisty}
+We now lay our focus on the lateral motion in the absence of obstacles. Again, our aim is to evaluate the quality of produced trajectories, as well as the control loop's ability to guide the vehicle along them.
+
+\minisection{Motivation Behind Experimental Setup}
+It's practically impossible for an automated vehicle to reach any destination of interest without departing from its current lane, as represented by the reference path in our method. Various traffic situations might require departures of different lateral and temporal distance. It's challenging to evaluate whether the produced trajectories are smooth across the board. We believe a twisty road presents an interesting approach. In the absence of other traffic participants or lane keeping constraints, the planner must be capable of finding smoother trajectories that require smaller steering angles and inputs than driving centered in its lane. Figuratively speaking, it should be able to cut corners. As the vehicle progresses along the road, the method is faced with various initial lateral and angular deviations from the path, putting its abilities to find smooth trajectories in diverse situations to the test. Naturally, such a road also presents a good opportunity to evaluate the control loop's ability to follow the lateral plan. Furthermore, it serves as yet another sanity-check, evaluating whether our method is capable of following the road.
+
+\minisection{Trajectory Smoothness}
+Scenario \ref{scenario:02-twisty}, a rough replica of the Silverstone circuit from Village to Luffield with the Wellington straight greatly shortened, challenges the planner on high curvatures of up to $0.22m^{-1}$. Figures \ref{fig:eval-path-following-02-twisty} and \ref{fig:eval-curvatures-02-twisty} show a single planning step and its curvature profile respectively, while in figure \ref{fig:plan-evolution-02-twisty} we have overlaid the planned paths over the duration of the scenario.  
+
+\begin{figure}[!htb]
+	\begin{subfigure}[t]{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/curvatures-and-derivatives/02-twisty/70.png}
+		\caption{Planned curvature at t=7.0s}
+		\label{fig:eval-curvatures-02-twisty}
+	\end{subfigure}
+	\begin{subfigure}[t]{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan-following/02-twisty.png}
+		\caption{Curvature across iterations}
+		\label{fig:eval-lat-plan-following-02-twisty}
+	\end{subfigure}
+	\begin{subfigure}[t]{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/02-twisty/70.png}
+		\caption{Planned trajectory at t=7.0s, evolution over succeeding plans}
+		\label{fig:eval-path-following-02-twisty}
+	\end{subfigure}
+	\begin{subfigure}[t]{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/02-twisty-pid-corner-entry/0.png}
+		\caption{Following a single constant trajectory}
+		\label{fig:eval-path-following-02-twisty-frozen}
+	\end{subfigure}
+	\caption{Lateral plan on scenario \ref{scenario:02-twisty}}
+	\label{fig:eval-lat-plan-02-twisty}
+\end{figure}
+
+Our method models steering angle and input by the curvature of the circle traveled on by the rear axle center point, $\kappa$, and its time derivative, $\dot{\kappa}$. Lacking an objective gold standard measure, the trajectories at each planning step seem smooth, perhaps similar to ones expected by human drivers given the same task. More objectively, the planned curvature rate is always continuous, and again seemingly smooth.
+
+\minisection{Trajectory Evolution and Following}
+Note in figure \ref{fig:plan-evolution-02-twisty} how planned paths are tightening towards the inside of corners over iterations. This is not unexpected, as more of the track is considered in the lateral optimization problem as the planning horizon recedes, with smaller horizons magnifying the effect. The lateral planning costs also play a role, with higher ones on deviations from the reference path and its orientation naturally producing more stable paths closer to the reference. Also, the vehicle's velocity determines the distance covered during the horizon, for which our method enforced a maximum of about $6.2m/s$ due to the allowed centripetal acceleration configuration of $10m/s^2$ used for this experiment. Lastly, the degree to which the trajectory is followed precisely is also a factor. In figure \ref{fig:eval-lat-plan-following-02-twisty}, we show the curvature planned for the next discrete time step and the real observed value over iterations. We show the driven path for a single, constant, plan in figure \ref{fig:eval-path-following-02-twisty-frozen}.
+
+As also reported by Göhring \cite{gohring2012controller}, we observed the steering PD controller often turning harder than planned. Feeding the resulting curvature back in the next planning iteration, a new tighter path is planned. The cycle repeats until higher curvatures become infeasible or result in too high costs, at which point the inverse effect is observed. This behavior is dependent on the weights of the controller, as well as the chosen look-ahead point. Optimizing the weights was out-of-scope for this thesis. As an alternative counteractive measure, we used smaller weights on the lateral input cost, $\ddot{\kappa}$, which can lead to small oscillations in planned $\dot{\kappa}$ and $\kappa$, but allowed our method to counteract steering overshoots sooner and proved more stable across all of our scenarios. The otherwise greater effect was thereby reduced.
+
+\minisection{Approximation Issues of Linearized Model}
+In section \ref{sec:optimization}, we argued the vehicle dynamics can be approximated by separate linear systems for longitudinal and lateral motion, with the error being small when the lateral and angular deviations from the reference path are. Assume the path is a perfect circle with radius $R$. If the ego vehicle is driving on a smaller circle with a lateral deviation $d$ towards the center, i.e. cutting a corner, then the ratio between the real driven path and the corresponding reference path arc is $1 - \frac{d}{R}$. It's easy to come up with values to bring this ratio arbitrarily close to zero, but it's questionable how likely these are to be encountered in real traffic situations. Using more complex reference path curves and also angular deviations from them makes it even easier to construct such examples.
+
+\bigskip
+
+On this scenario, we observed the ratio between the two to be as low as 0.6 meters when taking the very insight of the corner shown in \ref{fig:eval-path-following-02-twisty}. Due to the construction of our trajectories described in section \ref{sec:method-environment-specific-details}, computing velocities based on the arc length between trajectory points, this resulted in planned velocity dips. If the accelerations resulting from the longitudinal optimization problem are followed directly instead, in an MPC manner, the velocity profile will be smooth, but the vehicle would progress faster along the curvilinear coordinate system than anticipated. Hence, the entire model, from longitudinal collision-avoidance constraints to the inputs of the lateral optimization problem, is rendered invalid.
+
+In practice, we believe this goes to show the reference path must be chosen carefully when, for example, anticipating lane changes on a twisted city road. However, scenarios as extreme as this one would probably never be encountered.
+
+\subsubsection{Takeaways}
+For the control loop to follow our plans as precisely as possible, we ignore the initial acceleration in our longitudinal plan. Similarly, we disregard the current curvature rate, $\dot{\kappa}$, laterally and further use smaller input ($\ddot{\kappa}$) cost weights. While this setup is sufficient for our early experiments, it hinders the deeper evaluation of certain aspects.
+
+We want to emphasize that the existing trajectory following functionality works well and as intended. It was designed to be fed with more drastically changing and coarser inputs in the form of steering angle and velocity and dampens these accordingly. Given that our planner readily produces smooth accelerations and steering rates, these have to be followed directly in an MPC manner. Due to time constraints, this was unfortunately not possible to implement during the thesis. Therefore, we lay our focus primarily on the planned velocity and curvature profiles in succeeding experiments. As these are not followed ideally, it makes little sense to discuss the smoothness of the resulting driven trajectory in any great detail.
+
+\subsection{Scenarios with Static Obstacles -- The core}
+Our core group of experiments studies the basic interactions with static obstacles. We focus separately on velocity and curvature profiles in our first two scenarios. Finally, we show their combined handling and discuss some of the implications of separating the planning task into longitudinal and lateral components. Potential issues and challenges are discussed wherever we find most fitting, while these are not necessarily limited to the situation at hand.
+
+\subsubsection{Stop Behind an Obstacle}\label{scenario:stop-behind-obstacle}
+This scenario investigates the method's ability to stop behind an obstacle. The situation is arguably very common in urban driving, for example when approaching a red traffic light. The ego vehicle is driving with an initial velocity of $16m/s$ and has to stop in roughly 50 meters. We have intentionally enforced a rather critical braking maneuver, as we believe it better exposes the method's internals and their effects. Since we model the rear axle center point and haven't implemented collision avoidance on the front one, as by the three circle method discussed in Manzinger et al. \cite{manzinger}, we use a static obstacle inflation in this setup. Figure \ref{fig:eval-plan-at-step-stop-behind} visualizes the scenario. The velocity profiles from two succeeding planning steps are shown in figure \ref{fig:eval-velocities-stop-behind}.
+
+\begin{figure}[!htb]
 	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/012-stop-behind-obstacle/0.png}
 		\caption{t = 0.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve/0.png}
 	\end{subfigure}
 	\begin{subfigure}{\linewidth}
-		\caption{t = 6.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve/60.png}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/012-stop-behind-obstacle/66.png}
+		\caption{t = 6.6s}
 	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t = 7.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve/70.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t = 7.5s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve/75.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t = 8.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve/80.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t = 8.5s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve/85.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t = 9.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve/90.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t = 9.5s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve/95.png}
-	\end{subfigure}
-	\caption{Planned path at discrete time steps on \textit{03-swerve}}
-	\label{fig:plan-at-step-03-swerve}
+	\caption{Planned path at discrete time steps on scenario \ref{scenario:stop-behind-obstacle}}
+	\label{fig:eval-plan-at-step-stop-behind}
 \end{figure}
 
 \begin{figure}[!htb]
-	\includegraphics[width = \linewidth]{./plots/plan-evolution/03-swerve.png}
-	\caption{Planned paths over time on \textit{03-swerve}. The dotted line represents the driven path.}
-	\label{fig:plan-evolution-03-swerve}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/012-stop-behind-obstacle/0.png}
+		\caption{t=0.0s}
+	\end{subfigure}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/012-stop-behind-obstacle/50.png}
+		\caption{t=5.0s}
+	\end{subfigure}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/012-stop-behind-obstacle/66.png}
+		\caption{t=6.6s}
+	\end{subfigure}
+	\caption{Planned velocity profiles on scenario \ref{scenario:stop-behind-obstacle}}
+	\label{fig:eval-velocities-stop-behind}
 \end{figure}
 
-We observed a high variance in the planned paths in the vicinity of obstacles. As paths are created from the solutions of a convex optimization problem, which must by definition have a single optimal solution, the issue can only be attributed to noisy problem parameters. In simulation, this can mainly be caused by the reachability analysis. Indeed, figure \ref{fig:lateral-positions-03-swerve} shows the convex optimization problem's solution and constraints for the lateral position on two successive iterations. The minimum constraint shown in green corresponds to the right road boundary and parked vehicle. The spikes show the border variance between discrete time steps in the reachability analysis, the difference in the two figures illustrates this variance between planning iterations. It can be attributed primarily to the collision checking step of the reachability analysis. Within, an axis-aligned rectangle is split along its larger axis if it's not collision-free or below a certain threshold size. Hence, the resulting reachability border is dependent on the position bounds of the propagated reachable sets, thus on both position and velocity bounds of the reachable sets of the previous step. Combined with the discretization and repartitioning steps, as well as the likely different velocity bounds of a reachable set representing the same drivable area at another discrete time step, this results in variance in successive discrete time steps of the analysis.
+\minisection{Meeting Positional Constraints over Iterations}
+Indeed, the vehicle was able to stop, although this is perhaps not evident from a single plan. Within the first planning step, after reducing velocity to $\sim 3.5m/s$ at $t=4.0s$, the method even planned for a slight acceleration phase. The reason for this behavior lies in the longitudinal optimization problem formulation, as discussed in section \ref{sec:optimization}. We used the positional bounds, as retrieved from the reachable sets of the selected driving corridor at each discrete time step, as collision-avoidance constraints. These are shown for the same succeeding planning steps in figure \ref{fig:eval-lon-plan-positions-stop-behind}.
+
+\begin{figure}[!htb]
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lon-plan/positions/012-stop-behind-obstacle/0.png}
+		\caption{t=0.0s}
+	\end{subfigure}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lon-plan/positions/012-stop-behind-obstacle/50.png}
+		\caption{t=5.0s}
+	\end{subfigure}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lon-plan/positions/012-stop-behind-obstacle/66.png}
+		\caption{t=6.6s}
+		\label{fig:eval-lon-plan-positions-stop-behind-final}
+	\end{subfigure}
+	\caption{Planned longitudinal positions on scenario \ref{scenario:stop-behind-obstacle}}
+	\label{fig:eval-lon-plan-positions-stop-behind}
+\end{figure}
+
+The optimization problem finds a velocity profile that does not violate the collision-avoidance constraints within the planning horizon, but perhaps at the very next discrete time step beyond. As the horizon recedes, the remaining stopping distance decreases and thereby the positional bounds. In figure \ref{fig:eval-lon-plan-positions-stop-behind-final}, only about 3 meters can be covered within the 8 seconds horizon, resulting in a maximum average velocity of $\sim 0.375m/s$. Thereby, the actual driven velocity profile is not only dependent on the control loop and chosen cost function weights, but also on the length of the planning horizon. A shorter horizon can use smaller decelerations to meet the constraints in the early planning steps, but would need to compensate later. In figure \ref{fig:eval-odom-accelerations-stop-behind}, we compare the accelerations measured from odometry data for two horizons sizes.
+
+\begin{figure}[!htb]
+	\centering
+	\begin{subfigure}[t]{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/odom/acceleration/012-stop-behind-obstacle.png}
+		\caption{Planning horizon T=8s}
+	\end{subfigure}
+	\begin{subfigure}[t]{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/odom/acceleration/012-stop-behind-obstacle-T3.png}
+		\caption{Planning horizon T=3s}
+	\end{subfigure}
+	\caption{Acceleration measured from vehicle states on scenario \ref{scenario:stop-behind-obstacle} with different planning horizon lengths}
+	\label{fig:eval-odom-accelerations-stop-behind}
+\end{figure}
+
+\minisection{Smoothness \& Target Velocity}
+The produced velocity profiles shown in figure \ref{fig:eval-velocities-stop-behind} are not sufficiently smooth. Some amount of jerk can be attributed to the criticality of the situation, however, our optimization problem formulation also contributes. It balances the trade-off between deviations of planned velocities from the target value and the magnitudes of their derivatives. Thus, the only reason to introduce acceleration, jerk and jounce later in the planning horizon is to minimize deviations from the target velocity. Indeed, we repeated the experiment with a reduced weight on target velocity, as shown in figure \ref{fig:eval-velocities-stop-behind-lon-w-v-0}, and observed a lower absolute initial jerk of $3.57m/s^3$ as opposed to $5.97m/s^3$ earlier. However, a lower weight would also greatly decrease the planned accelerations for adapting the current speed to the target, which as discussed in scenario \ref{scenario:01-straight-ahead}, would be effectively neglected by the velocity PI controller. Naturally, even larger deviations would require lower weights, until we are no longer able to track the reference speed at all. Thus, the question on how to find a good target velocity value for each situation arises. We further believe the cost function weights, both longitudinal and lateral, can be tailored to the situation at hand.
+
+\begin{figure}[!htb]
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/012-stop-behind-obstacle-lon-w-v/0.png}
+		\caption{t=0.0s}
+		\label{fig:eval-velocities-stop-behind-lon-w-v-0}
+	\end{subfigure}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/012-stop-behind-obstacle-lon-w-v/20.png}
+		\caption{t=2.0s}
+	\end{subfigure}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/012-stop-behind-obstacle-lon-w-v/50.png}
+		\caption{t=5.0s}
+		\label{fig:eval-velocities-stop-behind-lon-w-v-50}
+	\end{subfigure}
+	\caption{Planned velocity profiles on scenario \ref{scenario:stop-behind-obstacle} with lower weight of $0.1$ as opposed to our default value of $0.8$ on deviations from target velocity}
+	\label{fig:eval-velocities-stop-behind-lon-w-v}
+\end{figure}
+
+The initially planned velocity at $t=5.0s$, $2.47m/s$, is close to the real observed value at the time of $2.34m/s$. The planned and reported jerk values assume a zero initial acceleration, which is not true in the situation, so the real values are thus much lower. As discussed in scenario \ref{scenario:01-straight-ahead}, this setting was unfortunately required.
+
+\subsubsection{Swerve Around Parked Vehicles}\label{scenario:03-swerve}
+Scenario \ref{scenario:03-swerve} is a two lane road with one vehicle parked on the right, followed by another one on the left further down the road. The situation is common in residential neighborhoods across Germany, where having vehicles parked on both sides of the road would otherwise not leave enough room for traffic to pass. Parking is often prohibited on alternating sides. We begin with an initial vehicle velocity of $0m/s$ in this scenario and investigate a more critical setup in the next one.
+
+\begin{figure}[!htb]
+	\centering
+	\begin{subfigure}{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/curvatures-and-derivatives/03-swerve/0.png}
+		\caption{Curvature profile at t=0.0s}
+	\end{subfigure}
+	\begin{subfigure}{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/03-swerve/0.png}
+		\caption{Velocity profile at t=0.0s}
+	\end{subfigure}
+	\caption{Curvature and velocity profile on scenario \ref{scenario:03-swerve}}
+	\label{fig:eval-curvatures-and-velocities-03-swerve}
+\end{figure}
+
+\begin{figure}[!htb]
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/03-swerve/0.png}
+		\caption{t = 0.0s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/03-swerve/60.png}
+		\caption{t = 6.0s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/03-swerve/70.png}
+		\caption{t = 7.0s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/03-swerve/75.png}
+		\caption{t = 7.5s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/03-swerve/80.png}
+		\caption{t = 8.0s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/03-swerve/90.png}
+		\caption{t = 9.0s}
+	\end{subfigure}
+	\caption{Planned path at discrete time steps on scenario \ref{scenario:03-swerve}}
+	\label{fig:eval-plan-at-step-03-swerve}
+\end{figure}
+
+This experiment serves two main purposes. First, it shows the method's capability to deviate from the reference path to avoid a collision and the quality of the thereby produced trajectories. Second, the simple setup is ideal for exposing certain issues we faced.
+
+\minisection{Planned Trajectories}
+Figure \ref{fig:eval-curvatures-and-velocities-03-swerve} shows the planned curvatures and velocities at the first planning iteration, while the planned paths over iterations are shown in figure \ref{fig:eval-plan-at-step-03-swerve}. Our method successfully performs the swerve maneuver, producing a smooth curvature profile with an acceptable initial jerk of $2.94m/s^3$. As previously discussed, better choices of target velocity, perhaps combined with a situation specific, here standstill, cost function weights can further improve the smoothness.
+
+% No longer entirely true
+%The planned accelerations starting from a standstill, however, are perhaps not ideal, with jerk values as high as $5m/s^2$. Especially in the absence of any constraints on the longitudinal position and thus velocity in this scenario, contrary to scenario \ref{scenario:stop-behind-obstacle}. They are caused not only by our choice of cost weights, but also by the large (squared) deviation from the target velocity. Naturally, the value can be capped by the maximum reachable velocity to alleviate the issue. We further believe a separate set of weights can be chosen depending on the current traffic situation or velocity. The value used here was chosen for consistency with the next scenario, but is otherwise arbitrary.
+
+\minisection{Stability Over Iterations}
+To be able to react to the changing environment, as well as to correct any deviations from a previously planned trajectory, a new plan needs to be computed repeatedly, with higher replanning rates naturally decreasing the vehicle's reaction time. The smoothness of the driven trajectory is determined not only by the smoothness of individual trajectories, but of course also by the transitions between them. Even assuming a fully deterministic planning algorithm, it is well known that sensor noise, false predictions of obstacles' state over time and larger deviations from the previously planned trajectory can all cause successive plans to differ significantly, resulting in a jerky drive. The problem is further magnified by stability issues in the planning algorithm itself.
+
+\begin{figure}[!htb]
+	\includegraphics[width = \linewidth]{./plots/evaluation/plan-evolution/03-swerve.png}
+	\caption{Planned paths over time on scenario \ref{scenario:03-swerve}. The dotted line represents the driven path.}
+	\label{fig:eval-plan-evolution-03-swerve}
+\end{figure}
+
+We overlaid planned paths over iterations on scenario \ref{scenario:03-swerve} in figure \ref{fig:eval-plan-evolution-03-swerve}. A high variance in the planned paths in the vicinity of obstacles can be observed. As paths are created from the solutions of a convex optimization problem, which must by definition have a single optimal solution, the issue can only be attributed to noisy problem parameters. In simulation, this can mainly be caused by the reachability analysis. Indeed, figure \ref{fig:eval-lateral-positions-03-swerve} shows the convex optimization problem's solution and constraints for the lateral position on two successive iterations. The minimum constraint shown in green corresponds to the right road boundary and parked vehicle. The spikes show the border variance between discrete time steps in the reachability analysis, the difference in the two figures illustrates this variance between planning iterations. It can be attributed primarily to the collision checking step of the reachability analysis. Within, an axis-aligned rectangle is split along its larger axis if it's above a certain threshold size and not collision-free. Hence, the resulting reachability border is dependent on the position bounds of the propagated reachable sets, thus on both position and velocity bounds of the reachable sets of the previous step. Combined with the discretization and repartitioning steps, as well as the likely different velocity bounds of a reachable set representing the same drivable area at another discrete time step, this results in variance in successive discrete time steps of the analysis.
 
 \begin{figure}
-	\captionsetup[subfigure]{labelformat=empty}
 	\begin{subfigure}{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan/positions/03-swerve/20.png}
 		\caption{t=2.0s}
-		\includegraphics[width = \linewidth]{./plots/lat-plan/03-swerve/20/lateral-position.png}
 	\end{subfigure}
 	\begin{subfigure}{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan/positions/03-swerve/21.png}
 		\caption{t=2.1s}
-		\includegraphics[width = \linewidth]{./plots/lat-plan/03-swerve/21/lateral-position.png}
 	\end{subfigure}
-	\caption{Optimization problem solution and constraints for the lateral position on \textit{03-swerve}}
-	\label{fig:lateral-positions-03-swerve}
+	\caption{Optimization problem solution and constraints for the lateral position on scenario \ref{scenario:03-swerve}}
+	\label{fig:eval-lateral-positions-03-swerve}
 \end{figure}
 
-If we squint our eyes, we can confirm the minimum size threshold employed was 0.7 meters. Naturally, lower thresholds reduce the issue, but come at a higher computational cost. In figure \ref{fig:variance-performance-03-swerve-ts-0.35} we show the convex optimization problem's constraints, performance and overlaid planned paths when the same simulation was run with a halved threshold size of 0.35 meters. As expected, the runtime of the reachability analysis pretty much doubled, while the variance between planned paths was reduced significantly. With this configuration, it's no longer feasible to meet the desired 10Hz frequency for a planning horizon of 8 seconds. As we'll see later, reduced planning horizons can also lead to instability issues. We do believe, however, that the current implementation can be optimized to allow for smaller reachable sets. Lastly, there is another source of variance, which we'll discuss in the next section.
+If we squint our eyes, we can confirm the minimum size threshold employed was 0.7 meters. Naturally, lower thresholds reduce the issue, but come at a higher computational cost. In figure \ref{fig:eval-variance-performance-03-swerve-ts-0.35} we show the convex optimization problem's constraints, performance and overlaid planned paths when the same simulation was run with a halved threshold size of 0.35 meters. As expected, the runtime of the reachability analysis pretty much doubled, while the variance between planned paths was reduced significantly. With this configuration, it's no longer feasible to meet the desired 10Hz frequency for a planning horizon of 8 seconds. We do believe, however, that the current implementation can be optimized to allow for smaller reachable sets. Lastly, there is another source of variance, which we'll discuss in the next section.
 
 \begin{figure}[!htb]
 	\begin{subfigure}[c]{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan/positions/03-swerve-ts-0.35/20.png}
 		\caption{Optimization problem solution and constraints for the lateral position at t=2.0s}
-		\includegraphics[width = \linewidth]{./plots/lat-plan/03-swerve-ts-0.35/20/lateral-position.png}
 	\end{subfigure}
 	\begin{subfigure}[c]{.5\linewidth}
 		\scriptsize
-		\caption{Runtime in seconds}
 		\begin{tabular}{lrrrr}
 			\toprule
 			& reachability & lon plan & lat plan & total \\
 			\midrule
-			mean & \textbf{0.132} & 0.011 & 0.015 & \textbf{0.160} \\
-			std & 0.053 & 0.001 & 0.001 & 0.053 \\
-			min & 0.012 & 0.010 & 0.015 & 0.040 \\
-			25\% & 0.104 & 0.011 & 0.015 & 0.131 \\
-			50\% & 0.127 & 0.011 & 0.015 & 0.156 \\
-			75\% & 0.175 & 0.012 & 0.015 & 0.202 \\
-			max & \textbf{0.225} & 0.014 & 0.019 & 0.253 \\
+			mean & \textbf{0.134} & 0.012 & 0.015 & \textbf{0.163} \\
+			std & 0.059 & 0.001 & 0.001 & 0.059 \\
+			min & 0.006 & 0.011 & 0.014 & 0.031 \\
+			25\% & 0.101 & 0.011 & 0.015 & 0.130 \\
+			50\% & 0.126 & 0.012 & 0.015 & 0.155 \\
+			75\% & 0.180 & 0.013 & 0.015 & 0.208 \\
+			max & 0.238 & 0.016 & 0.020 & 0.266 \\
 			\bottomrule
 		\end{tabular}
+		\caption{Runtime in seconds for 66 planning steps}
 	\end{subfigure}
 	\begin{subfigure}{\linewidth}
-		\caption{Planned paths over time}
-		\includegraphics[width = \linewidth]{./plots/plan-evolution/03-swerve-ts-0.35.png}
-		\label{fig:plan-evolution-03-swerve-ts-0.35}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-evolution/03-swerve.png}
+		\caption{Planned paths over time, as previously reported}
 	\end{subfigure}
-	\caption{Simulation on \textit{03-swerve} with reduced minimal reachable set size}
-	\label{fig:variance-performance-03-swerve-ts-0.35}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-evolution/03-swerve-ts-0.35.png}
+		\caption{Planned paths over time with reduced size}
+	\end{subfigure}
+	\caption{The effect of the minimum reachable set size on performance and variance between succeeding trajectories on scenario \ref{scenario:03-swerve}}
+	\label{fig:eval-variance-performance-03-swerve-ts-0.35}
 \end{figure}
 
-\subsubsection{Planning on Reachability Border}
-As evident from figure \ref{fig:lateral-positions-03-swerve}, the optimal solution to the convex optimzation problem often lies on the reachability border. This isn't necessarily a safety concern if sufficient obstacle inflation was employed. However, as we've already seen, it can be a source of variance between planned paths in successive iterations. Furthermore, if the path is not followed perfectly, it can result in the ego vehicle being in a forbidden state and break the reachability analysis. A naive attempt to resolve the issue is directly optimizing for larger distances to the border, which often leads to paths between road lanes.
+\minisection{Planning on Reachability Border}
+As evident from figure \ref{fig:eval-lateral-positions-03-swerve}, the optimal solution to the convex optimization problem often lies on the reachability border. This isn't necessarily a safety concern if sufficient obstacle inflation was employed. However, as we've already shown, it can be a source of variance between planned paths in successive iterations. Furthermore, if the path is not followed perfectly, it can result in the ego vehicle being in a forbidden state and break the reachability analysis. A naive attempt to resolve the issue is directly optimizing for larger distances to the border, which often leads to paths between road lanes.
 
-In the previously discussed simulation, as shown in figure \ref{fig:plan-at-step-03-swerve}, we have employed a simple yet effective obstacle inflation technique as seen in Werling et al. \cite{werling2010optimal}. Obstacles are enlarged up to a certain amount, here 1.5 meters, based on the time it would take for the ego vehicle to reach them, here 2 seconds, linearly. The technique should prevent planning unnecessarily close to obstacles in advance, but allow for using all the available space should the vehicle end up in an obstacle's close proximity. Of course, this results in obstacles changing size between iterations and is another source of instability. We have repeated the simulation on \textit{03-swerve} without any obstacle inflation and, as shown in figure \ref{fig:03-swerve-no-inflation}, observed the reachability analysis occasionally failing in the vicinity of obstacles and the variance between plans to be reduced.
+In this scenario, we have employed a simple yet effective obstacle inflation technique as seen in Werling et al. \cite{werling2010optimal}. Obstacles are enlarged up to a certain amount, here 1.5 meters, based on the time it would take for the ego vehicle to reach them, here 3 seconds, linearly. The technique should prevent planning unnecessarily close to obstacles in advance, but allow for using all the available space should the vehicle end up in an obstacle's close proximity. Of course, this results in obstacles changing size between iterations and is another source of instability. We have repeated the simulation without any obstacle inflation and, as shown in figure \ref{fig:eval-03-swerve-no-inflation}, observed the reachability analysis occasionally failing in the vicinity of obstacles and the variance between plans to be reduced.
 
 In traffic situations where the only available passage is already quite narrow, any amount of obstacle inflation can cause the reachability analysis to fail. Hence, we believe future work should focus on reducing the reachability border variance and integrating a more refined safety distance objective in the optimization problem.
 
 \begin{figure}[!htb]
 	\begin{subfigure}{\linewidth}
-		\caption{Plan at t=6.9s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve-no-inflation/69.png}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/03-swerve-no-inflation/76.png}
+		\caption{Failed plan at t=7.6s}
 	\end{subfigure}
 	\begin{subfigure}{\linewidth}
-		\caption{Plan at t=7.3s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/03-swerve-no-inflation/73.png}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-evolution/03-swerve.png}
+		\caption{Planned paths over time with obstacle inflation}
 	\end{subfigure}
 	\begin{subfigure}{\linewidth}
-		\caption{Planned paths over time}
-		\includegraphics[width = \linewidth]{./plots/plan-evolution/03-swerve-no-inflation.png}
-		\label{fig:plan-evolution-03-swerve-no-inflation}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-evolution/03-swerve-no-inflation.png}
+		\caption{Planned paths over time without obstacle inflation}
 	\end{subfigure}
-	\caption{Simulation on \textit{03-swerve} without dynamic obstacle inflation}
-	\label{fig:03-swerve-no-inflation}
+	\caption{The effect of obstacle inflation on the variance between planned trajectories on scenario \ref{scenario:03-swerve}}
+	\label{fig:eval-03-swerve-no-inflation}
 \end{figure}
 
-\subsubsection{The Importance of the Reference Path}
-As discussed in section \ref{sec:curvilinear-system}, the curvature of the reference path determines the maximum lateral distance representable in the curvilinear coordinate system. Any kinks result in local areas with high curvature, limiting the ego vehicle and obstacle positions that can be expressed. As the drivable area is represented by axis-aligned rectangles, the difference in orientation between an obstacle's bounding box and the reference path, combined with the minimum rectangle size threshold, determines the precision of the reachability analysis. Figure \ref{fig:reachsets-05-lane-change} shows the reachable sets on \textit{05-lane-change}. We had to decrease the reference path resolution to 5 meters to be able to represent the road boundaries in the coordinate system, which on other scenarios with higher curvatures such as \textit{02-twisty} might not be feasible. The reachable sets' precision is insufficient for a path to be planned, unless slack variables are used to relax the lateral position constraints in the first time steps of the convex optimization problem.
+\subsubsection{Swerve Around Parked Vehicles -- Faster}\label{scenario:03-swerve-fast}
+We return to the task of swerving around parked vehicles, as in the previous scenario \ref{scenario:03-swerve}. This time, we increase the initial ego vehicle velocity to $16m/s$. The new setup more closely resembles an emergency swerve maneuver. The available tire grip imposes a limit on the maximum admissible (centripetal) acceleration and thereby the velocity this maneuver can be performed with. We now aim to investigate whether our method is capable of conforming to this limit by reducing velocity as necessary. To avoid biasing the results, we also set the target velocity equally to $16m/s$.
 
 \begin{figure}[!htb]
 	\begin{subfigure}{.5\linewidth}
-		\caption{Reachable sets on \textit{05-lane-change}, looking from below}
-		\centering
-		\includegraphics[height=3cm]{./plots/rviz/lane-change-sets.png}
-		\label{fig:reachsets-05-lane-change}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/03-swerve-fast/0.png}
+		\caption{Planned velocity profile at t=0.0s}
 	\end{subfigure}
 	\begin{subfigure}{.5\linewidth}
-		\caption{Reference path on \textit{03-swerve} during lane-change maneuver}
-		\centering
-		\includegraphics[height=3cm]{./plots/rviz/reference-path-change.png}
-		\label{fig:reference-path-change-03-swerve}
+		\includegraphics[width = \linewidth]{./plots/evaluation/curvatures-and-derivatives/03-swerve-fast/0.png}
+		\caption{Planned curvature profile at t=0.0s}
 	\end{subfigure}
-	\caption{Rviz screenshots of reference path issues}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/03-swerve-fast/20.png}
+		\caption{Planned path at t=2.0s}
+	\end{subfigure}
+	\caption{Velocity and curvature profiles on scenario \ref{scenario:03-swerve-fast}}
+	\label{fig:eval-03-swerve-fast}
 \end{figure}
 
-On scenario \textit{04-merge} the task is to merge in an adjacent lane between two other vehicles. The ego vehicle has a higher initial velocity of 14m/s compared to 8m/s. Figure \ref{fig:plan-at-step-04-merge} visualizes the scenario and the planned path. As the costs of the lateral optimization problem penalize deviations from the reference path, it biases the planner to \textit{time} when the ego vehicle reaches the end of its lane instead of merging earlier and more smoothly. In figure \ref{fig:plan-at-step-04-merge-straight-ref}, we have repeated the experiment centering the reference path on the left lane instead. As expected, the merge maneuver was executed much earlier.
+\minisection{Technical Background}
+For simplicity and to ease observations in the early stages of development, our implementation uses a limit on the maximum centripetal acceleration, $10m/s^2$ in this experiment. The functionality can be easily extended to use the so called Kamm's circle instead, thereby also accounting for tangential acceleration in the lateral optimization problem. Longitudinally, we conservatively cap the target velocity to never exceed $90\%$ of the value for any road curvature within the planning horizon. Laterally, the constraint on ego vehicle curvature is computed based on the planned velocities and the total threshold of $10m/s^2$. In our reachability analysis, sets can translate sideways with a maximum lateral velocity and acceleration of $4m/s$ and $5m/s^2$ respectively. Imagine the vehicle is traveling with constant speed on a straight road. These bounds can then be interpreted as limits on admissible orientation and curvature deviation from the reference path respectively. Thus, velocity specific values need to be found. In our experiment, these are somewhat arbitrary and only serve the purpose of illustrating the behavior.
 
-\begin{figure}[!htb]
-	\captionsetup[subfigure]{labelformat=empty}
-	\begin{subfigure}{\linewidth}
-		\caption{t=0.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge/0.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=1.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge/10.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=2.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge/20.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=3.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge/30.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=3.5s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge/35.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=4.5s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge/45.png}
-	\end{subfigure}
-	
-	\caption{Planned path at discrete time steps on \textit{04-merge}}
-	\label{fig:plan-at-step-04-merge}
-\end{figure}
+\minisection{Results and Limitations}
+Figure \ref{fig:eval-03-swerve-fast} shows the results of our experiment. Indeed, despite the higher initial and target velocity, the value is reduced to $\sim 13.31m/s$ at $t=1.5s$. This allows for a planned curvature of $\sim 0.045m^{-1}$ at $t=1.5s$, which would otherwise, under constant velocity, result in a centripetal acceleration of $\sim 11.5m/s^2$, exceeding the limit. However, while the method can ensure the combined total acceleration never exceeds a certain threshold, due to the decoupled longitudinal and lateral motion, the value cannot be optimized for. This experiment shows the reachability analysis can yield positional bounds respecting centripetal acceleration limits, as illustrated next. The more recent work of Schäfer et al. \cite{schafer2021computation} addresses the issue by extending the driving corridor extraction and optimization problem formulation to coupled ones.
 
-Another issue is the non-smooth planned path positions due to the drastic changes in reference path orientation at the end of the scenario. As shown in figure \ref{fig:lat-plan-04-merge}, the planned lateral position and orientation, as extracted from the solution of the lateral convex optimization problem, are indeed smooth. The issue lies in the conversion of planned curvilinear to euclidean coordinates, given which a smooth resulting path must be created from a plan that includes a right turn at the kink to compensate it. Smoothening the reference path with a curve fitting algorithm can alleviate the problem. However, as we'll see in a next section, this conversion brings other issues as well.
-
-% The problem lies in the fact that we don't use the optimized system inputs to construct the planned trajectory via forward simulation, but instead convert the resulting positions from curvilinear to cartesian coordinates. The issue can be alleviated by smoothening the reference path using a curve fitting algorithm. Given the already large scope of this thesis, we leave the investigation of the alternative approach for future work. However, we believe the focus should be laid on replacing the path planning and following components with an end-to-end model predictive control, which would directly use the planned system inputs, instead. Furthermore, as we'll see in later sections, the forward simulation of inputs might result in collisions on high curvatures and thus isn't compatible with the existing trajectory freezing functionality.
-
-\begin{figure}[!htb]
-	\captionsetup[subfigure]{labelformat=empty}
-	\begin{subfigure}{\linewidth}
-		\caption{t=0.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-straight-ref/0.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=0.8s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-straight-ref/8.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=1.5s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-straight-ref/15.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=3.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-straight-ref/30.png}
-	\end{subfigure}
-	
-	\caption{Planned path at discrete time steps on \textit{04-merge} with the reference path centered on the left lane}
-	\label{fig:plan-at-step-04-merge-straight-ref}
-\end{figure}
+\minisection{Illustration of Internals -- Reachable Sets}
+Figure \ref{fig:eval-optimization-problem-03-swerve-fast} shows the optimization problem solutions and constraints for the longitudinal position and curvature. Note the kink in the upper positional bound at $\sim t=2.0s$ in figure \ref{fig:eval-03-swerve-lon-positions}. The reachable sets in figure \ref{fig:eval-reachable-sets-03-swerve-fast}, while taken from a separate simulation in Rviz, roughly represent the same bounds. Reaching the area in front of the vehicle parked on the left (upper) lane sooner and with higher velocities is possible, but results in a collision. Thus, larger longitudinal progressions only become possible as sets corresponding to lower velocities, and thus having accumulated larger lateral velocity over a longer time span, arrive at a later time step.
 
 \begin{figure}[!htb]
 	\begin{subfigure}{.5\linewidth}
-		\includegraphics[width = \linewidth]{./plots/lat-plan/04-merge/0/lateral-position.png}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lon-plan/positions/03-swerve-fast/0.png}
+		\caption{Planned longitudinal positions and constraints at t=0.0s}
+		\label{fig:eval-03-swerve-lon-positions}
 	\end{subfigure}
 	\begin{subfigure}{.5\linewidth}
-		\includegraphics[width = \linewidth]{./plots/lat-plan/04-merge/0/orientation.png}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan/curvatures/03-swerve-fast/0.png}
+		\caption{Planned curvatures and constraints at t=0.0s}
+		\label{fig:eval-03-swerve-lat-curvatures}
 	\end{subfigure}
-	
-	\caption{Lateral plan on \textit{04-merge} at t=0.0s}
-	\label{fig:lat-plan-04-merge}
+	\caption{Optimization problem solutions and constraints on scenario \ref{scenario:03-swerve-fast}}
+	\label{fig:eval-optimization-problem-03-swerve-fast}
 \end{figure}
-
-In all our experiments, we have kept the initial reference path frozen for the entirety of the simulation. On \textit{03-swerve}, as the first lane-change maneuver is completed to swerve around the parked vehicle, the route planner suggests using the left lane instead, as shown in figure \ref{fig:reference-path-change-03-swerve}. With our simple method for creating the reference path from the lanes in the route via linear interpolation, this results in a kink, as well as a high deviation from reference path to obstacle bounding box orientation. Similar reference path changes also occur on \textit{02-twisty} as the ego vehicle is cutting a corner. Even if otherwise unproblematic, the rapid change of reference path is another source of noise.
-
-\subsubsection{Driving Corridor Extraction}
-As discussed in section \ref{sec:driving-corridor-extraction}, we try to find a feasible plan on the driving corridors with largest accumulated drivable area first, falling back to successively smaller corridors. As our scenarios are open-ended, a corridor consisting of higher velocity bounds would gain area more quickly in the final obstacle-free region. Remember that corridors are a temporal sequence of connected components of reachable sets. Such disconnected components corresponding to an earlier time step of the reachability analysis can \textit{rejoin} at a later one, further magnifying the issue.
 
 \begin{figure}[!htb]
-	\captionsetup[subfigure]{labelformat=empty}
-	\begin{subfigure}{\linewidth}
-		\caption{t=0.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-follow/0.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=2.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-follow/20.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=3.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-follow/30.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=4.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-follow/40.png}
-	\end{subfigure}
-	
-	\caption{Planned path at discrete time steps on \textit{04-merge} with the ego vehicle placed on the left lane and a \textbf{planning horizon of 5 seconds}}
-	\label{fig:plan-at-step-04-merge-follow}
+	\includegraphics[width = \linewidth]{./plots/rviz/03-swerve-fast-reachsets.png}
+	\caption{Successive reachable sets roughly corresponding to longitudinal constraints in figure \ref{fig:eval-optimization-problem-03-swerve-fast} at t=2.0s}
+	\label{fig:eval-reachable-sets-03-swerve-fast}
 \end{figure}
 
-We have placed the ego vehicle behind the others on \textit{04-merge} and executed the simulation with a planning horizon of 5 seconds. Two driving corridors were extracted, corresponding to follow and overtake maneuvers, with the prior having a larger accumulated drivable area and thus being selected, as shown in figure \ref{fig:plan-at-step-04-merge-follow}. Increasing the planning horizon to 8 seconds, however, resulted in the other corridor gaining enough area to be selected, as can be seen in figure \ref{fig:plan-at-step-04-merge-overtake}.
+In certain situations, such positional constraints can be quite far into the planning horizon. Thus, the method can sometimes only plan for a deceleration sufficient to meet these within, similar to what we observed in experiment \ref{scenario:stop-behind-obstacle} and will return to again in \ref{scenario:04-merge-follow}. We therefore believe also this aspect is better investigated in further detail once the trajectory planning and following tasks are tackled jointly in an MPC manner.
 
-This goes to show that the accumulated drivable area metric isn't ideal for larger planning horizons in traffic situations with decreasing criticality. It's not clear whether assigning a higher importance to the area's size in earlier time steps would work well across all situations. We believe our proposed graph search based implementation can ease the further investigation. It might also be worth considering a corridor's distance to the reference or previously planned path as metrics, in order to constrain the path to the desired lanes or previously selected passing side, respectively. The latter is crucial when the method is applied in an MPC manner, while the existing trajectory freezing functionality might be sufficient otherwise.
+\minisection{Decoupled Motion and Lateral Driving Corridors}
+This scenario is perhaps the best moment to open a bracket on lateral driving corridors, the investigation of which didn't fit our time schedule. In some occasions, only one longitudinal corridor is available, with multiple corresponding lateral ones. A simple example is when an obstacle can be passed on both sides, starting from and leading into two sets of vehicle configurations. It is thereby possible that, due to the required ego vehicle curvature, the velocity needs to be reduced only initially for one corridor, and similarly only finally for the other. As their combined longitudinal constraints are used for planning the velocity profile, it is thus plausible that no feasible lateral plan can successively be found. This is another issue of the decoupled approach, which needs to be further investigated in realistic traffic scenarios, but is also alleviated by the more recent work of Schäfer et al. \cite{schafer2021computation}.
+
+\subsection{Scenarios with Dynamic Obstacles -- Early Results}
+This group of experiments investigates our method's abilities to perform essential merge, lead car following and overtake maneuvers. We created our scenarios early in the development stage and weren't able to reiterate on them under the time constraints. Still, we believe they sufficiently show the method's capabilities of handling the situation at hand. Another main goal of this section is to provide context for another set of potential issues and challenges we would like to point to.
+
+\subsubsection{Merge Between Two Vehicles}\label{scenario:04-merge}
+Scenario \ref{scenario:04-merge} models a two lane road, on which the right lane is merged into the left in roughly 50 meters. Such a setup is common in Europe whenever one lane contains marked parking spaces, but not for the entirety of the street. The ego vehicle starts on the right lane and has an initial and target velocity of $14m/s$, while other traffic participants keep a constant speed of $8m/s$. We intentionally mismatched the velocities, so the ability of the method to deviate from its current one and execute a merge maneuver can be evaluated in a short and minimalistic setup. Figure \ref{fig:eval-plan-at-step-04-merge} shows the planned paths over time. 
+
+% Show constraints, (perhaps mostly longitudinally), and explain scenario is rigged
+% Show curvature issues and PID controller thingy
+% Open bracket on reference path and issues
 
 \begin{figure}[!htb]
-	\captionsetup[subfigure]{labelformat=empty}
 	\begin{subfigure}{\linewidth}
-		\caption{t=0.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-overtake/0.png}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge/0.png}
+		\caption{t = 0.0s}
 	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=1.0s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-overtake/10.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=1.5s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-overtake/15.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=2.1s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-overtake/19.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-		\caption{t=2.5s}
-		\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-overtake/25.png}
-	\end{subfigure}
-	\begin{subfigure}{\linewidth}
-	\caption{t=3.1s}
-	\includegraphics[width = \linewidth]{./plots/plan-at-step/04-merge-overtake/31.png}
-	\end{subfigure}
-	
-	\caption{Planned path at discrete time steps on \textit{04-merge} with the ego vehicle placed on the left lane and a \textbf{planning horizon of 8 seconds}}
-	\label{fig:plan-at-step-04-merge-overtake}
-\end{figure}
-
-We didn't apply any obstacle inflation in this scenario due to issues with inflated obstacles reaching outside the projection domain of the curvilinear coordinate system at the end of the scenario. Also note that the vehicle's front axle might collide with obstacles, as we didn't yet implement the proper three-circle collision checking, as described in section \ref{sec:reachability-analysis}. With the lack of any inflation, it's also possible for the rear axle to collide with obstacles due to imperfect trajectory following.
-
-%\subsubsection{Unique Passing Side}
-%Scenario \textit{06-around} can be used to test the planner's consistency when picking a passing side. Figure \ref{fig:06-around} shows the planned paths over time and two successive lateral plans.
-
-%\begin{figure}[!htb]
-%	\begin{subfigure}{.3\linewidth}
-%		\caption{t=4.2s}
-%		\includegraphics[width = \linewidth]{./plots/lat-plan/06-around/42/position.png}
-%	\end{subfigure}
-%	\begin{subfigure}{.3\linewidth}
-%		\caption{t=4.3s}
-%		\includegraphics[width = \linewidth]{./plots/lat-plan/06-around/43/position.png}
-%	\end{subfigure}
-%	\begin{subfigure}{.3\linewidth}
-%		\caption{t=4.3s}
-%		\includegraphics[width = \linewidth]{./plots/lat-plan/06-around/43/orientation.png}
-%	\end{subfigure}
 %	\begin{subfigure}{\linewidth}
-%		\caption{Planned paths over time}
-%		\includegraphics[width = \linewidth]{./plots/plan-evolution/06-around.png}
-%		\label{fig:plan-evolution-06-around}
+%		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge/5.png}
+%		\caption{t = 0.5s}
 %	\end{subfigure}
-%	\caption{Inconsistent passing side selection on \textit{06-around}}
-%	\label{fig:06-around}
-%\end{figure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge/10.png}
+		\caption{t = 1.0s}
+	\end{subfigure}
+%	\begin{subfigure}{\linewidth}
+%		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge/15.png}
+%		\caption{t = 1.5s}
+%	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge/20.png}
+		\caption{t = 2.0s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge/30.png}
+		\caption{t = 3.0s}
+	\end{subfigure}
+	\caption{Planned path at discrete time steps on scenario \ref{scenario:04-merge}}
+	\label{fig:eval-plan-at-step-04-merge}
+\end{figure}
 
-%Even though the vehicle was already facing left at t=4.3s, the driving corridor corresponding to the right lane suddenly became larger, perhaps due to variance in the reachability border as discussed previously, resulting in inconsistent passing side selection. 
+\minisection{Results \& Technical Interpretation}
+In figure \ref{fig:eval-optimization-problem-04-merge}, the longitudinal and lateral optimization problem solutions and constraints are shown. 
 
-\subsubsection{Interplay with PID Controller}
-Scenario \textit{02-swerve}, a rough replica of the Silverstone circuit from Village to Luffield with the Wellington straight greatly shortened, challenges the planner on high curvatures of up to $0.22m^{-1}$. Figure \ref{fig:plan-evolution-02-twisty} in the appendix shows the planned path over time. Note how the paths are continuously tightened towards the inside of corners as the planning horizon recedes and more of the track is considered in the lateral optimization problem. Smaller planing horizons result in greater differences between the first few trajectory points of successive iterations and thus instability issues. The effect is dependent on the lateral planning costs, with higher costs on deviations from the reference path and its orientation naturally producing more stable paths close to the reference. Also, the vehicle's velocity determines the distance covered during the horizon, for which a maximum of about $6.2m/s$ was used due to the maximum allowed centripetal acceleration configuration of 10 $m/s^2$ used for this experiment. Lastly, the degree to which the trajectory is followed precisely is also a factor. Figure \ref{fig:lat-plan-02-twisty-curvature} shows the planned curvature, while \ref{fig:lat-plan-following-02-twisty} shows the curvature plan evolution over time, with the plan for the next time step in blue and the measured value in orange. We froze the plan for a single corner entry and show the planned versus driven path in figure \ref{fig:path-following-02-twisty}.
+In this situation, two longitudinal driving corridors were extracted. These encode the tactical decision on whether to merge between or after the two vehicles. Remember corridors are a temporal sequence of connected components. The reachable sets \textit{disconnect}, resulting in different positional constraints for the two corridors, as the rear vehicle on the left lane passes the merge region at roughly 50 meters. Therefore, the constraints on the minimum longitudinal position show the intention to merge ahead of that vehicle at around $t=5.0s$. We believe the large rise in these constraints can be primarily attributed to the repartitioning step of the reachability analysis, resulting in a larger set containing the positional bounds between $\sim 25m$ and $\sim40m$.
+
+Similarly, the maximum constraint ensures the vehicle would not collide with the other traffic participant in front.  Two issues with our scenario setup become evident at a closer look. First, at roughly $t=3.0s$, there is a lot of headroom between the planned positions and their maximum, while the distance between the ego vehicle and other traffic participant is quite small. As discussed in scenario \ref{scenario:stop-behind-obstacle}, we didn't implement collision-avoidance on the front axle yet, while we also didn't use sufficient obstacle inflation to work around the issue in this experiment. Our simple inflation implementation does not allow inflating obstacles in a single direction and would thus close the gap between the vehicles. The ability of our method to properly decelerate and follow this vehicle will be shown in scenario \ref{scenario:04-merge-follow}. Second, note how the maximum constraint is greatly relaxed at around $t=5.0s$. At the time we created this scenario, we were unfamiliar with the complete inner workings of our method, and only modeled dynamic obstacles for 5 seconds.
+
+Laterally, the maximum positional constraints ensure the ego vehicle would not collide with the traffic participant on the left. The minimum ones correspond to the right lane merging into the left. The vanishing obstacles, combined with the open-ended road, results in reachable sets rapidly growing without any collision constraints at the end of the planning horizon, thus the highly relaxed lateral constraints after $t=6.0s$.
+
+\begin{figure}[!htb]
+	\begin{subfigure}{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lon-plan/positions/04-merge/0.png}
+		\caption{Planned longitudinal positions and constraints at t=0.0s}
+		\label{fig:eval-04-merge-lon-positions}
+	\end{subfigure}
+	\begin{subfigure}{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan/positions/04-merge/0.png}
+		\caption{Planned lateral positions and constraints at t=0.0s}
+		\label{fig:eval-04-merge-lat-positions}
+	\end{subfigure}
+	\caption{Optimization problem solutions and constraints on scenario \ref{scenario:04-merge}}
+	\label{fig:eval-optimization-problem-04-merge}
+\end{figure}
+
+\minisection{Trajectory Smoothness}
+The curvature and velocity profiles planned for this scenario are shown in figure \ref{fig:eval-curvatures-and-velocities-04-merge}. The velocities are sufficiently smooth, with a larger dip rather than a more gradual reduction of speed. One reason for this behavior is again the higher set target velocity, as discussed in scenario \ref{scenario:stop-behind-obstacle}. The other reason are the vanishing obstacles at $t=5.0s$. The curvatures, however, could be further improved upon. Notice the high oscillations in curvature rate and the resulting two peaks of curvature in the very beginning. These suggest, or can be avoided, by the use of higher costs on lateral input, or $\ddot{\kappa}$. From our experiments on a twisty road in scenario \ref{scenario:02-twisty}, we know this isn't a good idea given the interplay between our planner and the steering PD controller. Indeed, we repeated the experiment with a significantly larger cost and report our results in figure \ref{fig:eval-lat-input-cost-comparison-04-merge}. While there are still some minor oscillations in the planned curvature rate, the profile is generally smooth. However, our planner is not able to react to steering overshoots quick enough, resulting in steering angle oscillations during the entire drive, as can be seen from the curvatures measured from odometry data at around 3 seconds into the simulation. 
+
+\begin{figure}[!htb]
+	\centering
+	\begin{subfigure}{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/curvatures-and-derivatives/04-merge/0.png}
+		\caption{Curvature profile at t=0.0s}
+	\end{subfigure}
+	\begin{subfigure}{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/04-merge/0.png}
+		\caption{Velocity profile at t=0.0s}
+	\end{subfigure}
+	\caption{Curvature and velocity profile on scenario \ref{scenario:04-merge}}
+	\label{fig:eval-curvatures-and-velocities-04-merge}
+\end{figure}
+
+\begin{figure}[!htb]
+	\centering
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/curvatures-and-derivatives/04-merge-higher-lat-u/0.png}
+		\caption{Curvature profile with higher \\costs on lateral input at t=0.0s}
+	\end{subfigure}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/odom/curvature/04-merge-higher-lat-u.png}
+		\caption{Measured curvature profile \\from odometry data \\ with higher costs on lateral input}
+	\end{subfigure}
+	\begin{subfigure}[t]{.3\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/odom/curvature/04-merge.png}
+		\caption{Measured curvature profile \\ from odometry data \\ with default parameters}
+	\end{subfigure}
+	\caption{Comparison of using a higher cost on lateral input ($\ddot{\kappa}$) on scenario \ref{scenario:04-merge}}
+	\label{fig:eval-lat-input-cost-comparison-04-merge}
+\end{figure}
+
+\minisection{The Importance of the Reference Path}
+Our optimization problem minimizes both angular and lateral deviations from the reference path. Especially on curved roads, this is essential to keep the vehicle in the locality we used to formulate a linear approximation of its kinematic model, as described in section \ref{sec:optimization}. Naturally, however, this greatly biases the planned trajectories. In figure \ref{fig:eval-plan-at-step-04-merge-right-lane-ref}, we show the result of our method when repeating the current scenario \ref{scenario:04-merge} with the reference path centered on the right lane, as created by our simple approach discussed in section \ref{sec:method-environment-specific-details}. Instead of merging earlier and thus more safely and smoothly, the ego vehicle rather \textit{timed} when it reaches the end of its current lane. Furthermore, on roads with higher curvatures, placing the reference on the neighboring lane might result in greater approximation errors of the linear model, as discussed in scenario \ref{scenario:02-twisty}.
+
+While the planned orientations and curvatures are perhaps sufficiently smooth, due to the drastic reference path orientation changes, this does not necessarily hold for planned positions. Furthermore, as we construct our trajectories by converting planned longitudinal and lateral positions into cartesian ones using the curvilinear coordinate system, any non-smooth regions of the reference path are reflected in our plans. This is not necessarily an issue if the method is applied in an MPC manner.
+
+\begin{figure}[!htb]
+	\centering
+	
+%	\begin{subfigure}{\linewidth}
+%		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-right-lane-ref/30.png}
+%		\caption{t = 3.0s}
+%	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-right-lane-ref/35.png}
+		\caption{Planned path at t = 3.5s}
+	\end{subfigure}
+%	\begin{subfigure}{\linewidth}
+%		\includegraphics[width = \linewidth]{./theplots/evaluation/plan-at-step/04-merge-right-lane-ref/40.png}
+%		\caption{t = 4.0s}
+%	\end{subfigure}
+
+	\begin{subfigure}{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan/orientations/04-merge-right-lane-ref/0.png}
+		\caption{Planned orientations at t = 0.0s}
+	\end{subfigure}
+	\begin{subfigure}{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan/positions/04-merge-right-lane-ref/0.png}
+		\caption{Planned positions at t = 0.0s}
+	\end{subfigure}
+	
+	\caption{Plan on scenario \ref{scenario:04-merge} with the reference path extracted from the global lane route as discussed in section \ref{sec:method-environment-specific-details}}
+	\label{fig:eval-plan-at-step-04-merge-right-lane-ref}
+\end{figure}
+
+\begin{figure}[!htb]
+	\centering
+	\includegraphics[height=3cm]{./plots/rviz/lane-change-sets-from-above.png}
+	\caption{Reachable sets on an internal \textit{05-lane-change} scenario}
+	\label{fig:eval-reachsets-05-lane-change}
+\end{figure}
+
+As the drivable area is represented by axis-aligned rectangles, the difference in orientation between an obstacle's bounding box and the reference path, combined with the minimum rectangle size threshold, determines the precision of the reachability analysis. Figure \ref{fig:eval-reachsets-05-lane-change} shows the reachable sets on an internal \textit{05-lane-change} scenario, with our simple reference path construction method described in section \ref{sec:method-environment-specific-details}. The reachable sets' precision is insufficient for a path to be planned, unless slack variables are used to relax the lateral position constraints in the first time steps of the convex optimization problem.
+
+As discussed in section \ref{sec:curvilinear-system}, the curvature of the reference path determines the maximum lateral distance representable in the curvilinear coordinate system. Any kinks result in local areas with high curvature, limiting the ego vehicle and obstacle positions that can be expressed. On this scenario, we had to decrease the reference path resolution to 5 meters to be able to represent the road boundaries in the coordinate system, which on other ones with higher curvatures such as scenario \ref{scenario:02-twisty} might not be feasible.
+
+\subsubsection{Lead Car Following}\label{scenario:04-merge-follow}
+In this section, we focus on perhaps the most common scenario in everyday driving -- following a leading car. Yet, we again intentionally model a critical situation, on the one hand to show the method's capability of handling it, and on the other to prepare the ground for a later potential issue discussion in the following scenario. The ego vehicle is traveling along a two lane road with an initial and target velocity of $14m/s$ and $9m/s$ respectively, while the two other traffic participants in front have a constant speed of $8m/s$. With a target velocity of $8m/s$, the situation will be rather closer to the one already discussed in experiment \ref{scenario:01-straight-ahead} and the ego vehicle would not attempt to \textit{catch up} to the leading car once it falls behind. Due to our dynamic obstacles disappearing at $t=5.0s$ into the simulation, as discussed in the previous experiment, we employed a short planning horizon of $2s$ in this one. As in scenario \ref{scenario:stop-behind-obstacle}, we use static obstacle inflation to ensure the front axle center point remains collision-free. The scenario and the planned paths over time are shown in figure \ref{fig:eval-plan-at-step-04-merge-follow}.
+
+\begin{figure}[!htb]
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-follow/0.png}
+		\caption{t = 0.0s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-follow/20.png}
+		\caption{t = 2.0s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-follow/25.png}
+		\caption{t = 2.5s}
+	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-follow/30.png}
+		\caption{t = 3.0s}
+	\end{subfigure}
+	\caption{Planned path at discrete time steps on scenario \ref{scenario:04-merge-follow}}
+	\label{fig:eval-plan-at-step-04-merge-follow}
+\end{figure}
+
+\bigskip
+
+The longitudinal position constraints retrieved from the reachability analysis, as shown in figure \ref{fig:eval-lon-plan-positions-04-merge-follow}, are the moving obstacle variant of the ones discussed in scenario \ref{scenario:stop-behind-obstacle}. Similarly, the method plans for a deceleration sufficient to avoid a collision within the horizon, while beyond it, one might occur at the very next discrete time step. 
+
+Planned velocity profiles over three succeeding time steps are shown in figure \ref{fig:eval-velocities-04-merge-follow}. At $t=1.9s$, the positional constraints allow up to $\sim 16.84m$ to be covered within the 2 seconds horizon, imposing a maximum average velocity of $8.42m/s$, while the vehicle is traveling with $\sim 8.64m/s$, resulting in a deceleration. As soon as $t=2.1s$, the imposed maximum average velocity is $8.49m/s$, while the current one is $8.23m/s$, resulting in planned acceleration. As discussed in scenario \ref{scenario:01-straight-ahead}, the velocity PI controller is not able to track our produced minor accelerations within the $0.5s$ look-ahead point, so we weren't able to investigate the functionality any further. We believe the method is capable of making such minor adjustments until the safety distance gap is completely closed, at which point planned velocities would converge with the one of the leading vehicle.
+
+However, the variance in the reachability border we observed in scenario \ref{scenario:03-swerve} might lead to instability issues, or even a sudden harsh deceleration when traveling right at the safety distance. We believe the intention of the method to follow the leading vehicle in such situations is better detected, with the control delegated to a system tailored for the task at hand -- an adaptive cruise control system.
+
+Arguably, it's desirable to be able to plan for such safety distances, yet allow all the available drivable area to be used in an attempt to avoid a collision. We believe the addition of soft obstacles, as introduced in section \ref{sec:soft-obstacles}, might provide an approach to address this.
 
 \begin{figure}[!htb]
 	\begin{subfigure}[t]{.5\linewidth}
-		\caption{Planned curvature at t=7.0s}
-		\includegraphics[width = \linewidth]{./plots/lat-plan/02-twisty/70/curvature.png}
-		\label{fig:lat-plan-02-twisty-curvature}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lon-plan/positions/04-merge-follow/0.png}
+		\caption{t=0.0s}
 	\end{subfigure}
 	\begin{subfigure}[t]{.5\linewidth}
-		\caption{Curvature across iterations}
-		\includegraphics[width = \linewidth]{./plots/lat-plan-following/02-twisty/curvature.png}
-		\label{fig:lat-plan-following-02-twisty}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lon-plan/positions/04-merge-follow/21.png}
+		\caption{t=2.1s}
 	\end{subfigure}
-	\begin{subfigure}[t]{\linewidth}
-		\caption{Planned and followed path}
-		\centering
-		\includegraphics[height = 5cm]{./plots/plan-at-step/02-twisty-pid-corner-entry/0.png}
-		\label{fig:path-following-02-twisty}
-	\end{subfigure}
-	\caption{Lateral plan on 02-twisty}
-	\label{fig:lat-plan-02-twisty}
+	\caption{Planned longitudinal positions on scenario \ref{scenario:04-merge-follow}}
+	\label{fig:eval-lon-plan-positions-04-merge-follow}
 \end{figure}
 
-As also reported by Göhring \cite{gohring2012controller}, we observed the steering PD controller often turning harder than planned. Feeding the resulting curvature back in the next planning iteration, a new tighter path is planned and so the cycle repeats, until higher curvatures become infeasible or result in too high costs, at which point the inverse effect is observed. This behavior is dependent on the weights of the controller, as well as the chosen lookahead point. Optimizing the weights was out-of-scope for this thesis, we only reduced the minimum lookahead distance from 3 to 0.1 meters, effectively relying mostly on the default lookahead time of 0.5 seconds in this scenario. The controller became unstable for smaller time values.
-
 \begin{figure}[!htb]
-	\centering
 	\begin{subfigure}[t]{.3\linewidth}
-		\caption{Planned velocity at t=0.0s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lon-plan/01-straight-ahead-stop/0/velocity.png}
-		\label{fig:lon-plan-01-straight-ahead-stop-0-velcity}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/04-merge-follow/0.png}
+		\caption{t=0.0s}
 	\end{subfigure}
 	\begin{subfigure}[t]{.3\linewidth}
-		\caption{Planned velocity at t=0.5s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lon-plan/01-straight-ahead-stop/5/velocity.png}
-		\label{fig:lon-plan-01-straight-ahead-stop-5-velcity}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/04-merge-follow/19.png}
+		\caption{t=1.9s}
 	\end{subfigure}
 	\begin{subfigure}[t]{.3\linewidth}
-		\caption{Planned velocity at t=1.0s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lon-plan/01-straight-ahead-stop/10/velocity.png}
-		\label{fig:lon-plan-01-straight-ahead-stop-10-velcity}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/04-merge-follow/21.png}
+		\caption{t=2.1s}
 	\end{subfigure}
-	\caption{Velocity evolution when stopping on \textit{01-straight-ahead}}
-	\label{fig:velocity-evolution-01-straight-ahead-stop}
+	\caption{Planned velocity profiles on scenario \ref{scenario:04-merge-follow}}
+	\label{fig:eval-velocities-04-merge-follow}
 \end{figure}
 
-We had similar issues with velocity following. Scenario \textit{01-straight-ahead}, designed as a sanity check, consists solely of a single straight lane. The ego vehicles starts with a velocity of $16m/s$ and has to decelerate to $12.6m/s$ ($90\%$ of $14m/s$). Figure \ref{fig:velocity-evolution-01-straight-ahead-stop} shows the planned values over successive iterations. The trajectory follower uses a PI controller to bring the velocity to the value planned for in a configured amount of lookahead time. Our longitudinal planner aims to minimize all derivatives up to jounce, producing very smooth velocity plans with values in the near future being highly dependent on the initial acceleration. In \ref{fig:lon-plan-01-straight-ahead-stop-5-velcity}, we see the planner aiming to reduce deceleration, but planning for much lower than the current and target values in the next seconds. Because of this behavior, as well as due to further issues on high curvatures discussed in a next section, we used a very large lookahead time of 3 seconds throughout our experiments. Naturally, this renders the controller incapable of properly handling any planned velocity swings in that time, but at least allows for acceleration changes.
+\subsubsection{Overtake Maneuver}\label{scenario:04-merge-overtake}
+In this section, we show the method's capability of performing a simplified overtake maneuver. Our main goal, however, is to point out to a scenario setup issue that might have real world implications beyond.
 
-We want to emphasize that the existing trajectory following functionality works well and as intended. It was designed to be fed with more drastically changing and coarser inputs in the form of steering angle and velocity and dampens these accordingly. Given that our planner readily produces smooth accelerations and steering rates, these have to be followed directly in an MPC manner. Due to time constraints, this was unfortunately not possible to implement during the thesis. Therefore, it makes little sense to discuss the smoothness of the resulting driven trajectory in any great detail.
-
-\subsubsection{Velocities on High Curvatures}
-In section \ref{sec:optimization}, we argued the vehicle dynamics can be approximated by separate linear systems for longitudinal and lateral motion, with the error being small when the lateral and angular deviations from the reference path are. Assume the path is a perfect circle with radius $R$. If the ego vehicle is driving on a smaller circle with a lateral deviation $d$ towards the center, i.e. cutting a corner, then the ratio between the real driven path and the corresponding reference path arc is $1 - \frac{d}{R}$. It's easy to come up with values to bring this ratio arbitrarily close to zero, but it's questionable how likely these are to be encountered in real traffic situations. Using more complex reference path curves and also angular deviations from them makes it even easier to construct such examples.
+This is a followup experiment on the same setup of the previous scenario \ref{scenario:04-merge-follow}. The ego vehicle again has an initial velocity of $14m/s$ and is traveling behind another traffic participant with constant velocity of $8m/s$ on a two lane road. For this experiment, we use a target velocity of $14m/s$ and a planning horizon size of $8s$. As previously discussed, dynamic obstacles are only modeled for 5 seconds within. Since the front traffic participant in scenario \ref{scenario:04-merge-follow} is unreachable in the time, we have omitted it in our plots for clarity. The planned paths over time are shown in figure \ref{fig:eval-plan-at-step-04-merge-overtake}.
 
 \begin{figure}[!htb]
-	\begin{subfigure}{.5\linewidth}
-		\caption{Higher costs on curvature and its derivatives}
-		\includegraphics[width = \linewidth]{./plots/lon-plan-following/02-twisty/velocity.png}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-overtake/0.png}
+		\caption{t = 0.0s}
 	\end{subfigure}
-	\begin{subfigure}{.5\linewidth}
-		\caption{Higher costs on deviations from reference path}
-		\label{fig:lon-plan-following-02-twisty-on-path}
-		\includegraphics[width = \linewidth]{./plots/lon-plan-following/02-twisty-on-path/velocity.png}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-overtake/8.png}
+		\caption{t = 0.8s}
 	\end{subfigure}
-	\caption{Planned velocity over time on \textit{02-twisty}}
-	\label{fig:lon-plan-following-02-twisty}
-\end{figure}
-
-In figure \ref{fig:lon-plan-following-02-twisty}, we show the planned and observed velocity for the next time step across iterations on \textit{02-twisty}. The thin purple line shows the ratio between real driven path and curvilinear arc length. The green dashed line illustrates the initial longitudinal velocity used for planning, computed by projecting the vehicle's velocity vector onto the curvilinear tangential. The planned velocity shown in blue is determined by the driven distance between trajectory points, obtained by converting the planned curvilinear positions to euclidean and dividing the arc distance between points by the discrete time step size. Naturally, we observe dips in planned velocity whenever the ratio is low. If the planned system inputs are directly fed to the vehicle's controllers instead, the drive will indeed be smooth w.r.t. velocity and its derivatives. However, the vehicle would advance faster along the reference path than anticipated, which among other things may lead to incorrect collision checking. Perhaps our scenario is too extreme, but we imagine similar issues when planning for a merge maneuver on a twisty city road, necessitating the use of larger safety margins on roads with higher curvatures.
-
-Computing planned velocities based on traveled distance over time is not entirely correct. The result is the average speed between points and not the planned one at each individual point, which depending on acceleration might be quite different. Alternatively, we could directly use the planned longitudinal velocity, which as illustrated will result in a mismatch between the spatial and temporal distance between points and their velocities. Thus, the approach we used can be seen as an approximation, while the alternative is plainly wrong. The only way to compute the exact planned trajectory is via forward simulating the system inputs resulting from the convex optimization problem in euclidean coordinates, which due to then not using orientations relative to the reference path, thus possibly with larger values, necessitates the use of the exact, non-linearized system dynamics. This is both computationally expensive, but also due to time constraints was not possible during this thesis. Anyways, we believe the effort is best put in directly feeding the system inputs to the vehicle actuators in an MPC manner instead.
-
-Some amount of deviation between planned and observed velocity can be attributed to average value calculation discussed above. However, the great reduction of dips when following the reference path more precisely, as shown in figure \ref{fig:lon-plan-following-02-twisty-on-path}, as well as the perfect match of velocities in some regions with high accelerations, suggest the effect of traveled distance mismatch is much greater. 
-
-We compute accelerations similarly, which is another reason why the existing trajectory freezing functionality didn't work well with our trajectories, as discussed in a following subsection.
-
-\subsubsection{Effects of End-State Costs}
-As discussed by Gutjahr \cite{gutjahr2019phd}, the choice of end-state costs and target sets can provide some formal guarantees on the recursive feasibility and Lyapunov stability of the optimal control problem. However, a rapidly changing environment with considerable amount of sensor noise can lead to drastic changes of the problem constraints and cost functions between iterations, making such guarantees much less valuable in practice. We view the end-state costs from a rather technical perspective, employing these solely to ensure certain trajectory properties.
-
-\begin{figure}[!htb]
-	\begin{subfigure}{.5\linewidth}
-		\caption{With end-state costs}
-		\centering
-		\includegraphics[height=3cm]{./plots/rviz/02-twisty-with-final-costs.png}
+%	\begin{subfigure}{\linewidth}
+%		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-overtake/15.png}
+%		\caption{t = 1.5s}
+%	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-overtake/25.png}
+		\caption{t = 2.5s}
 	\end{subfigure}
-	\begin{subfigure}{.5\linewidth}
-		\caption{Without end-state costs}
-		\centering
-		\includegraphics[height=3cm]{./plots/rviz/02-twisty-no-final-costs.png}
-	\end{subfigure}
-	\caption{Rviz screenshots illustrating the effects of the final state costs on the lateral plan on \textit{02-twisty}}
-	\label{fig:end-state-costs-02-twisty}
-\end{figure}
-
-In figure \ref{fig:end-state-costs-02-twisty} we show the planned path on \textit{02-twisty} with and without employing end-state costs. Omitting these, due to our costs prioritizing smaller curvatures over everything else, results in the optimal solution ending with a straight trajectory section crossing the road boundary right at the end of the planning horizon. We used a weight of 5 for both lateral and angular deviation from the reference path at the end-state, while the weight on higher curvatures at each planning step of the 8 second horizon was 1. It's worth investigating whether this ratio is dependent on the length of the horizon. In this thesis, we found cost weights that work somewhat good across scenarios, but unfortunately didn't have much time to optimize and formally evaluate these.
-
-In our implementation, we assign a cost for deviating from a reference velocity at each time step. This results in trajectories that gradually increase acceleration to the allowed maximum in order to meet the target sooner. Expressing this goal in terms of a target state instead might result in lower maximum accelerations and thus more comfortable and efficient rides. However, as the horizon recedes, it might as well lead to the target velocity never being reached. We believe this is also worth investigating in future work.
-
-\subsubsection{Trajectory Freezing}
-Tackling the trajectory planning and following tasks disjointly using a PID controller for the latter requires the variance between successive trajectories to be small, otherwise resulting in a jerky drive. As previously stated, we believe future effort is better put towards applying the method as model predictive control. However, the non-linear relationship between planned system and vehicle actuator inputs makes this process cumbersome, making it worth to investigate the method in the existing infrastructure first. A simple and readily implemented method to reduce this variance is to freeze the planned trajectory up to a certain amount of time in the future, starting successive plans from the last frozen point. Naturally, this increases the algorithm's reaction time to unexpected events, necessitating the design of metrics to decide when a plan must be started from scratch. We treat the current implementation as a black box and solely describe why the trajectories produced by our method are not compatible with it. The two main issues are also present outside the context of trajectory freezing, but due to the relatively large distances to lookahead trajectory points employed by the PID controller, are then negligible.
-
-The first issue is due to the trajectory planner interface in the existing infrastructure not providing any information on angular acceleration. We could compute it based on previously observed angular velocities, but this would result in wrong behavior whenever the trajectory is unfrozen or the planner is for whatever other reason called with an unexpected starting position, for instance when multiple planners are used to handle different traffic situations.  We have applied trajectory freezing on \textit{03-swerve} and show the curvature and its derivative in successive iterations when trajectory freezing is used in figure \ref{fig:freezing-curvature}. Note how both iterations start from zero curvature rate, effectively resulting in the required curvature to take a turn being postponed. This eventually results in higher curvatures or infeasible plans. The effect is not evident when trajectory freezing is not employed due to the steering controller following a point further in the future and, as previously discussed, overreacting. In fact, we believe integrating the curvature rate would even have a negative impact when trajectory freezing is not employed, due to the discussed interplay between the planner and PID controller.
-
-\begin{figure}[!htb]
-	\centering
-	\begin{subfigure}{.3\linewidth}
-		\caption{t=7.5s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lat-plan/03-swerve-fub-freezing/75/curvature.png}
-	\end{subfigure}
-	\begin{subfigure}{.3\linewidth}
-		\caption{t=7.5s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lat-plan/03-swerve-fub-freezing/75/curvature-rate.png}
-	\end{subfigure}
-	\\
-	\begin{subfigure}{.3\linewidth}
-		\caption{t=8.0s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lat-plan/03-swerve-fub-freezing/80/curvature.png}
-	\end{subfigure}
-	\begin{subfigure}{.3\linewidth}
-		\caption{t=8.0s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lat-plan/03-swerve-fub-freezing/80/curvature-rate.png}
+%	\begin{subfigure}{\linewidth}
+%		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-overtake/29.png}
+%		\caption{t = 2.9s}
+%	\end{subfigure}
+	\begin{subfigure}{\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/plan-at-step/04-merge-overtake/34.png}
+		\caption{t = 3.4s}
 	\end{subfigure}
 	
-	\caption{Planned curvature and its derivative when using trajectory freezing on successive iterations on \textit{03-swerve}}
-	\label{fig:freezing-curvature}
+	\caption{Planned path at discrete time steps on scenario \ref{scenario:04-merge-overtake}}
+	\label{fig:eval-plan-at-step-04-merge-overtake}
 \end{figure}
 
-The second issue lies in the wrong calculation of trajectory point velocities and accelerations discussed in a previous section. We show the planned acceleration in the first time step prior to freezing in figure \ref{fig:freezing-initial-acceleration} and the following evolution of planned accelerations starting from the last frozen trajectory point in the remaining of figure \ref{fig:freezing-acceleration-drop}. As the average velocities between points and not the planned values are used to construct the trajectory, and their differences are used to compute the accelerations, the latter are always below their true planned values. This results in accelerations quickly diminishing and thus constant velocity plans.
+In this scenario, there are two longitudinal driving corridors. These separate roughly at $t\approx4s$, as shown in figure \ref{fig:eval-reachable-sets-04-merge-overtake}. As previously discussed, due to the road being open ended, the reachable sets are rapidly growing without any collision constraints at the end of the planning horizon. Despite the driving corridor corresponding to the overtake maneuver having significantly smaller accumulated drivable area size in the early steps, its reachable sets have higher velocity bounds and would thus propagate faster in the final obstacle-free region. Therefore, our implementation prefers this corridor for larger planning horizons.
+
+As shown in figure \ref{fig:eval-curvatures-and-velocities-04-merge-overtake}, the planned velocity and curvature profiles are indeed much smoother than the ones corresponding to the lead car following maneuver. However, as seen by the longitudinal and lateral positional constraints shown in figure \ref{fig:eval-optimization-problem-04-merge-overtake}, the passage is rather narrow and thus perhaps risky.
+
+This perhaps indicates that the accumulated drivable area metric isn't necessarily ideal for larger planning horizons in traffic situations with decreasing criticality. We believe future work should investigate whether this is an issue in realistic traffic situations.
 
 \begin{figure}[!htb]
-	\centering
-	\begin{subfigure}[b]{.2\linewidth}
-		\caption{t=0.0s -- initial plan prior to freezing}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lon-plan/03-swerve-fub-freezing/0/acceleration.png}
-		\label{fig:freezing-initial-acceleration}
-	\end{subfigure}
-	\begin{subfigure}[b]{.2\linewidth}
-		\caption{t=0.1s}
-		\includegraphics[width=\linewidth]{./plots/lon-plan/03-swerve-fub-freezing/1/acceleration.png}
-		\label{fig:freezing-acceleration-drop-1}
-	\end{subfigure}
-	\begin{subfigure}[b]{.2\linewidth}
-		\caption{t=0.3s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lon-plan/03-swerve-fub-freezing/3/acceleration.png}
-		\label{fig:freezing-acceleration-drop-3}
-	\end{subfigure}
-	\begin{subfigure}[b]{.2\linewidth}
-		\caption{t=0.4s}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/lon-plan/03-swerve-fub-freezing/4/acceleration.png}
-		\label{fig:freezing-acceleration-drop-4}
-	\end{subfigure}
-	
-	\caption{Acceleration drop when using trajectory freezing in successive iterations on \textit{03-swerve}}
-	\label{fig:freezing-acceleration-drop}
-\end{figure}
-
-In figure \ref{fig:trajectory-freezing} we compare the curvature and velocity profiles on \textit{03-swerve} with and without trajectory freezing, as well as when a single trajectory with larger planning horizon is published, which we refer to as total freezing. As expected, the missing curvature rate resulted in higher curvatures and the wrong acceleration calculation in constant velocities. We believe the increase in velocity after the constant phase is due to the plan failing after steering was postponed long enough, eventually resulting in a new plan being created from scratch. In the mean time when planning fails, the functionality continues to publish the previous planned trajectory at the peak of turning procrastination.
-
-\begin{figure}[!htb]
-	\centering
-	\begin{subfigure}[b]{.3\linewidth}
-		\caption{No freezing}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/odom/03-swerve/curvature.png} \\
-		\includegraphics[width=\linewidth]{./plots/odom/03-swerve/velocity.png}
-	\end{subfigure}
-	\begin{subfigure}[b]{.3\linewidth}
-		\caption{Trajectory freezing}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/odom/03-swerve-fub-freezing/curvature.png} \\
-		\includegraphics[width=\linewidth]{./plots/odom/03-swerve-fub-freezing/velocity.png}
-	\end{subfigure}
-	\begin{subfigure}[b]{.3\linewidth}
-		\caption{Total freezing}
-		\centering
-		\includegraphics[width=\linewidth]{./plots/odom/03-swerve-frozen/curvature.png} \\
-		\includegraphics[width=\linewidth]{./plots/odom/03-swerve-frozen/velocity.png}
-	\end{subfigure}
-	\caption{Curvatures and velocities when using trajectory freezing on \textit{03-swerve}, compared to unfrozen and totally frozen trajectories}
-	\label{fig:trajectory-freezing}
-\end{figure}
-
-In an MPC setting, the velocity issue is rendered irrelevant, while it becomes crucial for proper curvature rate tracking to be implemented.
-
-
-\subsubsection{Reachable Sets Can Hop over Obstacles}
-In each step of the reachability analysis, sets are first propagated and then cut to be collision-free. Depending on velocity bounds, discrete time step size and minimum size threshold, a set can be propagated over an obstacle with part of it remaining collision free afterwards. For example, a reachable set with velocity bounds close to $20m/s$ and longitudinal length of about 2 meters, using a standard discrete time step size of $0.1s$, will be propagated about two meters forwards. If it was previously right at the border of an obstacle with length 1 meter, a propagated collision-free set of another 1 meter will remain, larger than the default size threshold of $0.7$ meters. A pot hole is a great example for such an obstacle. Therefore, at higher velocities, a minimum obstacle size needs to be employed, with obstacles inflated respectively.
-
-\subsubsection{Trajectory Smoothness}
-Finally, with all issues in mind, we want to show that the planned system dynamics in the form of optimization problem solutions are indeed sufficiently smooth, despite not having put much effort into finding optimal cost weights. We believe that, analogously to combustion engine fuel maps, these are heavily dependent on the particular vehicle and traffic situation and thus have to be tuned accordingly. In figures \ref{fig:lon-plan-04-merge-overtake} and \ref{fig:lat-plan-04-merge-overtake} we show the planned longitudinal and lateral motions during the overtaking maneuver on \textit{04-merge} respectively. We believe this scenario best show-cases the planner's capabilities, requiring large both longitudinal and lateral inputs.
-
-\begin{figure}[!htb]
-	\centering
-	\begin{subfigure}[t]{\linewidth}
-		\centering
-		\includegraphics[width=.3\linewidth]{./plots/lon-plan/04-merge-overtake/0/position.png}
-		\includegraphics[width=.3\linewidth]{./plots/lon-plan/04-merge-overtake/0/velocity.png}
-		\includegraphics[width=.3\linewidth]{./plots/lon-plan/04-merge-overtake/0/acceleration.png} \\
-		\includegraphics[width=.3\linewidth]{./plots/lon-plan/04-merge-overtake/0/jerk.png}
-			\includegraphics[width=.3\linewidth]{./plots/lon-plan/04-merge-overtake/0/jounce.png}
-	\end{subfigure}
-	\caption{Longitudinal plan for overtaking maneuver on \textit{04-merge} at t=0.0s}
-	\label{fig:lon-plan-04-merge-overtake}
+	\includegraphics[width = \linewidth]{./plots/rviz/04-merge-overtake-reachsets.png}
+	\caption{Reachable sets roughly corresponding to $t=4.0s$ of scenario \ref{scenario:04-merge-overtake} taken separately from Rviz}
+	\label{fig:eval-reachable-sets-04-merge-overtake}
 \end{figure}
 
 \begin{figure}[!htb]
 	\centering
-	\begin{subfigure}[t]{\linewidth}
-		\centering
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake/0/position.png}
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake/0/orientation.png}
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake/0/curvature.png} \\
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake/0/curvature-rate.png}
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake/0/curvature-rate-rate.png}
+	\begin{subfigure}{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/curvatures-and-derivatives/04-merge-overtake/0.png}
+		\caption{Curvature profile at t=0.0s}
 	\end{subfigure}
-	\caption{Lateral plan for overtaking maneuver on \textit{04-merge} at t=0.0s}
-	\label{fig:lat-plan-04-merge-overtake}
+	\begin{subfigure}{.4\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/velocity-and-derivatives/04-merge-overtake/0.png}
+		\caption{Velocity profile at t=0.0s}
+	\end{subfigure}
+	\caption{Curvature and velocity profile on scenario \ref{scenario:04-merge-overtake}}
+	\label{fig:eval-curvatures-and-velocities-04-merge-overtake}
 \end{figure}
-
-The trajectory follower brings the vehicle to a stop whenever no trajectory is available for following. Therefore, the longitudinal plan begins with a deceleration phase, which is smoothly converted to a maximum acceleration phase. Laterally, the first negative curvature corresponds to turning right to initiate the overtake maneuver, followed by two positive curvatures to match the reference path orientation during the overtake and start returning to the left lane afterwards respectively. The only curious issue is the small positive curvature planned in the very beginning. This results in smaller curvature rates being sufficient for reaching the curvature required for the first turn, with those being accumulated over a larger distance due to swerving left, all while keeping the vehicle closer to the reference path. Some human drivers can be seen applying a similar technique of unnecessarily swerving out before a turn, which does result in smaller lateral acceleration and jerk, but can be quite dangerous. On the one hand, it causes the weight of the vehicle to shift rapidly and can lead to loss of traction, and on the other it's not very predictable by other traffic participants and may cause a collision. An equal path w.r.t. curvature and its derivative can be constructed by only turning right, but would result in higher deviations from the reference path. This is why we believe the only possible way to prevent this behavior is by using a higher input cost. As can be seen in figure \ref{fig:lat-plan-04-merge-overtake-higher-input-cost}, this does indeed resolve the issue, but causes larger oscillation at the end of the path, as straightening faster is now penalized more. Similarly, the new path no longer aligns with the reference path's orientation during overtaking as much, but instead makes a more continuous left turn, which might be problematic in case the other vehicle's state wasn't predicted accurately enough.
 
 \begin{figure}[!htb]
-	\centering
-	\begin{subfigure}[t]{\linewidth}
-		\centering
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake-higher-input-cost/0/position.png}
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake-higher-input-cost/0/orientation.png}
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake-higher-input-cost/0/curvature.png} \\
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake-higher-input-cost/0/curvature-rate.png}
-		\includegraphics[width=.3\linewidth]{./plots/lat-plan/04-merge-overtake-higher-input-cost/0/curvature-rate-rate.png}
+	\begin{subfigure}{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lon-plan/positions/04-merge-overtake/0.png}
+		\caption{Planned longitudinal positions and constraints at t=0.0s}
+		\label{fig:eval-04-merge-overtake-lon-positions}
 	\end{subfigure}
-	\caption{Lateral plan for overtaking maneuver on \textit{04-merge} at t=0.0s with \textbf{higher input cost}}
-	\label{fig:lat-plan-04-merge-overtake-higher-input-cost}
+	\begin{subfigure}{.5\linewidth}
+		\includegraphics[width = \linewidth]{./plots/evaluation/lat-plan/positions/04-merge-overtake/0.png}
+		\caption{Planned lateral positions and constraints at t=0.0s}
+		\label{fig:eval-04-merge-overtake-lat-positions}
+	\end{subfigure}
+	\caption{Optimization problem solutions and constraints on scenario \ref{scenario:04-merge-overtake}}
+	\label{fig:eval-optimization-problem-04-merge-overtake}
 \end{figure}
-
-This section hopefully highlights some of the trade-offs between various weight sets. We believe these can be optimized separately for different traffic situations, which is why our implementation allows their on-the-fly exchange at no additional computational cost. Unfortunately, this optimization and a more thorough investigation were out-of-scope for this thesis.
-
-As the planned logitudinal velocity $v(t)$ is fixed when planning laterally, a perhaps more intuitive way to think about the costs of the curvature $\kappa(t) = \frac{a_{lat}(t)}{v(t)^2}$ and its derivatives is in form of lateral acceleration and corresponding derivatives. Thus, $\dot{\kappa}$ can be looked at as jerk and used as a metric to measure lateral comfort.
-
-%We believe this results in smaller curvature rates being sufficient for reaching the curvature required for the first turn, with those being accumulated over a larger distance due to swerving left, all while keeping the vehicle closer to the reference path. Some human drivers can be seen applying a similar technique of unnecessarily swerving out before a turn, with the intuition that a slower steering wheel movement will result in a more comfortable ride. This is, of course, not true and the system's behavior is not intended. We believe reducing the cost of high curvature rates w.r.t the input cost might be sufficient to resolve the issue. There is also a small amount of oscillation when returning to the lane, which in our experience is usually caused by larger weights on curvature derivatives.
-
-
-%Scenario \textit{01-straight-ahead} is a simple sanity-check consisting of a single straight lane and no obstacles. \textit{02-twisty}, 
-% How to introduce scenarios?
-
-% Issues:
-% Planning close to reachability border (and obstacles)
-% Variance in reachable sets; Discuss sensor noise as well
-% Reference path issues
-%	 * Changes in reference path
-%	 * Kinks
-%		 * Projection domain issues
-%		 * Smoothness of planned path - interpolation
-% 		 * Biases planned path, 04-merge
-%    * Underapproximation of reachable sets when misaligned
-% Driving close to leading vehicle - three circle collision checking not implemented
-% Velocity drops when cutting corners
-% 04-merge two merging lanes across two sections - maybe something to discuss in methods, not evaluation?
-% PID-Controller/Planner interplay; PID controlle tuned for different planner, need 3 seconds lookup
-% Maybe last, reachable sets can hop over obstacles; Dependent on discrete time step, velocity and obstacle size, distance of reachable set to obstacle (splitting)
-% Why didn't path freezing work (well)? 
-%   * Planning from end of trajectory not always feasible.
-%	* 
-	
-% TODO: See Benjamin Gujahr lateral... for a description of v_r; Describe lateral velocity mismatch by that.
-
-
-
-
-
-
-
-
 

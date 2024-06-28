@@ -7,15 +7,12 @@
 	\begin{abstract}
 		We implement an existing trajectory planning method in the modular automated vehicle infrastructure of FU Berlin. Set based reachability analysis is employed to compute the temporal positions reachable in a collision-free manner under relaxed kinematic constraints. Driving corridors, expressing tactical decisions such as whether to overtake or follow a leading vehicle, are extracted therefrom. Convex optimization problems are solved to plan the longitudinal and thereby constrained lateral motion under stricter, yet again relaxed, kinematic constraints. Finally, the planned trajectory in the form of a temporal sequence of ego vehicle configurations is constructed, while a separate component is responsible for controlling the vehicle along it.
 		
-		A set of hand-crafted traffic scenarios is used to evaluate the method in simulation, showing its capability of finding narrow passages and smooth trajectories contained within in real time, in line with previous work. However, we also report some issues that need to be addressed for the successful deployment of the method in production. As a significant side product of our work, support for an open scenario definition format was added to our infrastructure. We conclude this thesis by making, to the best of our knowledge, first steps towards incorporating risk in the method.
-		
-		% TODO: others didn't try incorporating risk in THIS method?
+		A set of hand-crafted traffic scenarios is used to evaluate the method in simulation, showing its general capability of finding narrow passages and smooth trajectories contained within in real time, in line with previous work. However, we also report some issues that need to be addressed for the successful deployment of the method in production. As a significant side product of our work, support for an open scenario definition format was added to our infrastructure. We conclude this thesis by making, to the best of our knowledge, novel first steps towards incorporating risk in the method.
 	\end{abstract}
 	
 	\newpage
 	\pagestyle{plain}
 	\pagenumbering{Roman}
-	\input{./declaration.tex}
 	
 	\newpage
 	\tableofcontents
@@ -25,28 +22,22 @@
 	
 	\section{Introduction}\label{sec:introduction}
 	\input{./introduction.tex}
-	
-	%\section{Previous Work}\label{sec:previous-work}
-	%\input{./previous-work.tex}
+	\pagebreak
 	
 	\section{Simulation}\label{sec:simulation}
 	\input{./simulation.tex}
-	
-	%\section{Environment}\label{sec:environment}
-	%\input{./environment.tex}
+	\pagebreak
 	
 	\section{Methods}\label{sec:methods}
 	\input{./methods.tex}
-	
 	\pagebreak
+	
 	\section{Evaluation}\label{sec:evaluation}
 	\input{./evaluation.tex}
-	
-	%\section{Conclusion} \label{sec:conclusion}
-	%\input{./conclusion.tex}
+	\pagebreak
 	
 	\section{Conclusion \& Future Work} \label{sec:future-work}
-	\input{./future-work.tex}
+	\input{./conclusion-and-future-work.tex}
 	
 	\section*{Acknowledgments}	
 	\addcontentsline{toc}{section}{\protect\numberline{}Acknowledgments}%
