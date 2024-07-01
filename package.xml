@@ -31,18 +31,18 @@
 
     <!-- Internal Dependencies -->
     <depend>autonomos_atlas_ros</depend>
+    <depend>autonomos_atlas_lib</depend>
     <depend>autonomos_common_types</depend>
     <depend>autonomos_obstacle_msgs</depend>
     <depend>fub_obstacle_tools</depend>
     <depend>fub_trajectory_planner</depend>
     <depend>fub_trajectory_msgs</depend>
     <depend>fub_atlas_tools</depend>
-    <!-- Specific to scenario simulation -->
-    <exec_depend>nav_msgs</exec_depend>
-    <exec_depend>geometry_msgs</exec_depend>
+    <exec_depend>common_msgs</exec_depend>
     <exec_depend>std_srvs</exec_depend>
     <exec_depend>autonomos_atlas_msgs</exec_depend>
     <exec_depend>autonomos_traffic_light_msgs</exec_depend>
+    <exec_depend>fub_applanix_msgs</exec_depend>
     <exec_depend>fub_simulator_cpp</exec_depend>
     <!-- We require the version of the clock server with start, stop and step services -->
     <exec_depend version_gte="0.0.2">fub_simulator_clock_server</exec_depend>
@@ -51,6 +51,7 @@
     <depend>jsk_visualization</depend>
     <!-- this one comes with it and contains the messages -->
     <depend>jsk_recognition_msgs</depend>
+    <depend>tf</depend>
     <depend>tf2</depend>
 
     <!-- export of nodelet definition XML -->
