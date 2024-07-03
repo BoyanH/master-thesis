@@ -135,13 +135,23 @@ fub_trajectory_msgs::TrajectoryPtr ReachabilityBasedPlanner::planViaReachability
     const fub_trajectory_planner::TrajectoryPlannerParameters & parameters,
     reachability::ReachabilityAnalysis & analysis) {
     int remaining_corridors = config_.max_corridors;
+    int lon_corridors_to_skip = config_.skip_lon_corridors;
     LongitudinalPlan lon_plan;
     LateralPlan lat_plan;
     auto lon_dc_generator = driving_corridor::DrivingCorridorExtractor::extractLongitudinal(*analysis.reachable_set,
                                                                                             config_.max_nodes_pre_dfs);
-    for (auto & lon_corridor : lon_dc_generator) {
+    for (auto lon_dc_it = lon_dc_generator.begin(); lon_dc_it != lon_dc_generator.end();) {
+        // Skip up to configured amount of corridors
+        // Also increments iterator instead of within for loop to do so
+        driving_corridor::DrivingCorridor lon_corridor = *lon_dc_it;
+        do {
+            remaining_corridors--;
+            lon_corridor = *lon_dc_it;
+            lon_dc_it++;
+        }
+        while (lon_corridors_to_skip-- > 0 && lon_dc_it != lon_dc_generator.end());
+
         analysis.lon_corridor = std::make_unique<driving_corridor::DrivingCorridor>(lon_corridor);
-        remaining_corridors--;
         ROS_INFO("Found longitudinal corridor.");
         lon_plan = planner->planLongitudinally(parameters, base_config_, config_, analysis);
         ROS_INFO("Planned longitudinally.");
