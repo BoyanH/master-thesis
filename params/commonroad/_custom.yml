@@ -1,6 +1,6 @@
 reachable_set:
   # TODO: use "3" for 3-circle method. #18 needs to be resolved first.
-  mode_inflation: 1
+  mode_inflation: 3
 
   # Default: 0.7
   # Significantly more computationally expensive, but makes solving 05-lane-change possible
