@@ -481,16 +481,17 @@ std::optional<reach::Polyline> ReachabilityAnalyser::createObstacle(const autono
 
     // create Eigen::Vector2d vectors from tf2::Vector3 instances
     Eigen::Vector2d vector_x{vector_x_3d.x(), vector_x_3d.y()};
+    Eigen::Vector2d vector_x_inflated = vector_x.normalized() * (vector_x.norm() + planner_config.static_rear_obstacle_inflation);
     Eigen::Vector2d vector_y{vector_y_3d.x(), vector_y_3d.y()};
     Eigen::Vector2d center{position.x, position.y};
 
     // And finally the CommonRoad obstacle as polyline
     reach::Polyline obstacle;
-    obstacle.emplace_back(center - vector_x - vector_y);
+    obstacle.emplace_back(center - vector_x_inflated - vector_y);
     obstacle.emplace_back(center + vector_x - vector_y);
     obstacle.emplace_back(center + vector_x + vector_y);
-    obstacle.emplace_back(center - vector_x + vector_y);
-    obstacle.emplace_back(center - vector_x - vector_y);
+    obstacle.emplace_back(center - vector_x_inflated + vector_y);
+    obstacle.emplace_back(center - vector_x_inflated - vector_y);
 
     // Skip obstacle if not within projection domain
     for (auto & point : obstacle) {
