@@ -95,13 +95,7 @@ def _store(config: 'Configuration'):
 def _store_lookup_table(config: 'Configuration', file: Path):
     # See https://gitlab.lrz.de/tum-cps/commonroad-reach/-/blob/main/commonroad_reach/utility/configuration.py?ref_type=heads#L224
     # and https://gitlab.lrz.de/tum-cps/commonroad-reach/-/raw/main/external/matlab/lut_ref_rear_wheelbase_35.txt
-    axle_distance = int(round(config.vehicle.ego.circle_distance, 1) * 10)
-    existing_distances = [26, 28, 30, 34, 35]
-    lookup_table_key = str([
-        distance
-        for distance in existing_distances
-        if distance > axle_distance
-    ][0])
+    lookup_table_key = str(int(config.vehicle.ego.circle_distance * 10))
     lookup_table_url = LOOKUP_TABLE_URL_TEMPLATE.format(lookup_table_key)
 
     try:
