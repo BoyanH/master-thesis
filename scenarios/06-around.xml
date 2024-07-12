@@ -2594,7 +2594,7 @@
     <shape>
       <rectangle>
         <length>5.0</length>
-        <width>3.0</width>
+        <width>2.0</width>
         <orientation>0.0</orientation>
         <center>
           <x>0.0</x>
@@ -2644,7 +2644,60 @@
         <exact>0.0</exact>
       </orientation>
       <velocity>
+        <exact>8.0</exact>
+      </velocity>
+      <acceleration>
         <exact>0.0</exact>
+      </acceleration>
+      <yawRate>
+        <exact>0.0</exact>
+      </yawRate>
+      <slipAngle>
+        <exact>0.0</exact>
+      </slipAngle>
+    </initialState>
+    <goalState>
+      <time>
+        <intervalStart>0</intervalStart>
+        <intervalEnd>100</intervalEnd>
+      </time>
+      <position>
+        <rectangle>
+          <length>6</length>
+          <width>3</width>
+          <orientation>0.0</orientation>
+          <center>
+            <x>45.2631</x>
+            <y>-0.0000</y>
+          </center>
+        </rectangle>
+      </position>
+      <orientation>
+        <intervalStart>-0.0872</intervalStart>
+        <intervalEnd>0.0872</intervalEnd>
+      </orientation>
+      <velocity>
+        <intervalStart>0.0</intervalStart>
+        <intervalEnd>1.0</intervalEnd>
+      </velocity>
+    </goalState>
+  </planningProblem>
+  <planningProblem id="2">
+    <initialState>
+      <time>
+        <exact>0</exact>
+      </time>
+      <position>
+        <point>
+          <x>5.2631</x>
+          <y>-0.0000</y>
+        </point>
+      </position>
+      <orientation>
+        <exact>0.0</exact>
+      </orientation>
+      <velocity>
+        <exact>14.0</exact>
       </velocity>
       <acceleration>
         <exact>0.0</exact>
