@@ -1,0 +1,383 @@
+autonomos_keyboard_dispatcher:
+  config: /home/hristov/uni/fub_roscar/src/fub_reachability_based_planner/params/keyboardMapping.yaml
+  use_stdin: false
+control:
+  fub_controller_mig:
+    Gear:
+      allow_shift_when_rolling: true
+      required_brake: 0.1
+    Main:
+      execution_frequency: 100.0
+      full_stop_override: false
+      max_throttle_comfort: 1.0
+      max_throttle_sporty: 1.0
+      max_throttle_ultimate: 1.0
+      min_brake_comfort: -0.2
+      min_brake_sporty: -0.35
+      min_brake_ultimate: -0.35
+      sporty_set: false
+      ultimate_set: false
+    PathFollowing:
+      min_correction_vel: 0.1
+      position_lookahead_time: 0.0
+      static_wanted_speed: 0.0
+      steering_lookahead_time: 0.5
+      steering_min_lookahead_dist: 0.1
+      use_static_wanted_speed: false
+      velocity_lookahead_dist_error_d: 0.0
+      velocity_lookahead_dist_error_p: 0.2
+      velocity_lookahead_time: 1.0
+      velocity_max_offset: 0.1
+    Speed:
+      brake_output_offset: 0.0
+      dynamic_handbrake: 0.0
+      full_throttle_wheel_speed: 15.0
+      kd_throttle_brake: 0.0
+      ki_throttle_brake: 0.0015
+      kp_throttle_brake: 0.08
+      limit_throttle_brake_integral: 50.0
+      soft_brake: -0.12
+      start_rolling_throttle_value: 0.2
+      throttle_output_offset: 0.0
+      throttle_output_scale: 6.0
+    Steering:
+      high_speed_value: 20.0
+      kd_steer_high_speed_value: 1.0
+      kd_steer_low_speed_value: 0.0
+      kd_steer_medium_speed_value: 0.0
+      ki_steer_high_speed_value: 0.0
+      ki_steer_low_speed_value: 0.0
+      ki_steer_medium_speed_value: 0.0
+      kp_steer_high_speed_value: 0.6
+      kp_steer_low_speed_value: 1.5
+      kp_steer_medium_speed_value: 1.5
+      limit_steer_integral: 10.0
+      low_speed_value: 5.0
+      medium_speed_value: 10.0
+    odom_frame: odom
+fub_annotation_visualization:
+  mesh_dir: /home/hristov/uni/fub_roscar/src/fub_annotation_visualization/meshes
+  show_traffic_light_coordinates: false
+fub_mig_carstate_generator:
+  publish_default_tf: true
+  publish_default_tf_frequency: 5
+fub_obstacle_prediction:
+  follow_road: true
+  obstacles_topic: obstacles
+  predicted_obstacles_topic: predicted_obstacles
+  prediction_stepsize: 0.1
+  prediction_time: 5
+fub_reachability_based_planner:
+  base:
+    constant_speed_limit: 15.56
+    ignore_obstacles: false
+    jerk: 0.85
+    left_mig_model: 0.0
+    max_centrifugal_acceleration: 10.0
+    max_longitudinal_acceleration: 1.5
+    min_obstacle_distance: 1.5
+    soft_brake_acc_const: 4.0
+    soft_brake_acc_fact: 0.0
+    soft_throttle_acc_const: 0.7
+    soft_throttle_acc_fact: 0.0
+    stop_at_end_of_trajectory: false
+    trajectory_duration: 8.0
+    trajectory_step_duratition: 0.1
+    up_mig_model: 0.6
+  execution_frequency: 10.0
+  reachability_based_planner:
+    boundary_creation_method: 0
+    consider_curvature_in_lon_plan: true
+    freeze_reference_path: true
+    ignore_initial_acceleration: true
+    max_corridors: 10
+    max_jerk: 20.0
+    max_nodes_pre_dfs: 1000
+    max_obstacle_inflation: 0.0
+    max_obstacle_inflation_ttr: 3.0
+    max_steering_angle: 0.5916666164260777
+    max_steering_velocity: 0.4
+    publish_planning_step: true
+    reach_a_lat_max: 5.0
+    reach_v_lat_max: 4.0
+    reference_path_resolution: 5.0
+    road_boundary_resolution: 1.0
+    road_boundary_width: 0.002
+    search_for_boundaries_beyond_section: true
+    skip_lon_corridors: 1
+    static_rear_obstacle_inflation: 5.0
+  reachability_visualizer:
+    first_reach_step: 1
+    last_reach_step: 51
+    reach_step_amount: 1
+    reachable_sets_to_visualize: 0
+    visualization_compaction_factor: 1
+fub_simulator_clock_server_node:
+  simulated_clock_rate: 200.0
+  time_factor: 1.0
+fub_simulator_cpp_simulator:
+  looping_enabled: false
+  max_loop_duration: 10
+  period: 0.01
+  start_paused: false
+fub_simulator_cpp_simulatorIO:
+  id: ''
+  start_vel: 0
+  start_x: 0
+  start_y: 0
+  start_yaw: 0
+  start_z: 0
+hmi:
+  autonomos_carstate_visualization:
+    min_diagnostic_timeout: 50
+path_planner:
+  lat_fw_d: 5.0
+  lat_fw_d_kappa: 0.0
+  lat_fw_kappa: 0.0
+  lat_fw_theta: 5.0
+  lat_slack_duration: 0
+  lat_w_d: 0.001
+  lat_w_d_kappa: 0.01
+  lat_w_kappa: 1.0
+  lat_w_slack: 1000.0
+  lat_w_theta: 0.001
+  lat_w_u: 0.0001
+  lon_w_a: 0.2
+  lon_w_j: 0.2
+  lon_w_u: 0.1
+  lon_w_v: 0.8
+planning:
+  IntersectionBehavior:
+    always_go: false
+    execution_frequency: 10.0
+    parsed_stop_points: '(58, 0, 0) (43, 0, 0) '
+    reenable_stop_duration: 5.0
+    stop: true
+    stop_points: 58,0,0,43,0,0
+    time_to_intersection: 6.0
+  autonomos_keyboard_dispatcher:
+    config: /home/hristov/uni/fub_roscar/src/fub_mig/params/keyboardMappingLive.yaml
+    use_stdin: false
+  fub_navigation:
+    closest_lane_precision: 0.2
+    default:
+      atlas_road_follower:
+        follow_specific_lanes: true
+      base:
+        constant_speed_limit: 13
+        ignore_obstacles: false
+        max_centrifugal_acceleration: 2.0
+        max_longitudinal_acceleration: 1.0
+        min_obstacle_distance: 1.5
+        soft_brake_acc_const: 1.0
+        soft_brake_acc_fact: 0.0
+        soft_throttle_acc_const: 0.7
+        soft_throttle_acc_fact: 0.0
+        stop_at_end_of_trajectory: false
+        trajectory_duration: 8.0
+        trajectory_step_duratition: 0.1
+    driving_mode_topic_in: driving_mode
+    execution_frequency: 10.0
+    goal_clicked_topic_in: move_base_simple/goal
+    goal_markers_topic_out: nav_goal_markers
+    goal_precision: 5.0
+    goal_topic_in: nav_goal
+    lane_graph_markers_topic_out: lane_graph_markers
+    loop_goals: true
+    no_row:
+      atlas_road_follower:
+        follow_specific_lanes: true
+        ignore_obstacles: true
+        ignore_right_of_way: true
+        max_trajectory_length: 10
+      base:
+        constant_speed_limit: 13
+        ignore_obstacles: false
+        max_centrifugal_acceleration: 2.0
+        max_longitudinal_acceleration: 1.0
+        min_obstacle_distance: 1.5
+        soft_brake_acc_const: 1.0
+        soft_brake_acc_fact: 0.0
+        soft_throttle_acc_const: 0.7
+        soft_throttle_acc_fact: 0.0
+        stop_at_end_of_trajectory: false
+        trajectory_duration: 8.0
+        trajectory_step_duratition: 0.1
+    obstacle_prediction_topic_in: predicted_obstacles
+    override_last_goal: true
+    planned_path_topic_out: planned_path
+    publish_lane_graph_visualization: true
+    publish_trajectory_analysis: false
+    start_topic_in: odom
+    stop: true
+    trajectory_freeze_length: 0.6
+    trajectory_freeze_space_threshold: 10.0
+    trajectory_freeze_time_threshold: 10.0
+    trajectory_freeze_velocity_threshold: 3.0
+    trajectory_planned_freeze_vel_threshold: 0.8
+    trajectory_planner: auto
+  planner_classes: []
+  planner_names: []
+  waypoints:
+  - -38.423 7.821 0.000
+  - 0.250 -48.012 0.000
+  - 215.338 -309.811 0.000
+  - 149.502 -212.068 0.000
+  - -15.232 -5.314 0.000
+  - -41.067 56.744 0.000
+  - -81.538 185.620 0.000
+robot_description: "<?xml version=\"1.0\" ?>\n<!-- ===================================================================================\
+  \ -->\n<!-- |    This document was autogenerated by xacro from /home/hristov/uni/fub_roscar/src/fub_mig/urdf/mig.urdf\
+  \ | -->\n<!-- |    EDITING THIS FILE BY HAND IS NOT RECOMMENDED                \
+  \                 | -->\n<!-- ===================================================================================\
+  \ -->\n<robot name=\"MIG\">\n  <!-- max torque of the car -->\n  <!-- distance between\
+  \ front and rear shaft (Achse) -->\n  <!-- pitch of applanix reference frame in\
+  \ radian -->\n  <!-- radius of tire in m -->\n  <!-- Vehicle coordinate system origin\
+  \ (center of rear axle projected on ground) -->\n  <!-- TODO: really? That would\
+  \ be ideal... -->\n  <link name=\"base_link\">\n\t</link>\n  <link name=\"rear_base_link\"\
+  >\n\t\t</link>\n  <joint name=\"rear_base_link_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"base_link\"/>\n    <child link=\"rear_base_link\"/>\n    <origin rpy=\"\
+  0 0 0\" xyz=\"-2.709 0 0\"/>\n  </joint>\n  <!-- applanix reference frame relative\
+  \ to base link (sitting at the center of the front axle projected on ground) -->\n\
+  \  <link name=\"applanix\">\n\t\t</link>\n  <joint name=\"applanix_joint\" type=\"\
+  fixed\">\n    <parent link=\"base_link\"/>\n    <child link=\"applanix\"/>\n   \
+  \ <origin rpy=\"0 0 0\" xyz=\"0 0 0\"/>\n  </joint>\n  <!-- Chassis -->\n  <link\
+  \ name=\"chassis\">\n    <visual>\n      <geometry>\n        <mesh filename=\"package://fub_mig/meshes/passat.3ds\"\
+  />\n      </geometry>\n    </visual>\n  </link>\n  <joint name=\"chassis_joint\"\
+  \ type=\"fixed\">\n    <parent link=\"base_link\"/>\n    <child link=\"chassis\"\
+  />\n    <origin rpy=\"0 0 0\" xyz=\"0 0 0\"/>\n  </joint>\n  <!-- Wheels (relative\
+  \ to chassis) -->\n  <link name=\"wheel_fl_axis\">\n\t\t</link>\n  <joint name=\"\
+  wheel_fl_steering_joint\" type=\"continuous\">\n    <axis xyz=\"0 0 1\"/>\n    <parent\
+  \ link=\"chassis\"/>\n    <child link=\"wheel_fl_axis\"/>\n    <origin rpy=\"0 0\
+  \ -1.5707963267948966\" xyz=\"0                  +0.7755 0.315\"/>\n  </joint>\n\
+  \  <link name=\"wheel_fl\">\n    <visual>\n      <geometry>\n        <mesh filename=\"\
+  package://fub_mig/meshes/wheel.ac\"/>\n      </geometry>\n    </visual>\n  </link>\n\
+  \  <joint name=\"wheel_fl_transmission_joint\" type=\"continuous\">\n    <axis xyz=\"\
+  1 0 0\"/>\n    <parent link=\"wheel_fl_axis\"/>\n    <child link=\"wheel_fl\"/>\n\
+  \    <origin rpy=\"0 0 0\" xyz=\"0 0 0\"/>\n  </joint>\n  <link name=\"wheel_fr_axis\"\
+  >\n\t\t</link>\n  <joint name=\"wheel_fr_steering_joint\" type=\"continuous\">\n\
+  \    <axis xyz=\"0 0 1\"/>\n    <parent link=\"chassis\"/>\n    <child link=\"wheel_fr_axis\"\
+  />\n    <origin rpy=\"0 0 +1.5707963267948966\" xyz=\"0                  -0.7755\
+  \ 0.315\"/>\n  </joint>\n  <link name=\"wheel_fr\">\n    <visual>\n      <geometry>\n\
+  \        <mesh filename=\"package://fub_mig/meshes/wheel.ac\"/>\n      </geometry>\n\
+  \    </visual>\n  </link>\n  <joint name=\"wheel_fr_transmission_joint\" type=\"\
+  continuous\">\n    <axis xyz=\"1 0 0\"/>\n    <parent link=\"wheel_fr_axis\"/>\n\
+  \    <child link=\"wheel_fr\"/>\n    <origin rpy=\"0 0 0\" xyz=\"0 0 0\"/>\n  </joint>\n\
+  \  <link name=\"wheel_bl_axis\">\n\t\t</link>\n  <joint name=\"wheel_bl_steering_joint\"\
+  \ type=\"continuous\">\n    <axis xyz=\"0 0 1\"/>\n    <parent link=\"chassis\"\
+  />\n    <child link=\"wheel_bl_axis\"/>\n    <origin rpy=\"0 0 -1.5707963267948966\"\
+  \ xyz=\"-2.709 +0.7755 0.315\"/>\n  </joint>\n  <link name=\"wheel_bl\">\n    <visual>\n\
+  \      <geometry>\n        <mesh filename=\"package://fub_mig/meshes/wheel.ac\"\
+  />\n      </geometry>\n    </visual>\n  </link>\n  <joint name=\"wheel_bl_transmission_joint\"\
+  \ type=\"continuous\">\n    <axis xyz=\"1 0 0\"/>\n    <parent link=\"wheel_bl_axis\"\
+  />\n    <child link=\"wheel_bl\"/>\n    <origin rpy=\"0 0 0\" xyz=\"0 0 0\"/>\n\
+  \  </joint>\n  <link name=\"wheel_br_axis\">\n\t\t</link>\n  <joint name=\"wheel_br_steering_joint\"\
+  \ type=\"continuous\">\n    <axis xyz=\"0 0 1\"/>\n    <parent link=\"chassis\"\
+  />\n    <child link=\"wheel_br_axis\"/>\n    <origin rpy=\"0 0 +1.5707963267948966\"\
+  \ xyz=\"-2.709 -0.7755 0.315\"/>\n  </joint>\n  <link name=\"wheel_br\">\n    <visual>\n\
+  \      <geometry>\n        <mesh filename=\"package://fub_mig/meshes/wheel.ac\"\
+  />\n      </geometry>\n    </visual>\n  </link>\n  <joint name=\"wheel_br_transmission_joint\"\
+  \ type=\"continuous\">\n    <axis xyz=\"1 0 0\"/>\n    <parent link=\"wheel_br_axis\"\
+  />\n    <child link=\"wheel_br\"/>\n    <origin rpy=\"0 0 0\" xyz=\"0 0 0\"/>\n\
+  \  </joint>\n  <!-- Various positions of the vehicle's bounding box, z=0 -->\n \
+  \ <link name=\"car_front_left\">\n\t\t</link>\n  <joint name=\"car_front_left_joint\"\
+  \ type=\"fixed\">\n    <parent link=\"chassis\"/>\n    <child link=\"car_front_left\"\
+  />\n    <origin rpy=\"0 0 0\" xyz=\"0.965 0.91 0\"/>\n  </joint>\n  <link name=\"\
+  car_front_center\">\n\t\t</link>\n  <joint name=\"car_front_center_joint\" type=\"\
+  fixed\">\n    <parent link=\"chassis\"/>\n    <child link=\"car_front_center\"/>\n\
+  \    <origin rpy=\"0 0 0\" xyz=\"0.965 0 0\"/>\n  </joint>\n  <link name=\"car_front_right\"\
+  >\n\t\t</link>\n  <joint name=\"car_front_right_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"chassis\"/>\n    <child link=\"car_front_right\"/>\n    <origin rpy=\"\
+  0 0 0\" xyz=\"0.965 -0.91 0\"/>\n  </joint>\n  <link name=\"car_rear_left\">\n\t\
+  \t</link>\n  <joint name=\"car_rear_left_joint\" type=\"fixed\">\n    <parent link=\"\
+  chassis\"/>\n    <child link=\"car_rear_left\"/>\n    <origin rpy=\"0 0 0\" xyz=\"\
+  -3.7990000000000004 0.91 0\"/>\n  </joint>\n  <link name=\"car_rear_center\">\n\t\
+  \t</link>\n  <joint name=\"car_rear_center_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"chassis\"/>\n    <child link=\"car_rear_center\"/>\n    <origin rpy=\"\
+  0 0 0\" xyz=\"-3.7990000000000004 0 0\"/>\n  </joint>\n  <link name=\"car_rear_right\"\
+  >\n\t\t</link>\n  <joint name=\"car_rear_right_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"chassis\"/>\n    <child link=\"car_rear_right\"/>\n    <origin rpy=\"0\
+  \ 0 0\" xyz=\"-3.7990000000000004 -0.91 0\"/>\n  </joint>\n  <link name=\"front_axle_center\"\
+  >\n\t\t</link>\n  <joint name=\"front_axle_center_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"chassis\"/>\n    <child link=\"front_axle_center\"/>\n    <origin rpy=\"\
+  0 0 0\" xyz=\"0 0 0.315\"/>\n  </joint>\n  <link name=\"rear_axle_center\">\n\t\t\
+  </link>\n  <joint name=\"rear_axle_center_joint\" type=\"fixed\">\n    <parent link=\"\
+  chassis\"/>\n    <child link=\"rear_axle_center\"/>\n    <origin rpy=\"0 0 0\" xyz=\"\
+  -2.709 0 0.315\"/>\n  </joint>\n  <link name=\"lux\">\n\t\t</link>\n  <joint name=\"\
+  lux_joint\" type=\"fixed\">\n    <parent link=\"chassis\"/>\n    <child link=\"\
+  lux\"/>\n    <origin rpy=\"0 0 0.0102\" xyz=\"-2.709 0 0\"/>\n  </joint>\n  <link\
+  \ name=\"ibeo_scanner_1\">\n\t\t</link>\n  <joint name=\"ibeo_scanner_1_joint\"\
+  \ type=\"fixed\">\n    <parent link=\"base_link\"/>\n    <child link=\"ibeo_scanner_1\"\
+  />\n    <origin rpy=\"0 0 0.78\" xyz=\"0.965 0.91 0\"/>\n  </joint>\n  <link name=\"\
+  ibeo_scanner_2\">\n\t\t</link>\n  <joint name=\"ibeo_scanner_2_joint\" type=\"fixed\"\
+  >\n    <parent link=\"base_link\"/>\n    <child link=\"ibeo_scanner_2\"/>\n    <origin\
+  \ rpy=\"0 0 0\" xyz=\"0.965 0 0\"/>\n  </joint>\n  <link name=\"ibeo_scanner_3\"\
+  >\n\t\t</link>\n  <joint name=\"ibeo_scanner_3_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"base_link\"/>\n    <child link=\"ibeo_scanner_3\"/>\n    <origin rpy=\"\
+  0 0 -0.78\" xyz=\"0.965 -0.91 0\"/>\n  </joint>\n  <link name=\"ibeo_scanner_4\"\
+  >\n\t\t</link>\n  <joint name=\"ibeo_scanner_4_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"base_link\"/>\n    <child link=\"ibeo_scanner_4\"/>\n    <origin rpy=\"\
+  0 0 3.92\" xyz=\"-3.7990000000000004 -0.91 0\"/>\n  </joint>\n  <link name=\"ibeo_scanner_5\"\
+  >\n\t\t</link>\n  <joint name=\"ibeo_scanner_5_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"base_link\"/>\n    <child link=\"ibeo_scanner_5\"/>\n    <origin rpy=\"\
+  0 0 3.14\" xyz=\"-3.7990000000000004 0 0\"/>\n  </joint>\n  <link name=\"ibeo_scanner_6\"\
+  >\n\t\t</link>\n  <joint name=\"ibeo_scanner_6_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"base_link\"/>\n    <child link=\"ibeo_scanner_6\"/>\n    <origin rpy=\"\
+  0 0 2.36\" xyz=\"-3.7990000000000004 0.91 0\"/>\n  </joint>\n  <!-- Velodyne -->\n\
+  \  <!-- SMS radar -->\n  <link name=\"sms_radar\">\n\t\t</link>\n  <joint name=\"\
+  sms_radar_joint\" type=\"fixed\">\n    <parent link=\"front_axle_center\"/>\n  \
+  \  <child link=\"sms_radar\"/>\n    <origin rpy=\"3.141592653589793 0 0\" xyz=\"\
+  0.791 0 0\"/>\n  </joint>\n  <!-- BroadR-Reach -->\n  <link name=\"broadrreachcam_front\"\
+  >\n\t\t</link>\n  <joint name=\"broadrreachcam_front_joint\" type=\"fixed\">\n \
+  \   <parent link=\"chassis\"/>\n    <child link=\"broadrreachcam_front\"/>\n   \
+  \ <origin rpy=\"-1.56 0.0 -1.61\" xyz=\"0.98 0.0 0.52\"/>\n  </joint>\n  <link name=\"\
+  broadcam_front_position\">\n\t\t</link>\n  <joint name=\"broadcam_front_position_joint\"\
+  \ type=\"fixed\">\n    <parent link=\"chassis\"/>\n    <child link=\"broadcam_front_position\"\
+  />\n    <origin rpy=\"0.0 0.0 0.0\" xyz=\"0.98 0.0 0.52\"/>\n  </joint>\n  <link\
+  \ name=\"broadrreachcam_rear\">\n\t\t</link>\n  <joint name=\"broadrreachcam_rear_joint\"\
+  \ type=\"fixed\">\n    <parent link=\"chassis\"/>\n    <child link=\"broadrreachcam_rear\"\
+  />\n    <origin rpy=\"-1.59 0.13 1.51\" xyz=\"-3.739 0.0 0.84\"/>\n  </joint>\n\
+  \  <link name=\"broadrreachcam_right\">\n\t\t</link>\n  <joint name=\"broadrreachcam_right_joint\"\
+  \ type=\"fixed\">\n    <parent link=\"chassis\"/>\n    <child link=\"broadrreachcam_right\"\
+  />\n    <origin rpy=\"-2.435 0.215 2.735\" xyz=\"-0.93783 -1.04453 0.91\"/>\n  </joint>\n\
+  \  <link name=\"broadrreachcam_left\">\n\t\t</link>\n  <joint name=\"broadrreachcam_left_joint\"\
+  \ type=\"fixed\">\n    <parent link=\"chassis\"/>\n    <child link=\"broadrreachcam_left\"\
+  />\n    <origin rpy=\"-2.18 0.0 0.07\" xyz=\"-0.93783 1.04453 0.91\"/>\n  </joint>\n\
+  \  <!-- Hella SWA radar reference frame -->\n  <link name=\"hella_swa_reference\"\
+  >\n\t\t</link>\n  <joint name=\"hella_swa_reference_joint\" type=\"fixed\">\n  \
+  \  <parent link=\"front_axle_center\"/>\n    <child link=\"hella_swa_reference\"\
+  />\n    <origin rpy=\"0 0 0\" xyz=\"0 0 0\"/>\n  </joint>\n  <link name=\"hella_camera\"\
+  >\n\t\t</link>\n  <joint name=\"hella_camera_joint\" type=\"fixed\">\n    <parent\
+  \ link=\"base_link\"/>\n    <child link=\"hella_camera\"/>\n    <origin rpy=\"-1.57474\
+  \ -0.00003014 -1.57669\" xyz=\"-0.845 -0.163 1.26\"/>\n  </joint>\n  <!-- AS Stereo\
+  \ front -->\n  <!-- Poorly calibrated. -->\n  <!--xacro:fixed_part name=\"box7_0_left\"\
+  \ parent=\"base_link\" linktype=\"fixed\" rpy=\"-1.64872 -0.019101 -1.58032\" xyz=\"\
+  1.52569 -0.0511414 1.60219\" />\n\t<xacro:fixed_part name=\"box7_0_right\" parent=\"\
+  box7_0_left\" linktype=\"fixed\" rpy=\"0.003 0.001 0.003\" xyz=\"0.145 0.003 0.002\"\
+  \ />\n\t<xacro:fixed_part name=\"box7_0_disparity\" parent=\"box7_0_left\" linktype=\"\
+  fixed\" rpy=\"0 0 0\" xyz=\"0 0 0\" /-->\n  <link name=\"pg_left\">\n\t\t</link>\n\
+  \  <joint name=\"pg_left_joint\" type=\"fixed\">\n    <parent link=\"base_link\"\
+  />\n    <child link=\"pg_left\"/>\n    <origin rpy=\"-1.07965 0.147308 -1.25425\"\
+  \ xyz=\"-0.7 -0.45 1.1\"/>\n  </joint>\n  <link name=\"pg_right\">\n\t\t</link>\n\
+  \  <joint name=\"pg_right_joint\" type=\"fixed\">\n    <parent link=\"base_link\"\
+  />\n    <child link=\"pg_right\"/>\n    <origin rpy=\"-1.27559 0.188562 -1.94421\"\
+  \ xyz=\"-0.85 -0.27 1.2\"/>\n  </joint>\n</robot>\n\n"
+robot_state_publisher:
+  use_tf_static: true
+rosdistro: 'noetic
+
+  '
+roslaunch:
+  uris:
+    host_peitho__34279: http://peitho:34279/
+    host_peitho__35585: http://peitho:35585/
+    host_peitho__46705: http://peitho:46705/
+rosversion: '1.16.0
+
+  '
+run_id: 1b80d6dc-3acb-11ef-b7fb-db0406d6b842
+scenario_simulator:
+  auto_start: false
+  planner: /home/hristov/uni/fub_roscar/src/fub_reachability_based_planner/launch/__ReachabilityPlannerNode.launch
+  planning_problem: 1,/home/hristov/uni/fub_roscar/src/fub_reachability_based_planner/scenarios/04-merge-long.xml
+use_sim_time: true
